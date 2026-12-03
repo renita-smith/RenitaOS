@@ -472,8 +472,17 @@ el.thoughtsList.addEventListener('click', (e) => {
 // dismiss back to wherever it was opened from — history.back() — not a
 // fixed destination. Falls back to Home only when there's nothing to go
 // back to (e.g. capture.html opened directly/deep-linked).
+// Dec 2026 — history.length alone isn't enough: it also counts browser-
+// internal entries (Safari's Start Page/Favorites in a fresh tab), and
+// history.back() to one of those throws "address is invalid". Only go back
+// when the previous page was part of the app (same-origin referrer).
 function dismissCapture() {
-  if (window.history.length > 1) window.history.back();
+  let cameFromApp = false;
+  try {
+    cameFromApp = !!document.referrer &&
+      new URL(document.referrer).origin === window.location.origin;
+  } catch (_) { cameFromApp = false; }
+  if (cameFromApp && window.history.length > 1) window.history.back();
   else window.location.href = './index.html#/home';
 }
 
