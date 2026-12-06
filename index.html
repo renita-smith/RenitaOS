@@ -2526,7 +2526,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-06-wr-drafts';
+  const BUILD_STAMP = '2026-12-06-year-dates';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3187,14 +3187,38 @@
     data.blocks.forEach((b) => (b.columns || []).forEach((c) => { c.blocks = c.blocks.filter((x) => x.id !== blockId); }));
   }
 
-  // Date-only ISO string -> "Jul 5". Parsed from the string components (not
-  // `new Date(iso)`) so there's no local-timezone shift — dates stay local,
-  // per the wiring rules.
-  function formatDateShort(iso) {
-    const [, , m, d] = iso.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${MONTHS[Number(m) - 1]} ${Number(d)}`;
+  // --- One date formatter (Polish A2) -------------------------------------
+  // formatDate(value, { year }) -> "May 4" / "May 4, 2024".
+  //   year: 'always' — profile date fields (right rail, Compose Details).
+  //         'auto'   — dense rows/cards: add the year only when it isn't
+  //                    the current local year.
+  //         'never'  — month + day only.
+  // A date-only "YYYY-MM-DD" is parsed from its string components (never
+  // `new Date(iso)`, which would shift it a day west of UTC). A full
+  // timestamp (has a "T": created_time, a dated-with-time Date property) is
+  // an absolute instant, so it goes through `new Date()` and is read back in
+  // local time. A Date object is read in local time.
+  const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function dateParts(value) {
+    if (!value) return null;
+    if (value instanceof Date) return { y: value.getFullYear(), m: value.getMonth() + 1, d: value.getDate() };
+    const str = String(value);
+    if (str.includes('T')) {
+      const dt = new Date(str);
+      if (!isNaN(dt)) return { y: dt.getFullYear(), m: dt.getMonth() + 1, d: dt.getDate() };
+    }
+    const match = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    return match ? { y: Number(match[1]), m: Number(match[2]), d: Number(match[3]) } : null;
   }
+  function formatDate(value, opts = {}) {
+    const p = dateParts(value);
+    if (!p) return '';
+    const mode = opts.year || 'auto';
+    const showYear = mode === 'always' || (mode === 'auto' && p.y !== new Date().getFullYear());
+    return `${MONTHS_SHORT[p.m - 1]} ${p.d}${showYear ? `, ${p.y}` : ''}`;
+  }
+  // Dense-row default — every existing caller gets the year-if-not-current rule.
+  function formatDateShort(iso) { return formatDate(iso, { year: 'auto' }); }
 
   // Today's local date, spelled out for the inbox-zero panel: "Saturday, July 5".
   function formatDateLong(d = new Date()) {
@@ -5215,11 +5239,10 @@
   // and read back in local time, unlike formatDateShort's manual parsing.
   function formatDateTime(iso) {
     const d = new Date(iso);
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const h12 = ((d.getHours() + 11) % 12) + 1;
     const ampm = d.getHours() < 12 ? 'AM' : 'PM';
     const mins = String(d.getMinutes()).padStart(2, '0');
-    return `${MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()} · ${h12}:${mins} ${ampm}`;
+    return `${formatDate(d, { year: 'always' })} · ${h12}:${mins} ${ampm}`;
   }
 
   // Relation properties only carry ids — resolve each linked page's title
@@ -5617,7 +5640,7 @@
   }
   function renderPfeDateRow(label, dateObj, entity, field) {
     const iso = dateObj && dateObj.start ? dateObj.start : null;
-    const display = iso ? '🗓 ' + escapeHtml(formatDateShort(iso)) : '—';
+    const display = iso ? '🗓 ' + escapeHtml(formatDate(iso, { year: 'always' })) : '—';
     const trigger = `<span class="v pfe-date-trigger" data-pfe-action="${entity}:${field}">${display}</span>`;
     const pop = pfeOpenFor(entity, field) ? renderPfeDatePopover(iso) : '';
     return `<div class="dmn-kv"><span class="k">${escapeHtml(label)}</span><span class="tg-pop-wrap">${trigger}${pop}</span></div>`;
@@ -7911,23 +7934,20 @@
   const RP_PAGE = 25;
   const RP_KIND_LABEL = { person: 'Person', tag: 'Tag', collection: 'Collection' };
   const RP_PLURAL = { Dream: 'dreams', Thought: 'thoughts', Idea: 'ideas', Sermon: 'sermons', Teaching: 'teachings', Prayer: 'prayers', Quote: 'quotes', Reflection: 'reflections', Download: 'downloads', Reminder: 'reminders', Study: 'studies', 'Prophetic Word': 'prophetic words' };
-  const RP_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   function rpNoteDate(r) { return r.dateStr || (r.createdTime ? isoOf(new Date(r.createdTime)) : null); }
+  // withYear true -> always; otherwise dense-row rule (year when not current).
   function rpFmt(dateStr, withYear) {
-    if (!dateStr) return '';
-    const [y, m, d] = dateStr.split('-').map(Number);
-    return `${RP_MONTHS[m - 1]} ${d}${withYear ? `, ${y}` : ''}`;
+    return formatDate(dateStr, { year: withYear ? 'always' : 'auto' });
   }
   function rpFmtMonthYear(dateStr) {
     if (!dateStr) return '';
     const [y, m] = dateStr.split('-').map(Number);
-    return `${RP_MONTHS[m - 1]} ${y}`;
+    return `${MONTHS_SHORT[m - 1]} ${y}`;
   }
   function rpFmtDateOnly(iso) {
     if (!iso) return '—';
-    const d = new Date(iso);
-    return `${RP_MONTHS[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`;
+    return formatDate(iso, { year: 'always' }) || '—';
   }
   function rpTypeChip(typeName) {
     const { name, icon } = splitTrailingEmoji(typeName);
@@ -8751,7 +8771,7 @@
     if (contextRow) {
       contextRowHtml = contextRow.editable
         ? renderPfeDateRow(contextRow.label, contextRow.date, 'project', contextRow.field)
-        : `<div class="dmn-kv"><span class="k">${escapeHtml(contextRow.label)}</span><span class="v">${contextRow.date && contextRow.date.start ? '🗓 ' + escapeHtml(formatDateShort(contextRow.date.start)) : '—'}</span></div>`;
+        : `<div class="dmn-kv"><span class="k">${escapeHtml(contextRow.label)}</span><span class="v">${contextRow.date && contextRow.date.start ? '🗓 ' + escapeHtml(formatDate(contextRow.date.start, { year: 'always' })) : '—'}</span></div>`;
     }
     return `${renderPfeDateRow('Start Date', p.startDate, 'project', 'start')}${renderPfeDateRow('Target Deadline', p.deadline, 'project', 'deadline')}${contextRowHtml}`;
   }
@@ -9968,10 +9988,7 @@
     copy.setDate(copy.getDate() - copy.getDay());
     return copy;
   }
-  function formatMonthDay(d) {
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
-  }
+  function formatMonthDay(d) { return formatDate(d, { year: 'auto' }); }
   // "today" / "N days ago" / "N weeks ago", off the most recent
   // last_edited_time across the domain's already-fetched projects+tasks —
   // this is an absolute instant (unlike Completed/Due, which are date-only),
@@ -12149,11 +12166,7 @@
     return (prop && prop.rich_text ? prop.rich_text : [])
       .map((r) => r.plain_text ?? (r.text && r.text.content) ?? '').join('');
   }
-  function wrFormatMonDY(iso) {
-    const [y, m, d] = iso.split('-').map(Number);
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    return `${MONTHS[m - 1]} ${d}, ${y}`;
-  }
+  function wrFormatMonDY(iso) { return formatDate(iso, { year: 'always' }); }
   // Verbatim per §13 — never regenerated by the titling cascade, so this is
   // only ever computed once, at note creation.
   function wrReflectionTitle(weekEndingIso) {
@@ -13472,13 +13485,7 @@
   // row date-added). Parsed via `new Date(iso)` (never manual string
   // slicing) since created_time/last_edited_time are absolute instants
   // with a real UTC offset, same reasoning as formatDateTime elsewhere.
-  function findFormatDateAdded(iso) {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const suffix = d.getFullYear() !== new Date().getFullYear() ? `, ${d.getFullYear()}` : '';
-    return `${MONTHS[d.getMonth()]} ${d.getDate()}${suffix}`;
-  }
+  function findFormatDateAdded(iso) { return formatDate(iso, { year: 'auto' }); }
 
   // Up to 5 distinct Types among the 5 most-recently-created related notes
   // — shared by the Tags and People Library pills (§3).
@@ -14514,8 +14521,8 @@
     const rows = groups.map((g) => {
       const cards = g.notes.map((n) => {
         const types = n.types.map((t) => splitTrailingEmoji(t).name).join(' · ');
-        const [y, m, dd] = (n.dateStr || '').split('-').map(Number);
-        const dateLabel = y ? new Date(y, m - 1, dd).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+        // On This Day is about past years, so the year always shows.
+        const dateLabel = formatDate(n.dateStr, { year: 'always' });
         return `<div class="home-card pf-row--nav" data-pf-nav="note/${escapeHtml(n.id)}" style="--home-edge:${n.domainMeta ? n.domainMeta.text : '#2A3408'}">
           <div class="home-card-title">${escapeHtml(n.title || 'Untitled')}${n.handle ? `<span class="pf-row-id">${escapeHtml(n.handle)}</span>` : ''}</div>
           <div class="home-card-meta">${homeDomainChip(n.domainMeta)}<span>${escapeHtml([types, dateLabel].filter(Boolean).join(' · '))}</span></div>
