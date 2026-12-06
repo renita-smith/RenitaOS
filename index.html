@@ -2526,7 +2526,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-11-15-column-notes';
+  const BUILD_STAMP = '2026-12-06-wr-drafts';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -12144,7 +12144,10 @@
     return { rich_text: parts };
   }
   function wrRtReadFromProp(prop) {
-    return (prop && prop.rich_text ? prop.rich_text : []).map((r) => r.plain_text).join('');
+    // Read-shaped values (from Notion) carry plain_text; write-shaped values
+    // (merged locally after a save) only carry text.content — accept both.
+    return (prop && prop.rich_text ? prop.rich_text : [])
+      .map((r) => r.plain_text ?? (r.text && r.text.content) ?? '').join('');
   }
   function wrFormatMonDY(iso) {
     const [y, m, d] = iso.split('-').map(Number);
@@ -12363,6 +12366,10 @@
     loading: false, error: null, base: null, data: null, record: null, weekOffset: 0, _loadToken: null,
     planWindow: 'nextweek', inboxTrack: 'notes', reviewTrack: 'notes', tagWindow: 'thisweek', activeDomainFilter: null,
     calendar: null, calendarFailed: false, undo: null,
+    // Unsaved textarea text keyed by element id, so a repaint (track toggle,
+    // undo toast, save toast) never overwrites typing with the saved value.
+    // Cleared on a successful save and on any week change.
+    draft: {},
     lastWeekCompletions: null, lastWeekGoals: null, lastWeekDomainCompletions: null,
   };
 
@@ -12480,7 +12487,8 @@
         s.base.wrByWeekEnding.set(weekEndingIso, wrRecord);
       }
 
-      const val = (id) => { const el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      const sent = {};
+      const val = (id) => { const el = document.getElementById(id); const v = el ? el.value.trim() : ''; sent[id] = v; return v; };
       const needle = val('wr-ref-needle'), didnt = val('wr-ref-didnt'), carry = val('wr-ref-carry'), feel = val('wr-ref-feel');
       const outlook = val('wr-plan-theme');
       const goals = { rcbs: val('wr-plan-rcbs'), rws: val('wr-plan-rws'), sm: val('wr-plan-sm'), mts: val('wr-plan-mts'), eplc: val('wr-plan-eplc'), peeps: val('wr-plan-peeps') };
@@ -12502,6 +12510,12 @@
 
       await notionRequest(`/v1/pages/${wrRecord.id}`, { method: 'PATCH', body: { properties: props } });
       Object.assign(wrRecord.properties, props);
+      // First save creates the record in this call — point the view at it so
+      // the post-save repaint refills from what was just written.
+      if (s.data && s.data.weekEnd === weekEndingIso) s.record = wrRecord;
+      // Drop drafts that this save just wrote; keep anything typed while the
+      // PATCH was in flight so the post-save repaint doesn't revert it.
+      Object.keys(s.draft).forEach((id) => { if (String(s.draft[id]).trim() === sent[id]) delete s.draft[id]; });
 
       try {
         const sections = [
@@ -12606,6 +12620,7 @@
   function wrShiftWeek(delta) {
     const s = weeklyReviewState;
     s.weekOffset += delta;
+    s.draft = {};
     wrRecompute();
     paintWeeklyReview();
     wrLoadCalendar();
@@ -12614,6 +12629,7 @@
     const s = weeklyReviewState;
     if (s.weekOffset === 0) return;
     s.weekOffset = 0;
+    s.draft = {};
     wrRecompute();
     paintWeeklyReview();
     wrLoadCalendar();
@@ -12998,7 +13014,11 @@
   function wrPrefillTextareas(s) {
     const f = s.base.schema.fields;
     const rec = s.record;
-    const set = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+    const draft = s.draft || {};
+    const set = (id, v) => {
+      const el = document.getElementById(id);
+      if (el) el.value = Object.prototype.hasOwnProperty.call(draft, id) ? draft[id] : (v || '');
+    };
     const read = (fld) => (rec && fld && rec.properties[fld]) ? wrRtReadFromProp(rec.properties[fld]) : '';
     set('wr-ref-needle', read(f.needle));
     set('wr-ref-didnt', read(f.didnt));
@@ -13047,6 +13067,13 @@
     if (currentRoute() !== 'weekly-review') return;
     const sel = e.target.closest('[data-wr-note-status]');
     if (sel) { if (!pfeState.busy) applyWeeklyNoteStatus(sel.dataset.wrNoteId, sel.value, sel.dataset.wrNotePrev); return; }
+  });
+  // Draft persistence for the Reflect + Plan textareas (see state.draft).
+  framedRoot.addEventListener('input', (e) => {
+    if (currentRoute() !== 'weekly-review') return;
+    const el = e.target;
+    if (!el || el.tagName !== 'TEXTAREA' || !el.id || !/^wr-(ref|plan)-/.test(el.id)) return;
+    weeklyReviewState.draft[el.id] = el.value;
   });
   framedRoot.addEventListener('scroll', () => {
     if (currentRoute() !== 'weekly-review') return;
