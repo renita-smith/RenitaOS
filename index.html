@@ -2597,7 +2597,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-inbox-undo';
+  const BUILD_STAMP = '2026-12-19-inbox-return';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3162,7 +3162,12 @@
     }
   }
 
-  inboxPill.addEventListener('click', () => { location.hash = '#/inbox'; });
+  inboxPill.addEventListener('click', () => { triageReturnState = null; location.hash = '#/inbox'; });
+  // Polish A4 — the rail's Inbox item always starts fresh (Back from a
+  // profile is what restores your place).
+  document.addEventListener('click', (e) => {
+    if (e.target.closest('a[data-route="inbox"]')) triageReturnState = null;
+  }, true);
 
   // --- Triage — read/display slice ------------------------------------------
   // Palette (RenitaOS-Palette.md) is canonical for all color below; it
@@ -4846,9 +4851,43 @@
     popover: null, popoverQuery: '', toast: null, busy: false,
     snackbar: null, removedBatch: null, justClearedCount: null,
     selecting: false, selected: new Set(), bulkPopover: null,
-    swipedCardId: null, scrollToOpenedBin: false,
+    swipedCardId: null, scrollToOpenedBin: false, restoreScroll: null,
   };
   let triageContainer = null;
+  // Polish A4 — where you were in the Inbox when you opened a profile from
+  // it: { track, openBin, pinnedIds, containerScrollTop, stackScrollTop }.
+  // Set in render() on the way out (inbox -> an entity route), consumed by
+  // the next mountTriage, cleared by an Inbox rail/pill click (fresh view).
+  let triageReturnState = null;
+  function stashTriageReturnState() {
+    if (!triageContainer || !triageState.data || triageState.openBin === null) { triageReturnState = null; return; }
+    const stack = triageContainer.querySelector('.tg-stack');
+    triageReturnState = {
+      track: triageState.track,
+      openBin: triageState.openBin,
+      pinnedIds: triageState.pinnedIds.slice(),
+      containerScrollTop: triageContainer.scrollTop,
+      stackScrollTop: stack ? stack.scrollTop : 0,
+    };
+  }
+  // Re-applies a stash against freshly loaded data. The bin may have
+  // changed while you were away (a note filed on its profile has left it):
+  // keep the stashed order for cards still in the bin, append any new
+  // ones, and fall back to the bins view if nothing is left.
+  function applyTriageReturnState(r) {
+    const bins = r.track === 'notes' ? groupNotes(triageState.data.notesCards) : groupTasks(triageState.data.tasksCards);
+    const bin = bins.find((b) => b.key === r.openBin);
+    const liveIds = bin ? bin.cards.map((c) => c.id) : [];
+    if (!liveIds.length) return false;
+    const live = new Set(liveIds);
+    const kept = r.pinnedIds.filter((id) => live.has(id));
+    const keptSet = new Set(kept);
+    triageState.openBin = r.openBin;
+    triageState.openBinMeta = bin;
+    triageState.pinnedIds = [...kept, ...liveIds.filter((id) => !keptSet.has(id))];
+    triageState.restoreScroll = { container: r.containerScrollTop, stack: r.stackScrollTop };
+    return true;
+  }
 
   // A popover always renders at "left: 0" relative to its trigger's wrap.
   // For a trigger sitting far enough right (the 2nd/3rd bulk button, or a
@@ -4898,8 +4937,8 @@
   function paintTriage() {
     if (!triageContainer) return;
     const prevStack = triageContainer.querySelector('.tg-stack');
-    const stackScrollTop = prevStack ? prevStack.scrollTop : 0;
-    const containerScrollTop = triageContainer.scrollTop;
+    let stackScrollTop = prevStack ? prevStack.scrollTop : 0;
+    let containerScrollTop = triageContainer.scrollTop;
     const scrollToOpenedBin = triageState.scrollToOpenedBin;
     triageState.scrollToOpenedBin = false;
 
@@ -4910,6 +4949,14 @@
     if (triageState.error) {
       triageContainer.innerHTML = `<div class="tg-view"><div class="tg-status tg-status--error">${escapeHtml(triageState.error)}<br><button type="button" class="tg-btn-refresh" data-retry style="cursor:pointer;opacity:1;margin-top:10px;">Retry</button></div></div>`;
       return;
+    }
+
+    // Polish A4 — one-shot scroll restore after returning from a profile
+    // (consumed on the first real paint after the reload).
+    if (triageState.restoreScroll) {
+      containerScrollTop = triageState.restoreScroll.container;
+      stackScrollTop = triageState.restoreScroll.stack;
+      triageState.restoreScroll = null;
     }
 
     const isBinOpen = triageState.openBin !== null && !!triageState.openBinMeta;
@@ -4950,12 +4997,17 @@
     });
   }
 
-  async function loadAndPaintTriage() {
+  async function loadAndPaintTriage(returnState) {
     triageState.loading = true;
     triageState.error = null;
     paintTriage();
     try {
       triageState.data = await loadTriageData();
+      if (returnState && !applyTriageReturnState(returnState)) {
+        triageState.openBin = null;
+        triageState.openBinMeta = null;
+        triageState.pinnedIds = [];
+      }
     } catch (err) {
       console.error('Failed to load Triage data', err);
       triageState.error = err.message || 'Could not load Inbox data — check the Worker.';
@@ -4984,7 +5036,14 @@
     triageState.selecting = false;
     triageState.selected = new Set();
     triageState.bulkPopover = null;
-    loadAndPaintTriage();
+    triageState.swipedCardId = null;
+    triageState.restoreScroll = null;
+    // Polish A4 — coming back from a profile: same track (and, once the
+    // data is in, same bin + scroll). Consumed once.
+    const returnState = triageReturnState;
+    triageReturnState = null;
+    if (returnState) triageState.track = returnState.track;
+    loadAndPaintTriage(returnState);
   }
 
   // --- Swipe-to-delete (notes) ------------------------------------------
@@ -15401,6 +15460,12 @@
     pfeState.query = '';
     pfeCardPopover.taskId = null; pfeCardPopover.field = null;
     const route = parseRoute();
+    // Polish A4 — leaving the Inbox for a profile remembers the open bin
+    // and scroll (read here, before the route swap touches #content).
+    if (document.body.dataset.route === 'inbox' && route.name !== 'inbox') {
+      if (ENTITY_ROUTES.includes(route.name)) stashTriageReturnState();
+      else triageReturnState = null;
+    }
     content.classList.toggle('stretch', route.name === 'inbox');
     // The Inbox-triage "N to Sort" pill doesn't belong on a record's own
     // profile (real or still-stubbed). Today has its own "N planned"
