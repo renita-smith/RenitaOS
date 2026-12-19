@@ -642,8 +642,12 @@
   }
   .tg-open-record:hover { background: oklch(0.95 0.006 75); color: var(--text); }
 
+  /* Pinned to the screen, not to .tg-view: on desktop an open bin lets
+     .tg-view grow to the full height of its card stack (see the
+     data-active-pane="bin" rules), so an absolute toast/snackbar landed at
+     the bottom of the list, off-screen (the Inbox Undo nobody saw). */
   .tg-toast {
-    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 60;
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60;
     background: var(--text); color: var(--cream); font-size: 13px; font-weight: 500;
     padding: 10px 16px; border-radius: var(--radius-lg); box-shadow: 0 10px 24px rgba(0,0,0,.22);
     max-width: 90%; text-align: center;
@@ -656,7 +660,7 @@
   .tg-zero-stat { font-size: 13px; color: var(--muted-text); margin-top: 18px; }
 
   .tg-snackbar {
-    position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 60;
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 60;
     display: flex; align-items: center; gap: 16px;
     background: var(--text); color: var(--cream); font-size: 13px; font-weight: 500;
     padding: 12px 18px; border-radius: var(--radius-lg); box-shadow: 0 12px 28px rgba(0,0,0,.28); white-space: nowrap;
@@ -2593,7 +2597,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-f1-picker';
+  const BUILD_STAMP = '2026-12-19-inbox-undo';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
