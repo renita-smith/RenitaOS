@@ -1009,6 +1009,34 @@
   .pf-pill--ghost[data-pfe-action] { cursor: pointer; }
   .pf-pill--ghost[data-pfe-action]:hover { border-color: var(--muted-text); color: var(--text); }
   .pf-pill-caret { opacity: .5; font-size: 9px; margin-left: 2px; }
+  /* Revisit R1 — rail row + preset popover */
+  .rv-value { display: inline-flex; align-items: center; gap: 6px; }
+  .rv-clear { border: none; background: none; color: var(--muted-text); font-size: 15px; line-height: 1; padding: 0 2px; cursor: pointer; }
+  .rv-clear:hover { color: var(--text); }
+  .rv-ghost { cursor: pointer; }
+  .rv-ghost:hover { border-color: var(--muted-text); color: var(--text); }
+  .rv-pop { width: 248px; padding: 10px; }
+  /* Mobile inline date pills: the empty row is just the "+ Revisit" ghost. */
+  .dmn-datepills-inline .rv-row--empty .k { display: none; }
+  .rv-presets { display: flex; flex-direction: column; gap: 2px; }
+  .rv-preset { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; border: none; background: none; padding: 8px 8px; border-radius: var(--radius-sm); font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+  .rv-preset:hover, .rv-preset.on { background: oklch(0.96 0.006 75); }
+  .rv-hint { color: var(--muted-text); font-size: 12px; }
+  .rv-pop-head { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+  .rv-pop-title { font-size: 12px; font-weight: 600; color: var(--muted-text); text-transform: uppercase; letter-spacing: .06em; }
+  .rv-nav { border: none; background: none; font-size: 16px; line-height: 1; padding: 2px 6px; color: var(--text); cursor: pointer; border-radius: var(--radius-sm); }
+  .rv-nav:hover:not(:disabled) { background: oklch(0.96 0.006 75); }
+  .rv-nav:disabled { opacity: .3; cursor: default; }
+  .rv-year { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+  .rv-months { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .rv-month { border: 1px solid transparent; background: none; padding: 8px 0; border-radius: var(--radius-sm); font: inherit; font-size: 13px; color: var(--text); cursor: pointer; }
+  .rv-month:hover:not(:disabled) { background: oklch(0.96 0.006 75); }
+  .rv-month.on, .rv-month.on:hover:not(:disabled) { background: var(--text); color: var(--cream); }
+  .rv-month:disabled { opacity: .35; cursor: default; }
+  .rv-confirm { border-top: 1px solid var(--hairline); margin-top: 8px; padding-top: 8px; display: flex; flex-direction: column; gap: 8px; }
+  .rv-confirm-line { font-size: 12.5px; color: var(--text); }
+  .rv-set { align-self: flex-end; border: none; background: var(--text); color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: var(--radius-sm); cursor: pointer; }
+  .rv-set:hover { background: #3A4410; }
   .pf-pill-caret[data-pfe-action] { cursor: pointer; padding: 2px; }
   .pf-pill-caret[data-pfe-action]:hover { opacity: .9; }
   .pf-pill--value[data-pfe-action] { cursor: pointer; }
@@ -2006,6 +2034,8 @@
       padding: 6px 12px; border-radius: var(--radius-sm);
       background: var(--surface-soft); font-size: 12px; font-weight: 600;
     }
+    /* Revisit R1 — an empty Revisit is just its dashed ghost, no pill behind it. */
+    body[data-route="note"] .dmn-valuepills .dmn-kv.rv-row--empty { background: none; padding: 0; }
   }
 
   /* ---- Weekly Review dashboard (Weekly Review Build Brief) — chrome yes,
@@ -2731,7 +2761,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-bulk-undo';
+  const BUILD_STAMP = '2026-12-19-revisit-r1';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3503,6 +3533,53 @@
   }
   // Dense-row default — every existing caller gets the year-if-not-current rule.
   function formatDateShort(iso) { return formatDate(iso, { year: 'auto' }); }
+
+  // ==========================================================================
+  // Revisit R1 — revisitDates. Every preset lands on a week start (Sunday),
+  // so a returning note always opens a full Sun–Sat week that the Weekly
+  // Review for that week catches; only Pick date can store another day.
+  // Local YYYY-MM-DD throughout — never toISOString.
+  // ==========================================================================
+  const WEEK_START_DAY = 0; // Sunday — the app's week start (Today, Weekly Review)
+  const revisitDates = {
+    iso(y, m, d) { return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; },
+    fromDate(dt) { return revisitDates.iso(dt.getFullYear(), dt.getMonth() + 1, dt.getDate()); },
+    parse(iso) { const [y, m, d] = iso.slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); },
+    isWeekStart(iso) { return revisitDates.parse(iso).getDay() === WEEK_START_DAY; },
+    weekStartOf(iso) {
+      const dt = revisitDates.parse(iso);
+      dt.setDate(dt.getDate() - ((dt.getDay() - WEEK_START_DAY + 7) % 7));
+      return revisitDates.fromDate(dt);
+    },
+    // Next week: the next Sunday after today (today a Sunday → +7).
+    nextWeek(todayIso = todayIsoLocal()) {
+      const dt = revisitDates.parse(todayIso);
+      dt.setDate(dt.getDate() + (7 - ((dt.getDay() - WEEK_START_DAY + 7) % 7)));
+      return revisitDates.fromDate(dt);
+    },
+    // The first Sunday of a month (month 1–12) — always inside that month.
+    firstWeekStartOfMonth(y, m) {
+      const first = new Date(y, m - 1, 1);
+      return revisitDates.iso(y, m, 1 + ((WEEK_START_DAY - first.getDay() + 7) % 7));
+    },
+    // Next month: the first Sunday of next month.
+    nextMonth(todayIso = todayIsoLocal()) {
+      const dt = revisitDates.parse(todayIso);
+      const next = new Date(dt.getFullYear(), dt.getMonth() + 1, 1);
+      return revisitDates.firstWeekStartOfMonth(next.getFullYear(), next.getMonth() + 1);
+    },
+    // "Week of Nov 7, 2027" — or the plain date for a non-Sunday Pick date.
+    label(iso) {
+      if (!iso) return '';
+      const d = formatDate(iso, { year: 'auto' });
+      return revisitDates.isWeekStart(iso) ? `Week of ${d}` : d;
+    },
+    // The picker's confirm line.
+    confirmLine(iso) {
+      if (revisitDates.isWeekStart(iso)) return `Comes back the week of ${formatDate(iso, { year: 'auto' })}`;
+      return `Comes back ${formatDate(iso, { year: 'auto' })} (week of ${formatDate(revisitDates.weekStartOf(iso), { year: 'auto' })})`;
+    },
+  };
 
   // Today's local date, spelled out for the inbox-zero panel: "Saturday, July 5".
   function formatDateLong(d = new Date()) {
@@ -6196,6 +6273,11 @@
     const margin = 8;
     popEls.forEach((popEl) => {
       popEl.style.left = '0px';
+      // Revisit R1 — its popover hangs from a right-aligned rail value, so
+      // it aligns to that value's right edge instead of its left.
+      if (popEl.classList.contains('rv-pop') && popEl.parentElement) {
+        popEl.style.left = `${popEl.parentElement.getBoundingClientRect().width - popEl.getBoundingClientRect().width}px`;
+      }
       popEl.classList.remove('tg-popover--up');
       let popRect = popEl.getBoundingClientRect();
       const overflowRight = popRect.right - (window.innerWidth - margin);
@@ -6989,7 +7071,7 @@
     const [
       notesTitleProp, notesStatusSchema, notesDomainProp, notesUniqueIdProp,
       notesProjectsProp, notesPeopleProp, notesTagsProp, notesCollectionsProp, notesResourcesProp,
-      notesTypeProp, notesDateProp,
+      notesTypeProp, notesDateProp, notesRevisitProp,
     ] = await Promise.all([
       titlePropertyName(CONFIG.DB.NOTES),
       getStatusSchema(CONFIG.DB.NOTES),
@@ -7004,6 +7086,8 @@
       // rather than the CONFIG.NOTES_PROP hardcoded literal.
       getMultiSelectPropByKeyword(CONFIG.DB.NOTES, 'type'),
       getDatePropByKeyword(CONFIG.DB.NOTES, 'date'),
+      // Revisit R1 — resolved by type + keyword, like Date.
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit'),
     ]);
     // No CONFIG-literal fallback here — a genuine resolution miss should
     // leave the field null (read as empty, write aborts with a toast)
@@ -7018,6 +7102,8 @@
     const statusName = (statusProp && statusProp.status && statusProp.status.name) || null;
     const types = ((page.properties[typeProp] || {}).multi_select || []).map((o) => o.name);
     const date = (page.properties[dateProp] || {}).date || null;
+    const revisitVal = notesRevisitProp ? (page.properties[notesRevisitProp] || {}).date : null;
+    const revisit = revisitVal && revisitVal.start ? revisitVal.start.slice(0, 10) : null;
 
     // "{prefix}-{number}" e.g. "NOTE-247" — both halves read live off the
     // property value itself, never hardcoded (the prefix is whatever the
@@ -7072,7 +7158,7 @@
     if (domainRel.length) domainName = domainRel[0].name;
 
     return {
-      id: page.id, title, uniqueId, statusName, types, date,
+      id: page.id, title, uniqueId, statusName, types, date, revisit,
       domainId, domainName,
       projects, people, tags, collections, resources,
       icons: { projects: projectsIcon, people: peopleIcon, tags: tagsIcon, collections: collectionsIcon, resources: resourcesIcon, domains: domainsIcon },
@@ -7084,7 +7170,7 @@
       // write below routes through resolveOptionValue/the relation helper
       // instead of re-resolving (or hardcoding) anything.
       statusPropName: notesStatusSchema.name, statusOptions: notesStatusSchema.options,
-      typePropName: typeProp, typeOptions: notesTypeOptions, datePropName: dateProp,
+      typePropName: typeProp, typeOptions: notesTypeOptions, datePropName: dateProp, revisitPropName: notesRevisitProp,
       domainProp: notesDomainProp,
       projectsPropName: notesProjectsProp, peoplePropName: notesPeopleProp,
       tagsPropName: notesTagsProp, collectionsPropName: notesCollectionsProp, resourcesPropName: notesResourcesProp,
@@ -7213,7 +7299,73 @@
   // also be dropped into the mobile value-pill row (see renderValuePillRow's
   // caller in paintNoteProfile) without duplicating the date logic itself.
   function renderNoteDateRows(n) {
-    return renderPfeDateRow('Date', n.date, 'note', 'date');
+    return renderPfeDateRow('Date', n.date, 'note', 'date') + renderRevisitRow(n);
+  }
+
+  // Revisit R1 — the rail's Revisit row, after Date. Empty: the dashed
+  // "+ Revisit" ghost. Set: "Week of …" (tap to change) and a clear ×.
+  // Hidden when the Notes DB has no Revisit date property.
+  function renderRevisitRow(n) {
+    if (!n.revisitPropName) return '';
+    const open = pfeOpenFor('note', 'revisit');
+    const value = n.revisit
+      ? `<span class="rv-value"><span class="v pfe-date-trigger" data-rv-open title="Change">${escapeHtml(revisitDates.label(n.revisit))}</span><button type="button" class="rv-clear" data-rv-clear title="Clear Revisit" aria-label="Clear Revisit">×</button></span>`
+      : `<span class="pf-pill pf-pill--ghost rv-ghost" data-rv-open role="button" tabindex="0">+ Revisit</span>`;
+    return `<div class="dmn-kv rv-row${n.revisit ? '' : ' rv-row--empty'}"><span class="k">Revisit</span><span class="tg-pop-wrap">${value}${open ? renderRevisitPopover(n) : ''}</span></div>`;
+  }
+  function renderRevisitPopover(n) {
+    const pop = pfeState.popover;
+    const mode = pop.rvMode || 'presets';
+    const pending = pop.rvPending || null;
+    const today = todayIsoLocal();
+    const confirm = pending ? `
+      <div class="rv-confirm">
+        <div class="rv-confirm-line">${escapeHtml(revisitDates.confirmLine(pending))}</div>
+        <button type="button" class="rv-set" data-rv-set>Set</button>
+      </div>` : '';
+    let body;
+    if (mode === 'month') {
+      // Opens on the first year with a month still ahead (in December,
+      // next year), and pages no earlier than that.
+      const minYear = Number(revisitDates.nextMonth(today).slice(0, 4));
+      const year = pop.rvYear || minYear;
+      const cells = MONTHS_SHORT.map((label, i) => {
+        const iso = revisitDates.firstWeekStartOfMonth(year, i + 1);
+        const past = iso <= today;
+        return `<button type="button" class="rv-month${pending === iso ? ' on' : ''}" data-rv-pick="${iso}"${past ? ' disabled' : ''}>${label}</button>`;
+      }).join('');
+      body = `
+        <div class="rv-pop-head">
+          <button type="button" class="rv-nav" data-rv-back aria-label="Back to presets">‹</button>
+          <span class="rv-pop-title">Pick month</span>
+        </div>
+        <div class="rv-year">
+          <button type="button" class="rv-nav" data-rv-year="${year - 1}"${year <= minYear ? ' disabled' : ''} aria-label="Previous year">‹</button>
+          <span>${year}</span>
+          <button type="button" class="rv-nav" data-rv-year="${year + 1}" aria-label="Next year">›</button>
+        </div>
+        <div class="rv-months">${cells}</div>`;
+    } else if (mode === 'date') {
+      const tomorrow = revisitDates.fromDate(new Date(revisitDates.parse(today).getFullYear(), revisitDates.parse(today).getMonth(), revisitDates.parse(today).getDate() + 1));
+      body = `
+        <div class="rv-pop-head">
+          <button type="button" class="rv-nav" data-rv-back aria-label="Back to presets">‹</button>
+          <span class="rv-pop-title">Pick date</span>
+        </div>
+        <input type="date" class="tg-pop-date" data-rv-date-input min="${tomorrow}" value="${pending || ''}">`;
+    } else {
+      const nw = revisitDates.nextWeek(today);
+      const nm = revisitDates.nextMonth(today);
+      body = `
+        <div class="tg-pop-label">Revisit</div>
+        <div class="rv-presets">
+          <button type="button" class="rv-preset${pending === nw ? ' on' : ''}" data-rv-pick="${nw}"><span>Next week</span><span class="rv-hint">${escapeHtml(formatDate(nw, { year: 'auto' }))}</span></button>
+          <button type="button" class="rv-preset${pending === nm && nm !== nw ? ' on' : ''}" data-rv-pick="${nm}"><span>Next month</span><span class="rv-hint">${escapeHtml(formatDate(nm, { year: 'auto' }))}</span></button>
+          <button type="button" class="rv-preset" data-rv-mode="month"><span>Pick month</span><span class="rv-hint">›</span></button>
+          <button type="button" class="rv-preset" data-rv-mode="date"><span>Pick date</span><span class="rv-hint">›</span></button>
+        </div>`;
+    }
+    return `<div class="tg-popover rv-pop" role="dialog" aria-label="Revisit">${body}${confirm}</div>`;
   }
   function renderNoteDates(n) {
     return `<section class="dmn-prop-sec dmn-prop-sec--dates">
@@ -11024,6 +11176,39 @@
     }
   });
 
+  // Revisit R1 — one date write (or a clear), then Undo in the app-level
+  // slot that writes the prior value back.
+  const applyNoteRevisit = withPfeBusy(async (iso, opts = {}) => {
+    const s = noteProfileState;
+    if (!s.data) return;
+    const id = s.id;
+    const prop = s.data.revisitPropName;
+    if (!prop) { showPfeToast('Could not find the Revisit property on the Notion schema.'); return; }
+    const prior = s.data.revisit || null;
+    if ((iso || null) === prior && !opts.isUndo) { paintActiveProfile(); return; }
+    try {
+      await patchProperties(id, datePropertyPatch(prop, iso));
+      if (s.id === id && s.data) { s.data.revisit = iso || null; paintActiveProfile(); }
+      if (opts.isUndo) return;
+      const message = iso ? `Revisit set · ${revisitDates.label(iso).replace(/^Week of/, 'week of')}` : 'Revisit cleared';
+      showAppUndo(message, () => undoNoteRevisit(id, prop, prior));
+    } catch (err) {
+      console.error('Failed to update Revisit', err);
+      if (s.id === id) paintActiveProfile();
+      showPfeToast(err.message || 'Could not update Revisit — try again.');
+    }
+  });
+  async function undoNoteRevisit(id, prop, prior) {
+    const s = noteProfileState;
+    if (s.id === id && s.data) { applyNoteRevisit(prior, { isUndo: true }); return; }
+    try {
+      await patchProperties(id, datePropertyPatch(prop, prior));
+    } catch (err) {
+      console.error('Failed to undo Revisit', err);
+      showAppUndo('Could not undo Revisit — try again.', null, 4000);
+    }
+  }
+
   const applyNoteTitleEdit = withPfeBusy(async (text) => {
     const s = noteProfileState;
     if (!s.data) return;
@@ -12138,6 +12323,23 @@
       paintActiveProfile();
       return;
     }
+    // Revisit R1 — the rail row and its preset popover.
+    const rvEl = e.target.closest('[data-rv-open], [data-rv-clear], [data-rv-pick], [data-rv-mode], [data-rv-back], [data-rv-year], [data-rv-set]');
+    if (rvEl) {
+      e.stopPropagation();
+      if (pfeState.busy || rvEl.disabled) return;
+      const pop = pfeState.popover;
+      if (rvEl.matches('[data-rv-open]')) { pfeTogglePopover('note', 'revisit'); return; }
+      if (rvEl.matches('[data-rv-clear]')) { pfeState.popover = null; applyNoteRevisit(null); return; }
+      if (!pop || pop.field !== 'revisit') return;
+      if (rvEl.matches('[data-rv-pick]')) pop.rvPending = rvEl.dataset.rvPick;
+      else if (rvEl.matches('[data-rv-mode]')) { pop.rvMode = rvEl.dataset.rvMode; pop.rvPending = null; }
+      else if (rvEl.matches('[data-rv-back]')) { pop.rvMode = 'presets'; pop.rvPending = null; }
+      else if (rvEl.matches('[data-rv-year]')) pop.rvYear = Number(rvEl.dataset.rvYear);
+      else if (rvEl.matches('[data-rv-set]')) { const iso = pop.rvPending; if (iso) { pfeState.popover = null; applyNoteRevisit(iso); } return; }
+      paintActiveProfile();
+      return;
+    }
     const bulkOptEl = e.target.closest('[data-pfe-bulk-opt]');
     if (bulkOptEl) {
       e.stopPropagation();
@@ -12230,6 +12432,12 @@
   framedRoot.addEventListener('change', (e) => {
     if (e.target.matches('[data-pfe-date-input]') && e.target.value) {
       applyPfeDateInput(e.target.value);
+    } else if (e.target.matches('[data-rv-date-input]')) {
+      // Revisit R1 — Pick date only stages the day; Set confirms it.
+      if (pfeState.popover && pfeState.popover.field === 'revisit') {
+        pfeState.popover.rvPending = e.target.value || null;
+        paintActiveProfile();
+      }
     } else if (e.target.matches('[data-pfe-card-date-input]') && e.target.value) {
       // Today's card-level reschedule pill (§5) — writes Do Date straight
       // from the taskId carried on the input itself, no mounted profile
