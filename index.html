@@ -397,6 +397,15 @@
     background: #6B7A45; color: var(--cream);
   }
   .tg-bulk-bar--inline .tg-bulk-btn:disabled { opacity: .55; }
+  /* Inbox File F3 — File to project: the row's primary action, same dark
+     olive as every File button. */
+  .tg-bulk-bar--inline .tg-bulk-btn--file { display: inline-flex; align-items: center; gap: 6px; background: var(--text); }
+  .tg-bulk-bar--inline .tg-bulk-btn--file:hover:not(:disabled) { background: #3A4410; }
+  .tg-bulk-bar--inline .tg-bulk-btn--file.on { background: #3A4410; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--text); }
+  @media (max-width: 767px) {
+    .tg-bulk-bar--inline { flex-wrap: wrap; max-width: 100%; }
+    .tg-bulk-bar--inline .tg-bulk-actions { flex-wrap: wrap; }
+  }
   /* The relocated popovers open from a top-right trigger now (not the old
      bottom bar), so they anchor right/downward instead of up/left. */
   .tg-popover--bulk-inline { left: auto; right: 0; }
@@ -2720,7 +2729,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-align';
+  const BUILD_STAMP = '2026-12-19-file-f3-bulk';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4439,14 +4448,20 @@
     if (!triageState.selecting) return '';
     const count = triageState.selected.size;
     const track = triageState.track;
+    // Inbox File F3 — File to project leads the row as its primary action
+    // (filled dark olive, file icon). Tasks keep their own Project action.
     const actions = track === 'notes'
-      ? [{ key: 'tag', label: 'Tag' }, { key: 'status', label: 'Status' }, { key: 'delete', label: 'Delete' }]
-      : [{ key: 'status', label: 'Status' }, { key: 'project', label: 'Project' }, { key: 'delete', label: 'Delete' }];
-    const btnsHtml = actions.map((a) => `
+      ? [{ key: 'file', label: 'File to project' }, { key: 'tag', label: 'Tag' }, { key: 'status', label: 'Status' }, { key: 'delete', label: 'Delete' }]
+      : [{ key: 'file', label: 'File to project' }, { key: 'status', label: 'Status' }, { key: 'project', label: 'Project' }, { key: 'delete', label: 'Delete' }];
+    const btnsHtml = actions.map((a) => {
+      const isFile = a.key === 'file';
+      const open = isFile && triageState.filePickerFor === BULK_FILE_KEY;
+      return `
       <div class="tg-pop-wrap tg-bulk-wrap">
-        <button type="button" class="tg-bulk-btn" data-bulk-action="${a.key}"${count === 0 || triageState.busy ? ' disabled' : ''}>${a.label}</button>
+        <button type="button" class="tg-bulk-btn${isFile ? ' tg-bulk-btn--file' : ''}${open ? ' on' : ''}" data-bulk-action="${a.key}"${count === 0 || triageState.busy ? ' disabled' : ''}>${isFile ? FILE_SVG : ''}${a.label}</button>
         ${triageState.bulkPopover === a.key ? renderBulkPopover(a.key) : ''}
-      </div>`).join('');
+      </div>`;
+    }).join('');
     const cls = variant === 'inline' ? 'tg-bulk-bar tg-bulk-bar--inline' : 'tg-bulk-bar';
     return `<div class="${cls}">
       <div class="tg-bulk-cnt">${count} selected</div>
@@ -4636,7 +4651,7 @@
   // without a full repaint (a repaint would steal focus mid-interaction).
   function clearFilingChrome() {
     if (!triageContainer) return;
-    triageContainer.querySelectorAll('.tg-file-btn.on').forEach((btn) => { btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); });
+    triageContainer.querySelectorAll('.tg-file-btn.on, .tg-bulk-btn--file.on').forEach((btn) => { btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); });
     triageContainer.querySelectorAll('.tg-view--filing').forEach((el) => el.classList.remove('tg-view--filing'));
   }
 
@@ -4668,8 +4683,10 @@
   // picker moves under the new File button; if that card is gone, it closes.
   function reattachFilePicker() {
     if (!triageState.filePicker || triageState.filePickerFor === null) return;
-    const anchor = triageContainer.querySelector(`[data-file-card="${CSS.escape(triageState.filePickerFor)}"]`);
-    if (anchor) triageState.filePicker.reattach(anchor);
+    const anchor = triageState.filePickerFor === BULK_FILE_KEY
+      ? triageContainer.querySelector('[data-bulk-action="file"]')
+      : triageContainer.querySelector(`[data-file-card="${CSS.escape(triageState.filePickerFor)}"]`);
+    if (anchor && !anchor.disabled) triageState.filePicker.reattach(anchor);
     else closeFilePicker();
   }
 
@@ -4716,11 +4733,20 @@
     const inbox = await resolveOptionValue(snap.hostDb, snap.statusPropName, snap.status);
     await patchProperties(snap.id, statusPropertyPatch(snap.statusPropName, inbox));
   }
+  // Reverses every filed record, one at a time; one failure doesn't stop
+  // the rest. Returns the ids actually put back.
   async function undoFiling(batch) {
+    const undone = new Set();
     for (const snap of batch.snapshots) {
-      // eslint-disable-next-line no-await-in-loop
-      await undoFiledRecord(snap);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await undoFiledRecord(snap);
+        undone.add(snap.id);
+      } catch (err) {
+        console.error('Undo filing failed for', snap.id, err);
+      }
     }
+    return undone;
   }
 
   // The card slides out before it's dropped from the list.
@@ -4750,7 +4776,7 @@
           triageState.openBin = null;
           triageState.openBinMeta = null;
         }
-        triageState.removedBatch = { kind: 'file', track, cards: [card], pos: pos >= 0 ? pos : null, binKey, snapshots: [snapshot] };
+        triageState.removedBatch = { kind: 'file', track, cards: [card], positions: [pos], binKey, snapshots: [snapshot] };
         showUndoSnackbar(`Filed to ${project.name}`);
         refreshInboxCount();
       } catch (err) {
@@ -4772,13 +4798,113 @@
     });
   }
 
+
+  // ==========================================================================
+  // Inbox File F3 — bulk File to project. Same picker, same per-record rule
+  // (Notes append + Active, Tasks replace + Not Started), written one record
+  // at a time. Cards that fail stay selected so a retry is one tap.
+  // ==========================================================================
+  const BULK_FILE_KEY = '__bulk__';
+
+  function openBulkFilePicker() {
+    const track = triageState.track;
+    const isNote = track === 'notes';
+    const list = isNote ? triageState.data.notesCards : triageState.data.tasksCards;
+    const cards = [...triageState.selected].map((id) => list.find((c) => c.id === id)).filter(Boolean);
+    if (!cards.length) return;
+    // A new project takes a Domain only when every selected card shares one.
+    const domains = cards.map((c) => fileSourceDomainId(c, isNote));
+    const shared = domains[0] && domains.every((d) => d && normalizeDbId(d) === normalizeDbId(domains[0])) ? domains[0] : null;
+    closeFilePicker();
+    triageState.popover = null;
+    triageState.bulkPopover = null;
+    triageState.filePickerFor = BULK_FILE_KEY;
+    paintTriage();
+    const anchor = triageContainer.querySelector('[data-bulk-action="file"]');
+    triageState.filePicker = renderProjectPicker({
+      anchorEl: anchor,
+      sourceDomainId: shared,
+      onPick: (project) => { applyBulkFileToProject(project); },
+      onClose: () => {
+        triageState.filePicker = null;
+        if (triageState.filePickerFor === BULK_FILE_KEY) { triageState.filePickerFor = null; clearFilingChrome(); }
+      },
+    });
+  }
+
+  function applyBulkFileToProject(project) {
+    return withBusy(async () => {
+      const track = triageState.track;
+      const isNote = track === 'notes';
+      const list = isNote ? triageState.data.notesCards : triageState.data.tasksCards;
+      const cards = [...triageState.selected].map((id) => list.find((c) => c.id === id)).filter(Boolean);
+      if (!cards.length) return;
+      const filed = [];
+      const snapshots = [];
+      const failed = [];
+      for (const card of cards) {
+        try {
+          // eslint-disable-next-line no-await-in-loop
+          snapshots.push(await fileRecordToProject(card, isNote, project));
+          filed.push(card);
+        } catch (err) {
+          console.error('Bulk file failed for', card.id, err);
+          failed.push(card);
+          if (err.stage === 'status' && !isNote) {
+            const info = triageState.data.projects.byId.get(project.id);
+            card.projectId = project.id;
+            card.projectName = project.name;
+            card.domainCode = info ? info.domainCode : project.domainCode || null;
+          }
+        }
+      }
+      if (!filed.length) {
+        showTriageToast(`Could not file to ${project.name}. Nothing changed.`);
+        return;
+      }
+      await Promise.all(filed.map((c) => slideOutCard(c.id)));
+      const positions = filed.map((c) => triageState.pinnedIds.indexOf(c.id));
+      const filedIds = new Set(filed.map((c) => c.id));
+      if (isNote) triageState.data.notesCards = triageState.data.notesCards.filter((c) => !filedIds.has(c.id));
+      else triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => !filedIds.has(c.id));
+      triageState.pinnedIds = triageState.pinnedIds.filter((id) => !filedIds.has(id));
+      triageState.bulkPopover = null;
+      triageState.popoverQuery = '';
+      if (failed.length) {
+        // Retry is one tap: the failed cards stay selected, in Select mode.
+        triageState.selected = new Set(failed.map((c) => c.id));
+      } else {
+        triageState.selecting = false;
+        triageState.selected = new Set();
+      }
+      const binKey = triageState.openBin;
+      if (triageState.openBin !== null && !triageState.pinnedIds.length) {
+        triageState.openBin = null;
+        triageState.openBinMeta = null;
+        triageState.selecting = false;
+        triageState.selected = new Set();
+      }
+      triageState.removedBatch = { kind: 'file', track, cards: filed, positions, binKey, snapshots };
+      showUndoSnackbar(failed.length
+        ? `${filed.length} of ${cards.length} filed to ${project.name}`
+        : `${filed.length} filed to ${project.name}`);
+      refreshInboxCount();
+    });
+  }
+
   function applyUndo() {
     return withBusy(async () => {
       const batch = triageState.removedBatch;
       if (!batch) return;
       try {
+        let undoMissed = 0;
         if (batch.kind === 'file') {
-          await undoFiling(batch);
+          const undone = await undoFiling(batch);
+          undoMissed = batch.cards.length - batch.cards.filter((c) => undone.has(c.id)).length;
+          if (!undone.size) throw new Error('Could not undo. Try again.');
+          const keep = batch.cards.map((c, i) => ({ c, pos: (batch.positions || [])[i] })).filter((x) => undone.has(x.c.id));
+          batch.cards = keep.map((x) => x.c);
+          batch.positions = keep.map((x) => x.pos);
         } else if (batch.kind === 'delete') {
           for (const card of batch.cards) {
             // eslint-disable-next-line no-await-in-loop
@@ -4807,7 +4933,15 @@
         // Only reappear in the currently open bin if you're still looking
         // at the same track/bin the removal happened in.
         if (triageState.track === batch.track && triageState.openBin !== null) {
-          if (batch.pos != null && batch.pos >= 0) {
+          if (batch.kind === 'file') {
+            // Each filed card goes back to its own spot, lowest first so
+            // earlier inserts don't shift later ones.
+            const ids = triageState.pinnedIds.slice();
+            batch.cards.map((c, i) => ({ id: c.id, pos: batch.positions[i] }))
+              .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity))
+              .forEach(({ id, pos }) => { if (pos == null || pos < 0) ids.push(id); else ids.splice(Math.min(pos, ids.length), 0, id); });
+            triageState.pinnedIds = ids;
+          } else if (batch.pos != null && batch.pos >= 0) {
             // Batch C1 — a note filed or deleted in Review comes back to
             // the same place in the queue, and on screen.
             const ids = triageState.pinnedIds.slice();
@@ -4823,6 +4957,7 @@
         clearTimeout(snackbarTimer);
         triageState.snackbar = null;
         refreshInboxCount();
+        if (undoMissed) showTriageToast(`Undo missed ${undoMissed}. ${undoMissed === 1 ? 'It stays' : 'They stay'} filed.`);
       } catch (err) {
         console.error('Failed to undo', err);
         showTriageToast(err.message || 'Could not undo — try again.');
@@ -5833,6 +5968,10 @@
       e.stopPropagation();
       if (triageState.busy || triageState.selected.size === 0) return;
       const key = bulkTrigger.dataset.bulkAction;
+      if (key === 'file') {
+        if (triageState.filePickerFor === BULK_FILE_KEY) closeFilePicker(); else openBulkFilePicker();
+        return;
+      }
       // Delete has no options to choose — it has no popover, unlike every
       // other bulk action, and fires directly off the tap (relying on the
       // undo snackbar as its safety net, same as Refresh and single delete).
