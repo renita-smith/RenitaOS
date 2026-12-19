@@ -2591,6 +2591,27 @@
   @media (max-width: 820px) {
     .today-wr-link { display: inline; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #4A5230; text-decoration: underline; text-underline-offset: 2px; margin-left: 10px; }
   }
+  /* Inbox File F2 — File action in the card's right status column.
+     Outlined olive so it reads as an action, not a value pill or chip;
+     hover takes the sage card's inner-pill tone; filled while open. */
+  .tg-row-status { flex-direction: column; align-items: flex-end; gap: 6px; }
+  .tg-file-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+    border-radius: var(--radius-sm); border: 1px solid #2A3408; background: transparent;
+    color: #2A3408; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .tg-file-btn:hover { background: #F1F0E4; }
+  .tg-file-btn.on, .tg-file-btn.on:hover { background: #2A3408; color: var(--cream); }
+  .tg-file-btn:disabled { opacity: .5; cursor: default; }
+  .tg-file-btn svg { flex-shrink: 0; }
+  [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
+  /* Room under the last card so its File picker can open downward in full. */
+  @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 460px; } }
+  .tg-card--leaving { transform: translateX(24px); opacity: 0; pointer-events: none; }
+  @media (max-width: 767px) {
+    .tg-card-row--status .tg-row-status { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  }
+
   /* --- Shared project picker (Inbox File to Project brief, F1) ---------- */
   .pp { background: #fff; color: var(--text); display: flex; flex-direction: column; font-family: inherit; box-sizing: border-box; text-align: left; }
   .pp--popover {
@@ -2600,6 +2621,7 @@
     box-shadow: 0 12px 30px rgba(0,0,0,.16), inset 0 0 0 1px var(--hairline);
   }
   .pp--popover.pp--up { top: auto; bottom: calc(100% + 6px); }
+  .pp--popover { scroll-margin-bottom: 24px; }
   .pp--floating { position: fixed; top: 72px; right: 24px; }
   .pp-search { flex-shrink: 0; }
   .pp-input {
@@ -2685,7 +2707,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-wr-day-panel';
+  const BUILD_STAMP = '2026-12-19-file-f2-card';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3517,6 +3539,8 @@
     const notesTagsPropPromise = relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.TAGS);
     const notesPeoplePropPromise = relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PEOPLE);
     const tasksProjectsPropPromise = relationPropertyName(CONFIG.DB.TASKS, CONFIG.DB.PROJECTS);
+    // Inbox File F2 — the Notes side of File to project.
+    const notesProjectsPropPromise = relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null);
     const tasksTitlePropPromise = titlePropertyName(CONFIG.DB.TASKS);
     // §3 retrofit — title/handle for the action-row content cluster
     // (Inbox/Weekly Review Retrofit brief). Notes had no title fetched at
@@ -3569,14 +3593,14 @@
       tagTitleProp, peopleTitleProp, projectTitleProp, domainTitleProp,
       tagsDbIcon, peopleDbIcon, projectsDbIcon, domainsDbIcon,
       tagPages, peoplePages, projectPages, domainPages, notePages, taskPages,
-      projectsArchivedProp,
+      projectsArchivedProp, notesProjectsProp,
     ] = await Promise.all([
       notesFilterPromise, tasksFilterPromise, notesStatusSchemaPromise, tasksStatusSchemaPromise, notesTypeOptionsPromise, notesDomainPropPromise,
       notesTagsPropPromise, notesPeoplePropPromise, tasksProjectsPropPromise, tasksTitlePropPromise, notesTitlePropPromise, notesUniqueIdPropPromise, tasksUniqueIdPropPromise, projectsDomainsPropPromise,
       tagTitlePropPromise, peopleTitlePropPromise, projectTitlePropPromise, domainTitlePropPromise,
       tagsDbIconPromise, peopleDbIconPromise, projectsDbIconPromise, domainsDbIconPromise,
       tagPagesPromise, peoplePagesPromise, projectPagesPromise, domainPagesPromise, notePagesPromise, taskPagesPromise,
-      projectsArchivedPropPromise,
+      projectsArchivedPropPromise, notesProjectsPropPromise,
     ]);
 
     // §5.7 — a Project with no Domain (e.g. created inline from a
@@ -3678,7 +3702,7 @@
     return {
       notesCards,
       tasksCards,
-      schema: { notesTagsProp, tasksProjectsProp, projectsDomainsProp, tagTitleProp, projectTitleProp },
+      schema: { notesTagsProp, notesProjectsProp, tasksProjectsProp, projectsDomainsProp, tagTitleProp, projectTitleProp },
       tags: { list: tagList, byId: tagById },
       projects: { list: projectList, byId: projectById },
       domains: { list: domainList, byId: domainById },
@@ -3927,6 +3951,16 @@
     return { typeHtml, peopleChips, domainHtml, tagHtml, dateHtml };
   }
 
+  // Inbox File F2 — the File action in a card's right status column. An
+  // outlined olive action (never a value pill or domain chip); filled while
+  // its picker is open. Hidden in Select mode (bulk File is F3).
+  const FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h8"/><path d="M16 15h6"/><path d="M19 12l3 3-3 3"/></svg>';
+  function renderFileButton(card) {
+    if (triageState.selecting) return '';
+    const open = triageState.filePickerFor === card.id;
+    return `<div class="tg-pop-wrap tg-file-wrap"><button type="button" class="tg-file-btn${open ? ' on' : ''}" data-file-card="${escapeHtml(card.id)}" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}"${triageState.busy ? ' disabled' : ''}>${FILE_SVG}<span>File</span></button></div>`;
+  }
+
   function renderNoteCard(card) {
     const qualified = noteQualified(card);
     const edge = card.types.length ? (TYPE_EDGE[card.types[0]] || TYPE_EDGE_DEFAULT) : TYPE_EDGE_DEFAULT;
@@ -3959,7 +3993,7 @@
     // this wrap.
     const isSwipedOpen = triageState.swipedCardId === card.id;
     return `
-      <div class="tg-swipe-wrap" data-swipe-card="${card.id}">
+      <div class="tg-swipe-wrap" data-swipe-card="${card.id}" data-card-wrap="${card.id}">
         <div class="tg-swipe-trash" data-delete-card="${card.id}">
           <span class="tg-swipe-trash-icon">${TRASH_SVG}</span>
           <span>Delete</span>
@@ -3969,13 +4003,14 @@
           <div class="tg-check">✓</div>
           <div class="tg-card-inner">
             ${renderCheckbox(card)}
-            <div class="tg-card-row">
+            <div class="tg-card-row tg-card-row--status">
               ${dateHtml}
               <div class="tg-card-main">
                 ${titleLineHtml}
                 ${snippetHtml}
                 <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
               </div>
+              <div class="tg-row-status">${renderFileButton(card)}</div>
             </div>
           </div>
         </div>
@@ -4040,7 +4075,7 @@
     </div>`;
 
     return `
-      <div class="tg-card${qualified ? ' qualified' : ''}" style="border-left-color:${edge};">
+      <div class="tg-card${qualified ? ' qualified' : ''}" data-card-wrap="${card.id}" style="border-left-color:${edge};">
         <div class="tg-open-record" data-open-record="${card.id}" title="Open full record">›</div>
         <div class="tg-check">✓</div>
         <div class="tg-card-inner">
@@ -4051,7 +4086,7 @@
               ${titleLineHtml}
               <div class="tg-chips">${domainHtml}${projectHtml}</div>
             </div>
-            <div class="tg-row-status">${statusHtml}</div>
+            <div class="tg-row-status">${statusHtml}${renderFileButton(card)}</div>
           </div>
         </div>
       </div>`;
@@ -4239,7 +4274,7 @@
     const cardsHtml = cards.map((c) => (track === 'notes' ? renderNoteCard(c) : renderTaskCard(c))).join('');
 
     return `
-      <div class="tg-view${triageState.selecting ? ' selecting' : ''}">
+      <div class="tg-view${triageState.selecting ? ' selecting' : ''}${triageState.filePickerFor !== null ? ' tg-view--filing' : ''}">
         <!-- Standardization Pass 3 follow-up — "‹ Bins" now lives inside
              the sticky wrapper too (was its own row above it, which still
              scrolled away): the whole header — back-link, name, count,
@@ -4555,12 +4590,185 @@
     });
   }
 
+  // ==========================================================================
+  // Inbox File F2 — File on a single card. Filing = processed: one pick
+  // writes the Projects relation, then Status, in that order, so a failed
+  // relation write never leaves a project-less record marked processed.
+  //   Note: APPEND the project (addRelationMember), Status Inbox -> Active.
+  //   Task: REPLACE the project (setRelationSingle), Inbox -> Not Started.
+  // Undo puts both back. A project created during the filing stays (empty,
+  // Not Started); archiving it is a deliberate act.
+  // ==========================================================================
+  function fileCardById(cardId) {
+    const isNote = triageState.data.notesCards.some((c) => c.id === cardId);
+    const card = (isNote ? triageState.data.notesCards : triageState.data.tasksCards).find((c) => c.id === cardId) || null;
+    return { card, isNote };
+  }
+  // The card's Domain as a Domains page id: a new project created from the
+  // picker inherits it (Addendum 14). Tasks have Domain via their project.
+  function fileSourceDomainId(card, isNote) {
+    if (isNote) return domainPageIdFor(card.domainId, card.domainName);
+    const meta = card.domainCode ? DOMAIN_META.find((d) => d.code === card.domainCode) : null;
+    return meta ? meta.pageId : null;
+  }
+
+  function closeFilePicker() {
+    const picker = triageState.filePicker;
+    triageState.filePicker = null;
+    if (picker) picker.close();
+    if (triageState.filePickerFor !== null) {
+      triageState.filePickerFor = null;
+      clearFilingChrome();
+    }
+  }
+  // Un-fills the File button and drops the spare room under the cards
+  // without a full repaint (a repaint would steal focus mid-interaction).
+  function clearFilingChrome() {
+    if (!triageContainer) return;
+    triageContainer.querySelectorAll('.tg-file-btn.on').forEach((btn) => { btn.classList.remove('on'); btn.setAttribute('aria-expanded', 'false'); });
+    triageContainer.querySelectorAll('.tg-view--filing').forEach((el) => el.classList.remove('tg-view--filing'));
+  }
+
+  function openFilePicker(cardId) {
+    const { card, isNote } = fileCardById(cardId);
+    if (!card) return;
+    closeFilePicker();
+    triageState.popover = null;
+    triageState.bulkPopover = null;
+    triageState.swipedCardId = null;
+    triageState.filePickerFor = cardId;
+    paintTriage();
+    const anchor = triageContainer.querySelector(`[data-file-card="${CSS.escape(cardId)}"]`);
+    triageState.filePicker = renderProjectPicker({
+      anchorEl: anchor,
+      sourceDomainId: fileSourceDomainId(card, isNote),
+      onPick: (project) => { applyFileToProject(cardId, project); },
+      onClose: () => {
+        triageState.filePicker = null;
+        if (triageState.filePickerFor === cardId) {
+          triageState.filePickerFor = null;
+          clearFilingChrome();
+        }
+      },
+    });
+  }
+
+  // paintTriage replaces the whole screen, so after each paint the open
+  // picker moves under the new File button; if that card is gone, it closes.
+  function reattachFilePicker() {
+    if (!triageState.filePicker || triageState.filePickerFor === null) return;
+    const anchor = triageContainer.querySelector(`[data-file-card="${CSS.escape(triageState.filePickerFor)}"]`);
+    if (anchor) triageState.filePicker.reattach(anchor);
+    else closeFilePicker();
+  }
+
+  // Writes one record: relation first, then Status. Returns the snapshot
+  // Undo needs. Throws an Error carrying `.stage` ('relation' | 'status').
+  async function fileRecordToProject(card, isNote, project) {
+    const hostDb = isNote ? CONFIG.DB.NOTES : CONFIG.DB.TASKS;
+    const relProp = isNote ? triageState.data.schema.notesProjectsProp : triageState.data.schema.tasksProjectsProp;
+    let projectIdsBefore;
+    let statusPropName;
+    let resolvedStatus;
+    try {
+      if (!relProp) throw new Error('No Projects relation found on this database.');
+      const statusSchema = await getStatusSchema(hostDb);
+      statusPropName = statusSchema.name;
+      // Resolve the status first (no write yet), so a schema miss stops
+      // the filing before anything changes.
+      resolvedStatus = await resolveOptionValue(hostDb, statusPropName, isNote ? CONFIG.NOTE_STATUS_PROCESSED : CONFIG.TASK_STATUS_PROCESSED);
+      projectIdsBefore = await readRelationIds(card.id, hostDb, relProp);
+      if (isNote) await addRelationMember(card.id, hostDb, relProp, project.id);
+      else await setRelationSingle(card.id, relProp, project.id);
+    } catch (err) {
+      err.stage = 'relation';
+      throw err;
+    }
+    const snapshot = { id: card.id, isNote, hostDb, relProp, projectIdsBefore, projectId: project.id, statusPropName, status: 'Inbox' };
+    try {
+      await patchProperties(card.id, statusPropertyPatch(statusPropName, resolvedStatus));
+    } catch (err) {
+      err.stage = 'status';
+      err.snapshot = snapshot;
+      throw err;
+    }
+    return snapshot;
+  }
+
+  async function undoFiledRecord(snap) {
+    if (snap.isNote) {
+      const wasThere = snap.projectIdsBefore.some((id) => normalizeDbId(id) === normalizeDbId(snap.projectId));
+      if (!wasThere) await removeRelationMember(snap.id, snap.hostDb, snap.relProp, snap.projectId);
+    } else {
+      await setRelationSingle(snap.id, snap.relProp, snap.projectIdsBefore[0] || null);
+    }
+    const inbox = await resolveOptionValue(snap.hostDb, snap.statusPropName, snap.status);
+    await patchProperties(snap.id, statusPropertyPatch(snap.statusPropName, inbox));
+  }
+  async function undoFiling(batch) {
+    for (const snap of batch.snapshots) {
+      // eslint-disable-next-line no-await-in-loop
+      await undoFiledRecord(snap);
+    }
+  }
+
+  // The card slides out before it's dropped from the list.
+  function slideOutCard(cardId) {
+    const el = triageContainer && triageContainer.querySelector(`[data-card-wrap="${CSS.escape(cardId)}"]`);
+    if (!el) return Promise.resolve();
+    el.classList.add('tg-card--leaving');
+    return new Promise((r) => setTimeout(r, 220));
+  }
+
+  function applyFileToProject(cardId, project) {
+    return withBusy(async () => {
+      const { card, isNote } = fileCardById(cardId);
+      if (!card) return;
+      const track = isNote ? 'notes' : 'tasks';
+      try {
+        const snapshot = await fileRecordToProject(card, isNote, project);
+        await slideOutCard(cardId);
+        const pos = triageState.pinnedIds.indexOf(cardId);
+        if (isNote) triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
+        else triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => c.id !== cardId);
+        triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
+        triageState.popover = null;
+        const binKey = triageState.openBin;
+        // Last card out: back to the bins view (Addendum 14's empty-bin rule).
+        if (triageState.openBin !== null && triageState.track === track && !triageState.pinnedIds.length) {
+          triageState.openBin = null;
+          triageState.openBinMeta = null;
+        }
+        triageState.removedBatch = { kind: 'file', track, cards: [card], pos: pos >= 0 ? pos : null, binKey, snapshots: [snapshot] };
+        showUndoSnackbar(`Filed to ${project.name}`);
+        refreshInboxCount();
+      } catch (err) {
+        console.error('File to project failed', err);
+        if (err.stage === 'status') {
+          // The link landed; the card stays in the Inbox. Reflect the link
+          // on a task card (its Project/Domain pills show it).
+          if (!isNote) {
+            const info = triageState.data.projects.byId.get(project.id);
+            card.projectId = project.id;
+            card.projectName = project.name;
+            card.domainCode = info ? info.domainCode : project.domainCode || null;
+          }
+          showTriageToast(`Linked to ${project.name} but still in Inbox`);
+        } else {
+          showTriageToast(`Could not file to ${project.name}. Nothing changed.`);
+        }
+      }
+    });
+  }
+
   function applyUndo() {
     return withBusy(async () => {
       const batch = triageState.removedBatch;
       if (!batch) return;
       try {
-        if (batch.kind === 'delete') {
+        if (batch.kind === 'file') {
+          await undoFiling(batch);
+        } else if (batch.kind === 'delete') {
           for (const card of batch.cards) {
             // eslint-disable-next-line no-await-in-loop
             await notionRequest(`/v1/pages/${card.id}`, { method: 'PATCH', body: { archived: false } });
@@ -4577,6 +4785,13 @@
           triageState.data.notesCards = [...triageState.data.notesCards, ...batch.cards];
         } else {
           triageState.data.tasksCards = [...triageState.data.tasksCards, ...batch.cards];
+        }
+        // Inbox File F2 — the filing emptied its bin and dropped you back
+        // on the bins view: Undo reopens that bin so the card is back in place.
+        if (batch.kind === 'file' && batch.binKey != null && triageState.openBin === null && triageState.track === batch.track) {
+          const bins = batch.track === 'notes' ? groupNotes(triageState.data.notesCards) : groupTasks(triageState.data.tasksCards);
+          const bin = bins.find((b) => b.key === batch.binKey);
+          if (bin) { triageState.openBin = bin.key; triageState.openBinMeta = bin; triageState.pinnedIds = []; }
         }
         // Only reappear in the currently open bin if you're still looking
         // at the same track/bin the removal happened in.
@@ -5072,6 +5287,8 @@
     // Batch C1 — List or Review inside an open Notes bin. The choice is
     // remembered between visits; reviewIndex is the note on screen.
     view: readInboxView(), reviewIndex: 0,
+    // Inbox File F2 — the card whose File picker is open, and its controller.
+    filePickerFor: null, filePicker: null,
   };
   let triageContainer = null;
   // Polish A4 — where you were in the Inbox when you opened a profile from
@@ -5197,8 +5414,10 @@
           <div class="tg-pane tg-pane-overview">${overviewHtml}</div>
           <div class="tg-pane tg-pane-bin">${binHtml}</div>
         </div>
+        ${isBinOpen ? '' : `${renderSnackbar()}${renderToast()}`}
       </div>
     `;
+    reattachFilePicker();
 
     if (!scrollToOpenedBin) {
       triageContainer.scrollTop = containerScrollTop;
@@ -5247,6 +5466,7 @@
     triageContainer = container;
     // Inbox File brief F1: one Projects query per Inbox mount.
     invalidateProjectPickerCache();
+    closeFilePicker();
     triageState.track = 'notes';
     triageState.openBin = null;
     triageState.openBinMeta = null;
@@ -5554,6 +5774,17 @@
       triageState.bulkPopover = null;
       triageState.swipedCardId = null;
       paintTriage();
+      return;
+    }
+
+    // Inbox File F2 — File on a card. Never navigates to the profile.
+    const fileProjectBtn = e.target.closest('[data-file-card]');
+    if (fileProjectBtn) {
+      e.stopPropagation();
+      if (triageState.busy) return;
+      const cardId = fileProjectBtn.dataset.fileCard;
+      if (triageState.filePickerFor === cardId) { closeFilePicker(); return; }
+      openFilePicker(cardId);
       return;
     }
 
@@ -6302,9 +6533,9 @@
       let rect = root.getBoundingClientRect();
       if (rect.left < margin) { root.style.right = 'auto'; root.style.left = '0px'; rect = root.getBoundingClientRect(); }
       if (rect.right > window.innerWidth - margin) root.style.left = `${parseFloat(root.style.left || 0) - (rect.right - (window.innerWidth - margin))}px`;
-      const anchorRect = state.anchorEl.getBoundingClientRect();
-      const below = window.innerHeight - anchorRect.bottom;
-      if (below < Math.min(rect.height, 320) && anchorRect.top > below) root.classList.add('pp--up');
+      // Always open downward (flipping up slid it under sticky headers,
+      // e.g. the Inbox bin header) and scroll it into view instead.
+      root.scrollIntoView({ block: 'nearest' });
     }
 
     function mountInto(anchorEl) {
@@ -6474,18 +6705,6 @@
     return { close, el: sheet };
   }
 
-  // TEMPORARY (F1 only, removed when F2 wires the File button): opens the
-  // picker from devtools so F1 can be verified on its own.
-  //   RenitaOSProjectPicker()               no source Domain
-  //   RenitaOSProjectPicker({ domain: 'SM' }) creates inherit SM
-  window.RenitaOSProjectPicker = (devOpts = {}) => {
-    const meta = DOMAIN_META.find((d) => d.code === String(devOpts.domain || '').toUpperCase());
-    return renderProjectPicker({
-      anchorEl: null,
-      sourceDomainId: meta ? meta.pageId : null,
-      onPick: (project) => console.log('[project picker] picked', project),
-    });
-  };
 
   // --- Generic relation-field popover — shared by every relation field
   // across Note/Task/Project (Domain, Project, People, Tags, Collections,
