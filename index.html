@@ -397,11 +397,9 @@
     background: #6B7A45; color: var(--cream);
   }
   .tg-bulk-bar--inline .tg-bulk-btn:disabled { opacity: .55; }
-  /* Inbox File F3 — File to project: the row's primary action, same dark
-     olive as every File button. */
-  .tg-bulk-bar--inline .tg-bulk-btn--file { display: inline-flex; align-items: center; gap: 6px; background: var(--text); }
-  .tg-bulk-bar--inline .tg-bulk-btn--file:hover:not(:disabled) { background: #3A4410; }
-  .tg-bulk-bar--inline .tg-bulk-btn--file.on { background: #3A4410; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--text); }
+  /* Inbox File F3 — Project (bulk filing) looks like its row-mates; a ring
+     marks it while its picker is open. */
+  .tg-bulk-bar--inline .tg-bulk-btn--file.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px #6B7A45; }
   @media (max-width: 767px) {
     .tg-bulk-bar--inline { flex-wrap: wrap; max-width: 100%; }
     .tg-bulk-bar--inline .tg-bulk-actions { flex-wrap: wrap; }
@@ -2733,7 +2731,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-f3-progress';
+  const BUILD_STAMP = '2026-12-19-f3-project';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4458,17 +4456,19 @@
     if (!triageState.selecting) return '';
     const count = triageState.selected.size;
     const track = triageState.track;
-    // Inbox File F3 — File to project leads the row as its primary action
-    // (filled dark olive, file icon). Tasks keep their own Project action.
+    // Inbox File F3 — "Project" files every selected record (the shared
+    // picker + the per-record rule). Styled like the other bulk buttons, at
+    // Nita's call. It replaced Tasks' old bulk Project action, which only set
+    // the relation and left the task in the Inbox.
     const actions = track === 'notes'
-      ? [{ key: 'file', label: 'File to project' }, { key: 'tag', label: 'Tag' }, { key: 'status', label: 'Status' }, { key: 'delete', label: 'Delete' }]
-      : [{ key: 'file', label: 'File to project' }, { key: 'status', label: 'Status' }, { key: 'project', label: 'Project' }, { key: 'delete', label: 'Delete' }];
+      ? [{ key: 'file', label: 'Project' }, { key: 'tag', label: 'Tag' }, { key: 'status', label: 'Status' }, { key: 'delete', label: 'Delete' }]
+      : [{ key: 'file', label: 'Project' }, { key: 'status', label: 'Status' }, { key: 'delete', label: 'Delete' }];
     const btnsHtml = actions.map((a) => {
       const isFile = a.key === 'file';
       const open = isFile && triageState.filePickerFor === BULK_FILE_KEY;
       return `
       <div class="tg-pop-wrap tg-bulk-wrap">
-        <button type="button" class="tg-bulk-btn${isFile ? ' tg-bulk-btn--file' : ''}${open ? ' on' : ''}" data-bulk-action="${a.key}"${count === 0 || triageState.busy ? ' disabled' : ''}>${isFile ? FILE_SVG : ''}${a.label}</button>
+        <button type="button" class="tg-bulk-btn${isFile ? ' tg-bulk-btn--file' : ''}${open ? ' on' : ''}" data-bulk-action="${a.key}"${isFile ? ` aria-haspopup="dialog" aria-expanded="${open}" title="File selected to a project"` : ''}${count === 0 || triageState.busy ? ' disabled' : ''}>${a.label}</button>
         ${triageState.bulkPopover === a.key ? renderBulkPopover(a.key) : ''}
       </div>`;
     }).join('');
@@ -4491,25 +4491,12 @@
     return `${createHtml}<div class="tg-pop-list">${optsHtml}</div>`;
   }
 
-  // Existing-project matches only — Triage never creates a new Project.
-  function renderBulkProjectPopoverDynamic() {
-    const q = (triageState.popoverQuery || '').trim().toLowerCase();
-    const matches = triageState.data.projects.list.filter((p) => p.name.toLowerCase().includes(q));
-    const optsHtml = matches.map((p) => `<div class="tg-pop-opt" data-pop-value="${escapeHtml(p.id)}">${escapeHtml(p.name)}</div>`).join('');
-    return `<div class="tg-pop-list">${optsHtml}</div>`;
-  }
 
   function renderBulkPopover(key) {
     if (key === 'tag') {
       return `<div class="tg-popover tg-popover--bulk-inline">
         <input type="text" class="tg-pop-input" data-pop-filter placeholder="Add a tag to all selected…" value="${escapeHtml(triageState.popoverQuery || '')}">
         <div class="tg-pop-dynamic">${renderBulkTagPopoverDynamic()}</div>
-      </div>`;
-    }
-    if (key === 'project') {
-      return `<div class="tg-popover tg-popover--bulk-inline">
-        <input type="text" class="tg-pop-input" data-pop-filter placeholder="Set project for all selected…" value="${escapeHtml(triageState.popoverQuery || '')}">
-        <div class="tg-pop-dynamic">${renderBulkProjectPopoverDynamic()}</div>
       </div>`;
     }
     if (key === 'status') {
@@ -5327,25 +5314,6 @@
     });
   }
 
-  function applyBulkProject(projectId) {
-    return withBusy(async () => {
-      const ids = [...triageState.selected];
-      const info = triageState.data.projects.byId.get(projectId);
-      try {
-        for (const id of ids) {
-          // eslint-disable-next-line no-await-in-loop
-          await setRelationSingle(id, triageState.data.schema.tasksProjectsProp, projectId);
-          const card = triageState.data.tasksCards.find((c) => c.id === id);
-          if (card) { card.projectId = projectId; card.projectName = info ? info.name : null; card.domainCode = info ? info.domainCode : null; }
-        }
-        finishBulkAction(`${ids.length} updated`);
-      } catch (err) {
-        console.error('Bulk Project failed', err);
-        showTriageToast(err.message || 'Could not set Project for all selected — try again.');
-      }
-    });
-  }
-
   // Sets Status directly for every selected card (both tracks) — bypassing
   // qualify + Refresh entirely. If the target isn't Inbox, those cards drop
   // out of the live Inbox data/pinned view, same as Refresh does.
@@ -5424,7 +5392,6 @@
     const key = triageState.bulkPopover;
     if (!key) return;
     if (key === 'tag') return isCreate ? applyBulkNewTag(value) : applyBulkTag(value);
-    if (key === 'project') return applyBulkProject(value);
     if (key === 'status') return applyBulkStatus(value);
   }
 
@@ -6034,7 +6001,6 @@
     const dynamicEl = triageContainer && triageContainer.querySelector('.tg-pop-dynamic');
     if (!dynamicEl) return;
     if (triageState.bulkPopover === 'tag') dynamicEl.innerHTML = renderBulkTagPopoverDynamic();
-    else if (triageState.bulkPopover === 'project') dynamicEl.innerHTML = renderBulkProjectPopoverDynamic();
     else if (triageState.popover && triageState.popover.field === 'tag') {
       const card = triageState.data.notesCards.find((c) => c.id === triageState.popover.cardId);
       if (card) dynamicEl.innerHTML = renderTagPopoverDynamic(card);
