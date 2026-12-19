@@ -534,6 +534,10 @@
   }
   .tg-card-inner { display: flex; gap: 12px; align-items: flex-start; }
   .tg-card-main { flex: 1; min-width: 0; }
+  /* Every card's row fills the card, so the right status column (File,
+     a task's status) lines up at the same right edge on every card instead
+     of floating with each card's content width. */
+  .tg-card-inner > .tg-card-row { flex: 1; min-width: 0; }
 
   /* §3 action-row layout, Inbox-screen container — date-left spine +
      content cluster (title/handle line, one-line snippet, pills) + a
@@ -2716,7 +2720,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-readiness';
+  const BUILD_STAMP = '2026-12-19-file-align';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
