@@ -2731,7 +2731,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-f3-project';
+  const BUILD_STAMP = '2026-12-19-bulk-undo';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4735,15 +4735,26 @@
   }
   // Reverses every filed record, one at a time; one failure doesn't stop
   // the rest. Returns the ids actually put back.
-  async function undoFiling(batch) {
+  // Inbox F-fix1 — one per-record undo for every batch that carries
+  // snapshots (bulk Status / Tag / Delete / File, single-card File).
+  function undoBulkRecord(kind, snap) {
+    if (kind === 'file') return undoFiledRecord(snap);
+    if (kind === 'delete') return notionRequest(`/v1/pages/${snap.id}`, { method: 'PATCH', body: { archived: false } });
+    if (kind === 'status') return patchProperties(snap.id, statusPropertyPatch(snap.statusPropName, snap.prior));
+    if (kind === 'tag') return removeRelationMember(snap.id, CONFIG.DB.NOTES, snap.relProp, snap.tagId);
+    return Promise.resolve();
+  }
+  // Reverses every record in the batch, one at a time; one failure doesn't
+  // stop the rest. Returns the ids actually put back.
+  async function undoBatchRecords(batch) {
     const undone = new Set();
     for (const snap of batch.snapshots) {
       try {
         // eslint-disable-next-line no-await-in-loop
-        await undoFiledRecord(snap);
+        await undoBulkRecord(batch.kind, snap);
         undone.add(snap.id);
       } catch (err) {
-        console.error('Undo filing failed for', snap.id, err);
+        console.error('Undo failed for', snap.id, err);
       }
     }
     return undone;
@@ -4777,7 +4788,7 @@
           triageState.openBin = null;
           triageState.openBinMeta = null;
         }
-        triageState.removedBatch = { kind: 'file', track, cards: [card], positions: [pos], binKey, snapshots: [snapshot] };
+        triageState.removedBatch = { kind: 'file', track, cards: [card], positions: [pos], binKey, snapshots: [snapshot], verb: 'filed' };
         showUndoSnackbar(`Filed to ${project.name}`);
         refreshInboxCount();
       } catch (err) {
@@ -4834,77 +4845,58 @@
   }
 
   function applyBulkFileToProject(project) {
-    return withBusy(async () => {
+    return bulkAction(async () => {
       const track = triageState.track;
       const isNote = track === 'notes';
-      const list = isNote ? triageState.data.notesCards : triageState.data.tasksCards;
-      const cards = [...triageState.selected].map((id) => list.find((c) => c.id === id)).filter(Boolean);
-      if (!cards.length) return;
-      const filed = [];
-      const snapshots = [];
-      const failed = [];
-      for (const [i, card] of cards.entries()) {
-        setFilingProgress(`Filing ${i + 1} of ${cards.length} to ${project.name}…`);
+      const cards = selectedCards(track);
+      if (!cards.length) return null;
+      const res = await writeEach(cards, (i, n) => `Filing ${i} of ${n} to ${project.name}…`, async (card) => {
         try {
-          // eslint-disable-next-line no-await-in-loop
-          snapshots.push(await fileRecordToProject(card, isNote, project));
-          filed.push(card);
+          return await fileRecordToProject(card, isNote, project);
         } catch (err) {
-          console.error('Bulk file failed for', card.id, err);
-          failed.push(card);
           if (err.stage === 'status' && !isNote) {
             const info = triageState.data.projects.byId.get(project.id);
             card.projectId = project.id;
             card.projectName = project.name;
             card.domainCode = info ? info.domainCode : project.domainCode || null;
           }
+          throw err;
         }
-      }
-      if (!filed.length) {
-        showTriageToast(`Could not file to ${project.name}. Nothing changed.`);
-        return;
-      }
-      await Promise.all(filed.map((c) => slideOutCard(c.id)));
-      const positions = filed.map((c) => triageState.pinnedIds.indexOf(c.id));
-      const filedIds = new Set(filed.map((c) => c.id));
-      if (isNote) triageState.data.notesCards = triageState.data.notesCards.filter((c) => !filedIds.has(c.id));
-      else triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => !filedIds.has(c.id));
-      triageState.pinnedIds = triageState.pinnedIds.filter((id) => !filedIds.has(id));
-      triageState.bulkPopover = null;
-      triageState.popoverQuery = '';
-      if (failed.length) {
-        // Retry is one tap: the failed cards stay selected, in Select mode.
-        triageState.selected = new Set(failed.map((c) => c.id));
-      } else {
-        triageState.selecting = false;
-        triageState.selected = new Set();
-      }
-      const binKey = triageState.openBin;
-      if (triageState.openBin !== null && !triageState.pinnedIds.length) {
-        triageState.openBin = null;
-        triageState.openBinMeta = null;
-        triageState.selecting = false;
-        triageState.selected = new Set();
-      }
-      triageState.removedBatch = { kind: 'file', track, cards: filed, positions, binKey, snapshots };
-      showUndoSnackbar(failed.length
-        ? `${filed.length} of ${cards.length} filed to ${project.name}`
-        : `${filed.length} filed to ${project.name}`);
-      refreshInboxCount();
+      });
+      return finishBulk({ kind: 'file', track, cards, ...res, removes: true, message: `filed to ${project.name}`, verb: 'filed', failMessage: `Could not file to ${project.name}. Nothing changed.` });
     });
   }
 
   function applyUndo() {
+    return applyUndoBatch(triageState.removedBatch);
+  }
+  // The Undo message for a result: on the Inbox, the in-view toast; away
+  // from it (a bulk Undo tapped after navigating), the app-level slot.
+  function notifyUndoResult(message) {
+    if (currentRoute() === 'inbox') showTriageToast(message);
+    else showAppUndo(message, null, 4000);
+  }
+  function applyUndoBatch(batch) {
     return withBusy(async () => {
-      const batch = triageState.removedBatch;
       if (!batch) return;
+      const inView = batch === triageState.removedBatch;
       try {
         let undoMissed = 0;
-        if (batch.kind === 'file') {
-          setFilingProgress(batch.cards.length > 1 ? `Undoing ${batch.cards.length}…` : 'Undoing…');
-          const undone = await undoFiling(batch);
-          undoMissed = batch.cards.length - batch.cards.filter((c) => undone.has(c.id)).length;
-          if (!undone.size) throw new Error('Could not undo. Try again.');
+        if (batch.snapshots) {
+          const n = batch.snapshots.length;
+          setFilingProgress(n > 1 ? `Undoing ${n}…` : 'Undoing…');
+          const undone = await undoBatchRecords(batch);
+          undoMissed = n - undone.size;
+          if (n && !undone.size) throw new Error('Could not undo. Try again.');
+          if (batch.kind === 'tag') {
+            // Tagging removed nothing from the bin: just drop the tag again
+            // from the cards it was added to.
+            batch.cards.forEach((card) => {
+              if (!undone.has(card.id)) return;
+              card.tagIds = card.tagIds.filter((t) => t !== batch.tagId);
+              card.tags = card.tagIds.map((i) => triageState.data.tags.byId.get(i)).filter(Boolean);
+            });
+          }
           const keep = batch.cards.map((c, i) => ({ c, pos: (batch.positions || [])[i] })).filter((x) => undone.has(x.c.id));
           batch.cards = keep.map((x) => x.c);
           batch.positions = keep.map((x) => x.pos);
@@ -4921,49 +4913,51 @@
             await notionRequest(`/v1/pages/${card.id}`, { method: 'PATCH', body: { properties: { [batch.statusPropertyName]: { status: { name: inboxValue } } } } });
           }
         }
-        if (batch.track === 'notes') {
-          triageState.data.notesCards = [...triageState.data.notesCards, ...batch.cards];
-        } else {
-          triageState.data.tasksCards = [...triageState.data.tasksCards, ...batch.cards];
-        }
-        // Inbox File F2 — the filing emptied its bin and dropped you back
-        // on the bins view: Undo reopens that bin so the card is back in place.
-        if (batch.kind === 'file' && batch.binKey != null && triageState.openBin === null && triageState.track === batch.track) {
-          const bins = batch.track === 'notes' ? groupNotes(triageState.data.notesCards) : groupTasks(triageState.data.tasksCards);
-          const bin = bins.find((b) => b.key === batch.binKey);
-          if (bin) { triageState.openBin = bin.key; triageState.openBinMeta = bin; triageState.pinnedIds = []; }
-        }
-        // Only reappear in the currently open bin if you're still looking
-        // at the same track/bin the removal happened in.
-        if (triageState.track === batch.track && triageState.openBin !== null) {
-          if (batch.kind === 'file') {
-            // Each filed card goes back to its own spot, lowest first so
-            // earlier inserts don't shift later ones.
-            const ids = triageState.pinnedIds.slice();
-            batch.cards.map((c, i) => ({ id: c.id, pos: batch.positions[i] }))
-              .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity))
-              .forEach(({ id, pos }) => { if (pos == null || pos < 0) ids.push(id); else ids.splice(Math.min(pos, ids.length), 0, id); });
+        if (batch.removed !== false && batch.cards.length) {
+          const have = new Set((batch.track === 'notes' ? triageState.data.notesCards : triageState.data.tasksCards).map((c) => c.id));
+          const back = batch.cards.filter((c) => !have.has(c.id));
+          if (batch.track === 'notes') triageState.data.notesCards = [...triageState.data.notesCards, ...back];
+          else triageState.data.tasksCards = [...triageState.data.tasksCards, ...back];
+          // The action emptied its bin and dropped you back on the bins
+          // view: Undo reopens that bin so the cards are back in place.
+          if (batch.binKey != null && triageState.openBin === null && triageState.track === batch.track) {
+            const bins = batch.track === 'notes' ? groupNotes(triageState.data.notesCards) : groupTasks(triageState.data.tasksCards);
+            const bin = bins.find((b) => b.key === batch.binKey);
+            if (bin) { triageState.openBin = bin.key; triageState.openBinMeta = bin; triageState.pinnedIds = []; }
+          }
+          // Only reappear in the currently open bin if you're still looking
+          // at the same track/bin the removal happened in.
+          if (triageState.track === batch.track && triageState.openBin !== null && (batch.binKey == null || triageState.openBin === batch.binKey)) {
+            const ids = triageState.pinnedIds.filter((id) => !batch.cards.some((c) => c.id === id));
+            if (batch.positions) {
+              // Each card goes back to its own spot, lowest first so
+              // earlier inserts don't shift later ones.
+              batch.cards.map((c, i) => ({ id: c.id, pos: batch.positions[i] }))
+                .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity))
+                .forEach(({ id, pos }) => { if (pos == null || pos < 0) ids.push(id); else ids.splice(Math.min(pos, ids.length), 0, id); });
+            } else if (batch.pos != null && batch.pos >= 0) {
+              // Batch C1 — a note filed or deleted in Review comes back to
+              // the same place in the queue, and on screen.
+              ids.splice(Math.min(batch.pos, ids.length), 0, ...batch.cards.map((c) => c.id));
+              triageState.reviewIndex = Math.min(batch.pos, ids.length - 1);
+            } else {
+              ids.push(...batch.cards.map((c) => c.id));
+            }
             triageState.pinnedIds = ids;
-          } else if (batch.pos != null && batch.pos >= 0) {
-            // Batch C1 — a note filed or deleted in Review comes back to
-            // the same place in the queue, and on screen.
-            const ids = triageState.pinnedIds.slice();
-            ids.splice(Math.min(batch.pos, ids.length), 0, ...batch.cards.map((c) => c.id));
-            triageState.pinnedIds = ids;
-            triageState.reviewIndex = Math.min(batch.pos, ids.length - 1);
-          } else {
-            triageState.pinnedIds = [...triageState.pinnedIds, ...batch.cards.map((c) => c.id)];
           }
         }
-        triageState.removedBatch = null;
-        triageState.justClearedCount = null;
-        clearTimeout(snackbarTimer);
-        triageState.snackbar = null;
+        if (inView) {
+          triageState.removedBatch = null;
+          triageState.justClearedCount = null;
+          clearTimeout(snackbarTimer);
+          triageState.snackbar = null;
+        }
         refreshInboxCount();
-        if (undoMissed) showTriageToast(`Undo missed ${undoMissed}. ${undoMissed === 1 ? 'It stays' : 'They stay'} filed.`);
+        if (undoMissed) notifyUndoResult(`Undo missed ${undoMissed}. ${undoMissed === 1 ? 'It stays' : 'They stay'} ${batch.verb || 'changed'}.`);
+        else if (!inView && currentRoute() !== 'inbox') notifyUndoResult('Undone.');
       } catch (err) {
         console.error('Failed to undo', err);
-        showTriageToast(err.message || 'Could not undo — try again.');
+        notifyUndoResult(err.message || 'Could not undo — try again.');
       }
     });
   }
@@ -5258,92 +5252,169 @@
   // Clears the selection + closes the bulk popover after a bulk write, but
   // (unlike per-card edits) leaves Select mode itself on, so you can queue
   // up another bulk action on a fresh selection right away.
-  function finishBulkAction(message) {
-    triageState.selected = new Set();
+  // ==========================================================================
+  // Inbox F-fix1 — every bulk action that changes records gets Undo.
+  // Each runs the same way: snapshot then write one record at a time (with
+  // a progress bar), keep failed cards selected, take the done ones out of
+  // the bin when the action removes them, exit Select mode on full success,
+  // and only then — after that repaint — put "{N} … · Undo" in the
+  // app-level Undo slot (the one the Delete pill uses), so no repaint can
+  // wipe it. Undo restores every record that succeeded, in place.
+  // ==========================================================================
+  function selectedCards(track) {
+    const list = track === 'notes' ? triageState.data.notesCards : triageState.data.tasksCards;
+    return [...triageState.selected].map((id) => list.find((c) => c.id === id)).filter(Boolean);
+  }
+  // Runs fn inside withBusy; whatever fn returns (a function) runs after
+  // withBusy's closing repaint.
+  async function bulkAction(fn) {
+    let after = null;
+    await withBusy(async () => { after = await fn(); });
+    if (typeof after === 'function') after();
+  }
+  async function writeEach(cards, label, writeOne) {
+    const done = [];
+    const snapshots = [];
+    const failed = [];
+    for (const [i, card] of cards.entries()) {
+      setFilingProgress(typeof label === 'function' ? label(i + 1, cards.length) : `${label} ${i + 1} of ${cards.length}…`);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const snap = await writeOne(card);
+        done.push(card);
+        if (snap) snapshots.push(snap);
+      } catch (err) {
+        console.error(`${label} failed for`, card.id, err);
+        failed.push({ card, err });
+      }
+    }
+    return { done, snapshots, failed };
+  }
+  // Settles the bin after the writes; returns the post-repaint step that
+  // shows the Undo bar (or the failure toast).
+  async function finishBulk({ kind, track, cards, done, snapshots, failed, removes, message, verb, failMessage, extra }) {
+    if (!done.length) {
+      const msg = failMessage || 'Nothing changed. Try again.';
+      return () => showTriageToast(msg);
+    }
+    const doneIds = new Set(done.map((c) => c.id));
+    const positions = done.map((c) => triageState.pinnedIds.indexOf(c.id));
+    const binKey = triageState.openBin;
+    if (removes) {
+      setFilingProgress(null);
+      await Promise.all(done.map((c) => slideOutCard(c.id)));
+      if (track === 'notes') triageState.data.notesCards = triageState.data.notesCards.filter((c) => !doneIds.has(c.id));
+      else triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => !doneIds.has(c.id));
+      triageState.pinnedIds = triageState.pinnedIds.filter((id) => !doneIds.has(id));
+    }
     triageState.bulkPopover = null;
     triageState.popoverQuery = '';
-    showTriageToast(message);
+    if (failed.length) {
+      // Retry is one tap: the failed cards stay selected, in Select mode.
+      triageState.selected = new Set(failed.map((f) => f.card.id));
+    } else {
+      triageState.selecting = false;
+      triageState.selected = new Set();
+    }
+    if (triageState.openBin !== null && !triageState.pinnedIds.length) {
+      triageState.openBin = null;
+      triageState.openBinMeta = null;
+      triageState.selecting = false;
+      triageState.selected = new Set();
+    }
+    // A bulk Undo supersedes any single-card Undo still on screen.
+    clearTimeout(snackbarTimer);
+    triageState.snackbar = null;
+    triageState.removedBatch = null;
+    const batch = { kind, track, cards: done, positions, binKey, snapshots, removed: !!removes, verb, ...(extra || {}) };
+    refreshInboxCount();
+    const text = failed.length ? `${done.length} of ${cards.length} ${message}` : `${done.length} ${message}`;
+    return () => showAppUndo(text, () => applyUndoBatch(batch));
   }
 
+  function tagLabel(name) {
+    const n = String(name || '').trim();
+    return n.startsWith('#') ? n : `#${n}`;
+  }
+  function bulkTagWith(tagId, tagName) {
+    const ids = triageState.selected;
+    const cards = triageState.data.notesCards.filter((c) => ids.has(c.id));
+    const relProp = triageState.data.schema.notesTagsProp;
+    return writeEach(cards, 'Tagging', async (card) => {
+      const before = await readRelationIds(card.id, CONFIG.DB.NOTES, relProp);
+      if (before.includes(tagId)) return null; // already had it: nothing to undo
+      const next = await addRelationMember(card.id, CONFIG.DB.NOTES, relProp, tagId);
+      card.tagIds = next;
+      card.tags = next.map((i) => triageState.data.tags.byId.get(i)).filter(Boolean);
+      return { id: card.id, relProp, tagId, prior: before };
+    }).then((res) => ({ ...res, cards, tagName }));
+  }
   function applyBulkTag(tagId) {
-    return withBusy(async () => {
-      const ids = [...triageState.selected];
-      const cardsById = new Map(triageState.data.notesCards.map((c) => [c.id, c]));
-      try {
-        for (const id of ids) {
-          const card = cardsById.get(id);
-          if (!card || card.tagIds.includes(tagId)) continue;
-          const newIds = [...card.tagIds, tagId];
-          // eslint-disable-next-line no-await-in-loop
-          await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { properties: { [triageState.data.schema.notesTagsProp]: { relation: newIds.map((i) => ({ id: i })) } } } });
-          card.tagIds = newIds;
-          card.tags = newIds.map((i) => triageState.data.tags.byId.get(i)).filter(Boolean);
-        }
-        finishBulkAction(`${ids.length} updated`);
-      } catch (err) {
-        console.error('Bulk tag failed', err);
-        showTriageToast(err.message || 'Could not tag all selected — try again.');
-      }
+    return bulkAction(async () => {
+      const name = triageState.data.tags.byId.get(tagId) || 'tag';
+      const res = await bulkTagWith(tagId, name);
+      return finishBulk({ kind: 'tag', track: 'notes', ...res, removes: false, message: `tagged ${tagLabel(name)}`, verb: 'tagged', failMessage: 'Could not tag the selected notes. Nothing changed.', extra: { tagId } });
     });
   }
-
   function applyBulkNewTag(rawName) {
-    return withBusy(async () => {
+    return bulkAction(async () => {
       const name = rawName.trim();
-      if (!name) return;
+      if (!name) return null;
+      let page;
       try {
-        const page = await createEntityPage(CONFIG.DB.TAGS, { [triageState.data.schema.tagTitleProp]: { title: [{ text: { content: name } }] } });
-        triageState.data.tags.list.push({ id: page.id, name });
-        triageState.data.tags.byId.set(page.id, name);
-        const ids = [...triageState.selected];
-        const cardsById = new Map(triageState.data.notesCards.map((c) => [c.id, c]));
-        for (const id of ids) {
-          const card = cardsById.get(id);
-          if (!card) continue;
-          const newIds = [...card.tagIds, page.id];
-          // eslint-disable-next-line no-await-in-loop
-          await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { properties: { [triageState.data.schema.notesTagsProp]: { relation: newIds.map((i) => ({ id: i })) } } } });
-          card.tagIds = newIds;
-          card.tags = newIds.map((i) => triageState.data.tags.byId.get(i)).filter(Boolean);
-        }
-        finishBulkAction(`${ids.length} updated`);
+        page = await createEntityPage(CONFIG.DB.TAGS, { [triageState.data.schema.tagTitleProp]: { title: [{ text: { content: name } }] } });
       } catch (err) {
         console.error('Bulk create tag failed', err);
-        showTriageToast(err.message || 'Could not create tag — try again.');
+        return () => showTriageToast(err.message || 'Could not create tag — try again.');
       }
+      triageState.data.tags.list.push({ id: page.id, name });
+      triageState.data.tags.byId.set(page.id, name);
+      // Undo takes the tag back off the notes; the new Tag page is kept.
+      const res = await bulkTagWith(page.id, name);
+      return finishBulk({ kind: 'tag', track: 'notes', ...res, removes: false, message: `tagged ${tagLabel(name)}`, verb: 'tagged', failMessage: `Created ${tagLabel(name)} but could not tag the selected notes.`, extra: { tagId: page.id } });
     });
   }
+  function applyBulkStatus(statusName) {
+    return bulkAction(async () => {
+      const track = triageState.track;
+      const databaseId = track === 'notes' ? CONFIG.DB.NOTES : CONFIG.DB.TASKS;
+      const cards = selectedCards(track);
+      if (!cards.length) return null;
+      let statusPropName; let inboxValue; let target;
+      try {
+        ({ name: statusPropName, value: inboxValue } = await getInboxStatusFilter(databaseId));
+        target = await resolveOptionValue(databaseId, statusPropName, statusName);
+      } catch (err) {
+        console.error('Bulk Status failed', err);
+        return () => showTriageToast(err.message || 'Could not set Status — try again.');
+      }
+      // Everything in an Inbox bin is at Inbox, so that is each record's
+      // prior value.
+      const res = await writeEach(cards, 'Updating', async (card) => {
+        await patchProperties(card.id, statusPropertyPatch(statusPropName, target));
+        return { id: card.id, statusPropName, prior: inboxValue };
+      });
+      return finishBulk({ kind: 'status', track, cards, ...res, removes: target !== inboxValue, message: `set to ${target}`, verb: `set to ${target}`, failMessage: `Could not set Status to ${target}. Nothing changed.` });
+    });
+  }
+  function applyBulkDelete() {
+    return bulkAction(async () => {
+      const track = triageState.track;
+      const cards = selectedCards(track);
+      if (!cards.length) return null;
+      const res = await writeEach(cards, 'Deleting', async (card) => {
+        await notionRequest(`/v1/pages/${card.id}`, { method: 'PATCH', body: { archived: true } });
+        return { id: card.id };
+      });
+      return finishBulk({ kind: 'delete', track, cards, ...res, removes: true, message: 'deleted', verb: 'deleted', failMessage: 'Could not delete the selected records. Nothing changed.' });
+    });
+  }
+
+
 
   // Sets Status directly for every selected card (both tracks) — bypassing
   // qualify + Refresh entirely. If the target isn't Inbox, those cards drop
   // out of the live Inbox data/pinned view, same as Refresh does.
-  function applyBulkStatus(statusName) {
-    return withBusy(async () => {
-      const track = triageState.track;
-      const databaseId = track === 'notes' ? CONFIG.DB.NOTES : CONFIG.DB.TASKS;
-      const ids = [...triageState.selected];
-      try {
-        const { name: statusPropertyName, value: inboxValue } = await getInboxStatusFilter(databaseId);
-        for (const id of ids) {
-          // eslint-disable-next-line no-await-in-loop
-          await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { properties: { [statusPropertyName]: { status: { name: statusName } } } } });
-        }
-        if (statusName !== inboxValue) {
-          const clearedIds = new Set(ids);
-          if (track === 'notes') {
-            triageState.data.notesCards = triageState.data.notesCards.filter((c) => !clearedIds.has(c.id));
-          } else {
-            triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => !clearedIds.has(c.id));
-          }
-          triageState.pinnedIds = triageState.pinnedIds.filter((id) => !clearedIds.has(id));
-        }
-        finishBulkAction(`${ids.length} updated`);
-      } catch (err) {
-        console.error('Bulk Status failed', err);
-        showTriageToast(err.message || 'Could not set Status for all selected — try again.');
-      }
-    });
-  }
 
   // Archives every selected card in the current track — same reversible
   // archive (`archived: true`) as the single swipe-delete, batched. Prior
@@ -5354,39 +5425,6 @@
   // every other bulk action here, to respect Notion's rate limit. Unlike
   // the other bulk actions, Delete has no options to pick — it has no
   // popover and fires directly off the button tap.
-  function applyBulkDelete() {
-    return withBusy(async () => {
-      const track = triageState.track;
-      const ids = [...triageState.selected];
-      if (!ids.length) return;
-      const allCards = track === 'notes' ? triageState.data.notesCards : triageState.data.tasksCards;
-      const cardsById = new Map(allCards.map((c) => [c.id, c]));
-      const cards = ids.map((id) => cardsById.get(id)).filter(Boolean);
-      if (!cards.length) return;
-      try {
-        for (const card of cards) {
-          // eslint-disable-next-line no-await-in-loop
-          await notionRequest(`/v1/pages/${card.id}`, { method: 'PATCH', body: { archived: true } });
-        }
-        const deletedIds = new Set(cards.map((c) => c.id));
-        if (track === 'notes') {
-          triageState.data.notesCards = triageState.data.notesCards.filter((c) => !deletedIds.has(c.id));
-        } else {
-          triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => !deletedIds.has(c.id));
-        }
-        triageState.pinnedIds = triageState.pinnedIds.filter((id) => !deletedIds.has(id));
-        triageState.removedBatch = { kind: 'delete', track, cards };
-        triageState.selected = new Set();
-        triageState.bulkPopover = null;
-        triageState.popoverQuery = '';
-        showUndoSnackbar(`${cards.length} deleted`);
-        refreshInboxCount();
-      } catch (err) {
-        console.error('Bulk delete failed', err);
-        showTriageToast(err.message || 'Could not delete all selected — try again.');
-      }
-    });
-  }
 
   function handleBulkPopoverSelect(value, isCreate) {
     const key = triageState.bulkPopover;
