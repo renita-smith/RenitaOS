@@ -2156,6 +2156,7 @@
   .pf-pill--value[data-pfe-action]::after { content: '▾'; font-size: 10px; color: oklch(0.55 0.012 75); margin-left: 1px; }
   .pf-pill--value[data-pfe-action]:hover { background: #F1EFE4; border-color: #A9A48F; }
   .pf-pill--ghost[data-pfe-action] { border-radius: 999px; padding: 5px 11px; }
+  .pf-pill--ghost.pf-pill--add { padding: 5px 10px; min-width: 28px; justify-content: center; }
   .pf-status-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
   .pf-tabbar { display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid #DED8CA; margin: 8px 0 18px; }
   .pf-tabs.pf-tabs--bar, .dmn-tabs { display: flex; flex-wrap: nowrap; gap: 22px; margin: 0; }
@@ -2597,7 +2598,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-inbox-rail-reset';
+  const BUILD_STAMP = '2026-12-19-add-pill';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -6474,6 +6475,19 @@
     return `<button type="button" class="pf-pill pf-pill--danger${small ? ' dmn-card-pill' : ''}" data-delete-action="${escapeHtml(deleteKey)}">Delete</button>`;
   }
 
+  // B1 (Polish) — a dashed "+" pill always ends a multi-value relation row
+  // (populated); empty rows keep the "+ {Field}" ghost. Both open the same
+  // picker the per-pill caret opens. Single-value relations (Domain, a
+  // Task's Project) don't use this.
+  function renderAddPill(editKey) {
+    return `<span class="pf-pill pf-pill--ghost pf-pill--add" data-pfe-action="${escapeHtml(editKey)}" title="Add" aria-label="Add">+</span>`;
+  }
+  function renderMultiRel(members, toPill, fieldLabel, editKey) {
+    return members && members.length
+      ? members.map(toPill).join('') + renderAddPill(editKey)
+      : renderGhostPill(fieldLabel, editKey);
+  }
+
   function renderGhostPill(fieldLabel, editKey) {
     return `<span class="pf-pill pf-pill--ghost"${editKey ? ` data-pfe-action="${escapeHtml(editKey)}"` : ''}>+ ${escapeHtml(fieldLabel)}</span>`;
   }
@@ -6590,33 +6604,25 @@
       entity: 'note', field: 'people', label: 'Person',
       members: n.people, targetDbId: CONFIG.DB.PEOPLE, single: false, allowCreate: true,
     }) : '';
-    const peopleHtml = n.people.length
-      ? n.people.map((p) => renderRelPill({ label: p.name, icon: renderChipIcon(n.icons.people), navId: p.id, navRoute: 'person', editKey: 'note:people' })).join('')
-      : renderGhostPill('Person', 'note:people');
+    const peopleHtml = renderMultiRel(n.people, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(n.icons.people), navId: p.id, navRoute: 'person', editKey: 'note:people' }), 'Person', 'note:people');
 
     const tagsPop = pfeOpenFor('note', 'tags') ? renderPfeRelationPopover({
       entity: 'note', field: 'tags', label: 'Tag',
       members: n.tags, targetDbId: CONFIG.DB.TAGS, single: false, allowCreate: true,
     }) : '';
-    const tagsHtml = n.tags.length
-      ? n.tags.map((t) => renderRelPill({ label: t.name, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' })).join('')
-      : renderGhostPill('Tag', 'note:tags');
+    const tagsHtml = renderMultiRel(n.tags, (t) => renderRelPill({ label: t.name, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' }), 'Tag', 'note:tags');
 
     const collectionsPop = pfeOpenFor('note', 'collections') ? renderPfeRelationPopover({
       entity: 'note', field: 'collections', label: 'Collection',
       members: n.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: false,
     }) : '';
-    const collectionsHtml = n.collections.length
-      ? n.collections.map((c) => renderRelPill({ label: c.name, icon: renderChipIcon(n.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'note:collections' })).join('')
-      : renderGhostPill('Collection', 'note:collections');
+    const collectionsHtml = renderMultiRel(n.collections, (c) => renderRelPill({ label: c.name, icon: renderChipIcon(n.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'note:collections' }), 'Collection', 'note:collections');
 
     const projectsPop = pfeOpenFor('note', 'projects') ? renderPfeRelationPopover({
       entity: 'note', field: 'projects', label: 'Project',
       members: n.projects, targetDbId: CONFIG.DB.PROJECTS, single: false, allowCreate: true,
     }) : '';
-    const projectsHtml = n.projects.length
-      ? n.projects.map((p) => renderRelPill({ label: p.name, icon: renderChipIcon(n.icons.projects), navId: p.id, navRoute: 'project', editKey: 'note:projects' })).join('')
-      : renderGhostPill('Project', 'note:projects');
+    const projectsHtml = renderMultiRel(n.projects, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(n.icons.projects), navId: p.id, navRoute: 'project', editKey: 'note:projects' }), 'Project', 'note:projects');
 
     // Resources has no #/resource/{id} route in this foundation slice (not
     // part of the seven shared routes) — populated pills render without a
@@ -6625,9 +6631,7 @@
       entity: 'note', field: 'resources', label: 'Resource',
       members: n.resources, targetDbId: CONFIG.DB.RESOURCES, single: false, allowCreate: false,
     }) : '';
-    const resourcesHtml = n.resources.length
-      ? n.resources.map((r) => renderRelPill({ label: r.name, icon: renderChipIcon(n.icons.resources), editKey: 'note:resources' })).join('')
-      : renderGhostPill('Resource', 'note:resources');
+    const resourcesHtml = renderMultiRel(n.resources, (r) => renderRelPill({ label: r.name, icon: renderChipIcon(n.icons.resources), editKey: 'note:resources' }), 'Resource', 'note:resources');
 
     return `<section class="dmn-prop-sec dmn-prop-sec--properties">
       <h3>Properties</h3>
@@ -6840,9 +6844,7 @@
       entity: 'task', field: 'people', label: 'People',
       members: t.people, targetDbId: CONFIG.DB.PEOPLE, single: false, allowCreate: true,
     }) : '';
-    const peopleHtml = t.people.length
-      ? t.people.map((p) => renderRelPill({ label: p.name, icon: renderChipIcon(t.icons.people), navId: p.id, navRoute: 'person', editKey: 'task:people' })).join('')
-      : renderGhostPill('People', 'task:people');
+    const peopleHtml = renderMultiRel(t.people, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(t.icons.people), navId: p.id, navRoute: 'person', editKey: 'task:people' }), 'People', 'task:people');
     return `<section class="dmn-prop-sec dmn-prop-sec--properties">
       <h3>Properties</h3>
       ${domainRow}
@@ -7865,16 +7867,12 @@
     const tagsPop = pfeOpenFor('compose', 'tags') ? renderPfeRelationPopover({
       entity: 'compose', field: 'tags', label: 'Tag', members: s.tags, targetDbId: CONFIG.DB.TAGS, single: false, allowCreate: true,
     }) : '';
-    const tagsHtml = s.tags.length
-      ? s.tags.map((t) => renderRelPill({ label: t.name, icon: renderChipIcon(schema.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'compose:tags' })).join('')
-      : renderGhostPill('Tag', 'compose:tags');
+    const tagsHtml = renderMultiRel(s.tags, (t) => renderRelPill({ label: t.name, icon: renderChipIcon(schema.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'compose:tags' }), 'Tag', 'compose:tags');
 
     const peoplePop = pfeOpenFor('compose', 'people') ? renderPfeRelationPopover({
       entity: 'compose', field: 'people', label: 'Person', members: s.people, targetDbId: CONFIG.DB.PEOPLE, single: false, allowCreate: true,
     }) : '';
-    const peopleHtml = s.people.length
-      ? s.people.map((p) => renderRelPill({ label: p.name, icon: renderChipIcon(schema.icons.people), navId: p.id, navRoute: 'person', editKey: 'compose:people' })).join('')
-      : renderGhostPill('Person', 'compose:people');
+    const peopleHtml = renderMultiRel(s.people, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(schema.icons.people), navId: p.id, navRoute: 'person', editKey: 'compose:people' }), 'Person', 'compose:people');
 
     return `<div class="cmp-details-fields">
       ${renderPropRow('Type', typeHtml, typePop)}
@@ -9487,17 +9485,13 @@
       entity: 'project', field: 'people', label: 'Person',
       members: p.people, targetDbId: CONFIG.DB.PEOPLE, single: false, allowCreate: true,
     }) : '';
-    const peopleHtml = p.people.length
-      ? p.people.map((pp) => renderRelPill({ label: pp.name, icon: renderChipIcon(p.icons.people), navId: pp.id, navRoute: 'person', editKey: 'project:people' })).join('')
-      : renderGhostPill('Person', 'project:people');
+    const peopleHtml = renderMultiRel(p.people, (pp) => renderRelPill({ label: pp.name, icon: renderChipIcon(p.icons.people), navId: pp.id, navRoute: 'person', editKey: 'project:people' }), 'Person', 'project:people');
 
     const collectionsPop = pfeOpenFor('project', 'collections') ? renderPfeRelationPopover({
       entity: 'project', field: 'collections', label: 'Collection',
       members: p.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: false,
     }) : '';
-    const collectionsHtml = p.collections.length
-      ? p.collections.map((c) => renderRelPill({ label: c.name, icon: renderChipIcon(p.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'project:collections' })).join('')
-      : renderGhostPill('Collection', 'project:collections');
+    const collectionsHtml = renderMultiRel(p.collections, (c) => renderRelPill({ label: c.name, icon: renderChipIcon(p.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'project:collections' }), 'Collection', 'project:collections');
 
     // Archived/Focus checkboxes (Step D) — Archived's own transition
     // writes Date Archived in the same PATCH (applyProjectCheckboxToggle);
