@@ -112,6 +112,8 @@ Each Domain has one **catch-all project** that holds loose tasks — a `%`-tagge
 
 **Unprocessed = Status is Inbox**, for both Notes *and* Tasks. (The old Tasks "Processed" checkbox is retired — Status = Inbox is the single unprocessed marker.)
 
+**Filed = processed (Dec 2026).** The Inbox's File / bulk Project action writes the "filed" state: a **Note → Active** (its project appended), a **Task → Not Started** (its project replaced). These are the same values Refresh writes (`CONFIG.NOTE_STATUS_PROCESSED` / `TASK_STATUS_PROCESSED`). See Conventions Addendum 16.
+
 ---
 
 ## 6. Symbol → field mapping (what the parser does)
