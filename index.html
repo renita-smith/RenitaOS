@@ -2499,6 +2499,55 @@
   @media (max-width: 820px) {
     .today-wr-link { display: inline; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #4A5230; text-decoration: underline; text-underline-offset: 2px; margin-left: 10px; }
   }
+  /* --- Shared project picker (Inbox File to Project brief, F1) ---------- */
+  .pp { background: #fff; color: var(--text); display: flex; flex-direction: column; font-family: inherit; box-sizing: border-box; text-align: left; }
+  .pp--popover {
+    position: absolute; top: calc(100% + 6px); right: 0; z-index: 70;
+    width: 360px; max-width: calc(100vw - 16px); max-height: min(440px, 70vh);
+    border-radius: var(--radius-lg); padding: 10px;
+    box-shadow: 0 12px 30px rgba(0,0,0,.16), inset 0 0 0 1px var(--hairline);
+  }
+  .pp--popover.pp--up { top: auto; bottom: calc(100% + 6px); }
+  .pp--floating { position: fixed; top: 72px; right: 24px; }
+  .pp-search { flex-shrink: 0; }
+  .pp-input {
+    width: 100%; border: none; outline: none; background: oklch(0.97 0.005 75);
+    border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; color: var(--text);
+    font-family: inherit; box-sizing: border-box;
+  }
+  .pp-list { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: 6px; }
+  .pp-eyebrow { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-text); margin: 8px 6px 4px; }
+  .pp-group-head { margin: 10px 4px 4px; }
+  .pp-group-head:first-child { margin-top: 4px; }
+  .pp-dchip { display: inline-flex; align-items: center; flex-shrink: 0; font-size: 10px; font-weight: 700; letter-spacing: .02em; padding: 2px 7px; border-radius: var(--radius-sm); }
+  .pp-divider { height: 1px; background: var(--hairline); margin: 8px 2px; }
+  .pp-row { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; color: var(--text); }
+  .pp-row.hl { background: var(--surface-soft); }
+  .pp-row-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pp-row-status { flex-shrink: 0; font-size: 11px; color: var(--muted-text); min-width: 0; }
+  .pp-row--create { font-weight: 600; margin-top: 4px; border-top: 1px solid var(--hairline); border-radius: 0 0 var(--radius-sm) var(--radius-sm); padding-top: 10px; }
+  .pp-note { padding: 10px 9px; font-size: 13px; color: var(--muted-text); }
+  .pp-note--error { color: oklch(0.5 0.15 25); }
+  .pp--sheet { flex: 1; min-height: 0; padding: 0 14px 14px; }
+  .pp--sheet .pp-row { padding: 11px 10px; font-size: 14px; }
+  /* No keyboard on the sheet, so no resting highlight; touch feedback only. */
+  .pp--sheet .pp-row.hl { background: transparent; }
+  .pp--sheet .pp-row:active { background: var(--surface-soft); }
+
+  /* openSheet() — reusable mobile bottom sheet (F1; Capture's parked
+     bottom-sheet should reuse it). */
+  .sheet-scrim { position: fixed; inset: 0; z-index: 200; background: rgba(20,24,6,.38); opacity: 0; transition: opacity .2s ease; touch-action: none; }
+  .sheet-scrim.open { opacity: 1; }
+  .sheet {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 201; height: 78vh; height: 78dvh;
+    display: flex; flex-direction: column; background: #fff; color: var(--text);
+    border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.18);
+    padding-bottom: env(safe-area-inset-bottom); transform: translateY(100%); transition: transform .24s ease;
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet.dragging { transition: none; }
+  .sheet-grab { flex-shrink: 0; height: 26px; display: flex; align-items: center; justify-content: center; touch-action: none; cursor: grab; }
+  .sheet-grab::before { content: ''; width: 40px; height: 4px; border-radius: 2px; background: oklch(0.85 0.01 75); }
 </style>
 </head>
 <body>
@@ -2544,7 +2593,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-delete-pill';
+  const BUILD_STAMP = '2026-12-19-file-f1-picker';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -2656,9 +2705,71 @@
   // self-contained per the note above.
   const schemaCache = new Map();
   function getSchema(databaseId) {
-    if (!schemaCache.has(databaseId)) schemaCache.set(databaseId, notionRequest(`/v1/databases/${databaseId}`));
+    if (!schemaCache.has(databaseId)) {
+      schemaCache.set(databaseId, notionRequest(`/v1/databases/${databaseId}`).then((db) => { noteProjectRelationProps(db); return db; }));
+    }
     return schemaCache.get(databaseId);
   }
+
+  // --- Recent projects + project-picker cache (Inbox File to Project brief,
+  // F1). Declared up here, beside getSchema, rather than with the picker
+  // itself further down: getSchema feeds projectRelationPropNames, and it
+  // can run during startup, before the IIFE reaches the picker's section.
+  //
+  // projectRelationPropNames: every relation property, on any database
+  // whose schema has loaded, that points at Projects (resolved by target
+  // database, never by name). The shared relation helpers check it to know
+  // whether a write is a Projects relation, because addRelationMember/
+  // setRelationSingle are only given the property name. Any write has
+  // loaded its host schema first (that is how it got the property name),
+  // so the set is always filled in by the time a write needs it.
+  const projectRelationPropNames = new Set();
+  function noteProjectRelationProps(db) {
+    Object.entries((db && db.properties) || {}).forEach(([name, prop]) => {
+      if (prop.type === 'relation' && normalizeDbId(prop.relation && prop.relation.database_id) === normalizeDbId(CONFIG.DB.PROJECTS)) {
+        projectRelationPropNames.add(name);
+      }
+    });
+  }
+
+  // Recent = the projects most recently linked anywhere in the app, kept as
+  // up to 10 page ids, newest first, in localStorage. Every read and write
+  // is wrapped: private mode, a full quota or bad JSON all just behave like
+  // an empty list, and the picker then falls back to last_edited_time.
+  const RECENT_PROJECTS_KEY = 'renitaos.recentProjects';
+  const RECENT_PROJECTS_MAX = 10;
+  function readRecentProjectIds() {
+    try {
+      const raw = window.localStorage.getItem(RECENT_PROJECTS_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.filter((id) => typeof id === 'string' && id) : [];
+    } catch (err) {
+      return [];
+    }
+  }
+  function recordRecentProject(projectId) {
+    if (!projectId) return;
+    try {
+      const norm = normalizeDbId(projectId);
+      const next = [projectId, ...readRecentProjectIds().filter((id) => normalizeDbId(id) !== norm)].slice(0, RECENT_PROJECTS_MAX);
+      window.localStorage.setItem(RECENT_PROJECTS_KEY, JSON.stringify(next));
+    } catch (err) {
+      // Storage unavailable: Recent falls back to last_edited_time.
+    }
+  }
+  // The one place Recent is updated: addRelationMember and setRelationSingle
+  // call this after a successful write. Removals and clears never count.
+  function noteRecentProjectWrite(propertyName, memberId) {
+    if (memberId && projectRelationPropNames.has(propertyName)) recordRecentProject(memberId);
+  }
+
+  // One Projects query per Inbox mount (mountTriage drops it), shared by
+  // every picker opened until then. createEntityPage drops it on any
+  // project create, wherever that happens, so a project made elsewhere
+  // shows up next time; the picker's own Create puts its new project back
+  // in at once (see pickerCreateProject).
+  let projectPickerCache = null;
+  function invalidateProjectPickerCache() { projectPickerCache = null; }
   function normalizeDbId(id) { return (id || '').replace(/-/g, '').toLowerCase(); }
   // Fix 2 (Appendix A) — every keyword-based property-name resolver below
   // matches on this normalized form (trim + lowercase + collapse internal
@@ -2901,9 +3012,10 @@
   // must pass the host id (see pfeActiveRelationField's `hostDbId`).
   async function addRelationMember(pageId, hostDatabaseId, propertyName, memberId) {
     const current = await readRelationIds(pageId, hostDatabaseId, propertyName);
-    if (current.includes(memberId)) return current;
+    if (current.includes(memberId)) { noteRecentProjectWrite(propertyName, memberId); return current; }
     const next = [...current, memberId];
     await writeRelationIds(pageId, propertyName, next);
+    noteRecentProjectWrite(propertyName, memberId);
     return next;
   }
   async function removeRelationMember(pageId, hostDatabaseId, propertyName, memberId) {
@@ -2917,7 +3029,10 @@
   // object write. No read-modify-write needed here since the whole field
   // is always meant to hold exactly one member (or none).
   function setRelationSingle(pageId, propertyName, memberId) {
-    return writeRelationIds(pageId, propertyName, memberId ? [memberId] : []);
+    return writeRelationIds(pageId, propertyName, memberId ? [memberId] : []).then((res) => {
+      noteRecentProjectWrite(propertyName, memberId);
+      return res;
+    });
   }
 
   // --- §7 dates — local YYYY-MM-DD only, never toISOString() (a UTC shift
@@ -4508,7 +4623,7 @@
   function applyTaskExistingProject(cardId, projectId) {
     return withBusy(async () => {
       try {
-        await notionRequest(`/v1/pages/${cardId}`, { method: 'PATCH', body: { properties: { [triageState.data.schema.tasksProjectsProp]: { relation: [{ id: projectId }] } } } });
+        await setRelationSingle(cardId, triageState.data.schema.tasksProjectsProp, projectId);
         const card = triageState.data.tasksCards.find((c) => c.id === cardId);
         const info = triageState.data.projects.byId.get(projectId);
         if (card) {
@@ -4627,7 +4742,7 @@
       try {
         for (const id of ids) {
           // eslint-disable-next-line no-await-in-loop
-          await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { properties: { [triageState.data.schema.tasksProjectsProp]: { relation: [{ id: projectId }] } } } });
+          await setRelationSingle(id, triageState.data.schema.tasksProjectsProp, projectId);
           const card = triageState.data.tasksCards.find((c) => c.id === id);
           if (card) { card.projectId = projectId; card.projectName = info ? info.name : null; card.domainCode = info ? info.domainCode : null; }
         }
@@ -4848,6 +4963,8 @@
 
   function mountTriage(container) {
     triageContainer = container;
+    // Inbox File brief F1: one Projects query per Inbox mount.
+    invalidateProjectPickerCache();
     triageState.track = 'notes';
     triageState.openBin = null;
     triageState.openBinMeta = null;
@@ -5508,7 +5625,9 @@
     const body = { parent: { database_id: databaseId }, properties };
     if (icon) body.icon = icon;
     if (children && children.length) body.children = children;
-    return notionRequest('/v1/pages', { method: 'POST', body });
+    const page = await notionRequest('/v1/pages', { method: 'POST', body });
+    if (normalizeDbId(databaseId) === normalizeDbId(CONFIG.DB.PROJECTS)) invalidateProjectPickerCache();
+    return page;
   }
 
   // §5.8 icon backfill — one-time migration (Cycle 2 §4). Run once from
@@ -5560,14 +5679,470 @@
   }
   window.RenitaOSBackfillIcons = runIconBackfill;
 
-  async function pfeCreateAndLink(databaseId, name) {
+  // `extraProperties` (optional) is merged into the create body, e.g. the
+  // project picker's Status + inherited Domain (Inbox File brief, F1).
+  async function pfeCreateAndLink(databaseId, name, extraProperties) {
     const titleProp = await titlePropertyName(databaseId);
-    const page = await createEntityPage(databaseId, titlePropertyPatch(titleProp, name));
+    const page = await createEntityPage(databaseId, { ...(extraProperties || {}), ...titlePropertyPatch(titleProp, name) });
     const entry = { id: page.id, name };
     const c = pfeLookupCache.get(databaseId);
     if (c && c.loaded) c.entries.push(entry);
     return entry;
   }
+
+  // ==========================================================================
+  // Shared project picker (Inbox File to Project brief, F1).
+  // renderProjectPicker({ anchorEl, sourceDomainId, onPick, onClose }) opens
+  // one picker and returns { el, close, reattach }. It knows nothing about
+  // the Inbox: the caller gets onPick(project) and does its own writes, so
+  // profiles, Today or Weekly Review can use it later as-is. Read-only
+  // except Create.
+  //   Desktop (>=768px): a ~360px popover placed straight after anchorEl, in
+  //     the page flow (not a modal). Esc or a click outside closes it.
+  //   Mobile: a bottom sheet over a dimmed scrim, through openSheet().
+  // Hosts that repaint with innerHTML (the Inbox) call reattach(newAnchor)
+  // after each paint to move the same picker under the new anchor.
+  // ==========================================================================
+  function projectStatusInfo(name) {
+    const n = normalizeOptionValue(name);
+    if (n === 'in progress') return { rank: 0, label: 'In progress' };
+    if (n === 'not started') return { rank: 1, label: 'Not started' };
+    if (n === 'paused') return { rank: 2, label: 'Paused' };
+    return { rank: 3, label: name || '' };
+  }
+
+  function domainMetaById(domainId) {
+    if (!domainId) return null;
+    const norm = normalizeDbId(domainId);
+    return DOMAIN_META.find((d) => normalizeDbId(d.pageId) === norm) || null;
+  }
+
+  // Filter: Status is not Done, and the Archived checkbox (if the schema has
+  // one) is unticked. Notion's own trashed pages never come back from a
+  // query anyway. Every property is resolved by type + keyword.
+  async function loadProjectPickerProjects() {
+    const dbId = CONFIG.DB.PROJECTS;
+    const [titleProp, statusSchema, domainProp, archivedProp, typeProp] = await Promise.all([
+      titlePropertyName(dbId),
+      getStatusSchema(dbId),
+      relationPropertyName(dbId, CONFIG.DB.DOMAINS).catch(() => null),
+      getCheckboxPropByKeyword(dbId, 'archived'),
+      getSelectPropByKeyword(dbId, 'type'),
+    ]);
+    let doneValue = null;
+    try { doneValue = await resolveOptionValue(dbId, statusSchema.name, 'Done'); } catch (err) { doneValue = null; }
+    const filters = [];
+    if (doneValue) filters.push({ property: statusSchema.name, status: { does_not_equal: doneValue } });
+    if (archivedProp) filters.push({ property: archivedProp, checkbox: { equals: false } });
+    const filter = filters.length > 1 ? { and: filters } : filters[0];
+    const pages = await queryAllPages(dbId, filter);
+    const catchAllIds = new Set(DOMAIN_META.map((d) => normalizeDbId(d.catchAllProjectId)));
+    return pages.map((page) => {
+      const statusName = ((page.properties[statusSchema.name] || {}).status || {}).name || '';
+      const domainIds = domainProp ? ((page.properties[domainProp] || {}).relation || []).map((r) => r.id) : [];
+      const meta = domainIds.map(domainMetaById).find(Boolean) || null;
+      const typeValue = typeProp ? (((page.properties[typeProp] || {}).select || {}).name || '') : '';
+      const info = projectStatusInfo(statusName);
+      return {
+        id: page.id,
+        name: plainTitle(page, titleProp),
+        statusName,
+        statusRank: info.rank,
+        statusLabel: info.label,
+        domainId: meta ? meta.pageId : (domainIds[0] || null),
+        domainCode: meta ? meta.code : null,
+        isCatchAll: catchAllIds.has(normalizeDbId(page.id)) || normalizeOptionValue(typeValue).includes('inbox'),
+        lastEditedTime: page.last_edited_time,
+      };
+    }).filter((p) => p.name);
+  }
+
+  function getProjectPickerProjects() {
+    if (projectPickerCache) return projectPickerCache.promise;
+    const entry = { list: null, promise: null };
+    entry.promise = loadProjectPickerProjects().then((list) => { entry.list = list; return list; }).catch((err) => {
+      if (projectPickerCache === entry) projectPickerCache = null;
+      throw err;
+    });
+    projectPickerCache = entry;
+    return entry.promise;
+  }
+
+  // Creates a project from the picker: Status Not Started, the source
+  // record's Domain when it has one (same default as B2), the shared page
+  // icon via createEntityPage. Then puts it straight into the cache so it
+  // shows in the next picker without a reload (createEntityPage has just
+  // dropped the cache, as it does for every project create).
+  async function pickerCreateProject(name, sourceDomainId, currentList) {
+    const dbId = CONFIG.DB.PROJECTS;
+    const [statusSchema, domainProp] = await Promise.all([
+      getStatusSchema(dbId),
+      relationPropertyName(dbId, CONFIG.DB.DOMAINS).catch(() => null),
+    ]);
+    const notStarted = await resolveOptionValue(dbId, statusSchema.name, 'Not Started');
+    const extra = { ...statusPropertyPatch(statusSchema.name, notStarted) };
+    const meta = domainMetaById(sourceDomainId);
+    const domainId = meta ? meta.pageId : null;
+    if (domainId && domainProp) extra[domainProp] = { relation: [{ id: domainId }] };
+    const entry = await pfeCreateAndLink(dbId, name, extra);
+    const info = projectStatusInfo(notStarted);
+    const project = {
+      id: entry.id,
+      name: entry.name,
+      statusName: notStarted,
+      statusRank: info.rank,
+      statusLabel: info.label,
+      domainId: domainId && domainProp ? domainId : null,
+      domainCode: domainId && domainProp ? meta.code : null,
+      isCatchAll: false,
+      lastEditedTime: new Date().toISOString(),
+      created: true,
+    };
+    const list = [...(currentList || []), project];
+    projectPickerCache = { list, promise: Promise.resolve(list) };
+    return project;
+  }
+
+  function pickerDomainChipHtml(code) {
+    const meta = DOMAIN_META.find((d) => d.code === code);
+    const fill = meta ? meta.fill : NO_DOMAIN_META.fill;
+    const text = meta ? meta.text : NO_DOMAIN_META.text;
+    return `<span class="pp-dchip" style="background:${fill};color:${text};">${escapeHtml(code || 'No domain')}</span>`;
+  }
+
+  // Sort inside a domain group: In Progress, Not Started, Paused, then by
+  // name. The Inbox/Admin catch-all always goes last.
+  function pickerGroupCompare(a, b) {
+    if (a.isCatchAll !== b.isCatchAll) return a.isCatchAll ? 1 : -1;
+    if (a.statusRank !== b.statusRank) return a.statusRank - b.statusRank;
+    return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+  }
+
+  function pickerRecentProjects(list) {
+    const byId = new Map(list.map((p) => [normalizeDbId(p.id), p]));
+    const fromStorage = readRecentProjectIds().map((id) => byId.get(normalizeDbId(id))).filter(Boolean).slice(0, 3);
+    if (fromStorage.length) return fromStorage;
+    return list.slice().sort((a, b) => new Date(b.lastEditedTime || 0) - new Date(a.lastEditedTime || 0)).slice(0, 3);
+  }
+
+  // Builds the row list for the current query. Each row is
+  // { kind: 'eyebrow'|'group'|'divider'|'project'|'create'|'note', ... };
+  // only 'project' and 'create' rows can be picked or highlighted.
+  function buildProjectPickerRows(list, query) {
+    const q = (query || '').trim();
+    const ql = q.toLowerCase();
+    const rows = [];
+    if (!q) {
+      const recent = pickerRecentProjects(list);
+      if (recent.length) {
+        rows.push({ kind: 'eyebrow', text: 'Recent' });
+        recent.forEach((p) => rows.push({ kind: 'project', project: p, showDomain: true }));
+        rows.push({ kind: 'divider' });
+      }
+      const groups = [...DOMAIN_META.map((d) => d.code), null];
+      groups.forEach((code) => {
+        const members = list.filter((p) => (p.domainCode || null) === code).sort(pickerGroupCompare);
+        if (!members.length) return;
+        rows.push({ kind: 'group', code });
+        members.forEach((p) => rows.push({ kind: 'project', project: p, inGroup: true }));
+      });
+      if (!list.length) rows.push({ kind: 'note', text: 'No open projects yet. Type a name to create one.' });
+      return rows;
+    }
+    // Search: one flat list, ranked with Find's ladder (exact, prefix,
+    // token/substring, fuzzy with the length-scaled threshold), ties broken
+    // by most recently edited.
+    const matches = list
+      .map((p) => findMatchRecord({ title: p.name, lastEditedTime: p.lastEditedTime, project: p }, ql))
+      .filter(Boolean)
+      .sort(findCompareMatches);
+    matches.forEach((m) => rows.push({ kind: 'project', project: m.record.project, showDomain: true }));
+    if (!matches.length) rows.push({ kind: 'note', text: 'No matching projects.' });
+    // Create is always the last row. It is left out only when an open
+    // project already has exactly this name, so it can't make a duplicate.
+    const exact = list.some((p) => p.name.trim().toLowerCase() === ql);
+    if (!exact) rows.push({ kind: 'create', name: q });
+    return rows;
+  }
+
+  let activeProjectPicker = null;
+
+  function renderProjectPicker(opts = {}) {
+    if (activeProjectPicker) activeProjectPicker.close();
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+    const state = {
+      query: '', highlight: 0, list: null, error: null, creating: false, closed: false,
+      anchorEl: opts.anchorEl || null, sheet: null,
+    };
+
+    const root = document.createElement('div');
+    root.className = `pp ${isDesktop ? 'pp--popover' : 'pp--sheet'}${isDesktop && !state.anchorEl ? ' pp--floating' : ''}`;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', 'Choose a project');
+    root.innerHTML = `
+      <div class="pp-search"><input type="text" class="pp-input" placeholder="Find or create a project…" autocomplete="off" spellcheck="false" aria-label="Find or create a project"></div>
+      <div class="pp-list" role="listbox"></div>`;
+    const input = root.querySelector('.pp-input');
+    const listEl = root.querySelector('.pp-list');
+    let rows = [];
+    let pickable = [];
+
+    function rowHtml(row) {
+      if (row.kind === 'eyebrow') return `<div class="pp-eyebrow">${escapeHtml(row.text)}</div>`;
+      if (row.kind === 'divider') return '<div class="pp-divider"></div>';
+      if (row.kind === 'group') return `<div class="pp-group-head">${pickerDomainChipHtml(row.code)}</div>`;
+      if (row.kind === 'note') return `<div class="pp-note">${escapeHtml(row.text)}</div>`;
+      const idx = pickable.indexOf(row);
+      const hl = idx === state.highlight ? ' hl' : '';
+      if (row.kind === 'create') {
+        return `<div class="pp-row pp-row--create${hl}" role="option" data-pp-idx="${idx}"><span class="pp-row-name">+ Create "${escapeHtml(row.name)}"</span></div>`;
+      }
+      const p = row.project;
+      const name = row.inGroup && p.isCatchAll ? 'Inbox/Admin' : p.name;
+      const status = p.isCatchAll ? '' : p.statusLabel;
+      const chip = row.showDomain ? pickerDomainChipHtml(p.domainCode) : '';
+      return `<div class="pp-row${hl}" role="option" data-pp-idx="${idx}" title="${escapeHtml(p.name)}"><span class="pp-row-name">${escapeHtml(name)}</span>${chip}<span class="pp-row-status">${escapeHtml(status)}</span></div>`;
+    }
+
+    function paintList() {
+      if (state.creating) { listEl.innerHTML = '<div class="pp-note">Creating…</div>'; return; }
+      if (state.error) { listEl.innerHTML = `<div class="pp-note pp-note--error">${escapeHtml(state.error)}</div>`; return; }
+      if (!state.list) { listEl.innerHTML = '<div class="pp-note">Loading projects…</div>'; return; }
+      rows = buildProjectPickerRows(state.list, state.query);
+      pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'create');
+      if (state.highlight >= pickable.length) state.highlight = Math.max(0, pickable.length - 1);
+      listEl.innerHTML = rows.map(rowHtml).join('');
+    }
+
+    function moveHighlight(delta) {
+      if (!pickable.length) return;
+      state.highlight = (state.highlight + delta + pickable.length) % pickable.length;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      const el = listEl.querySelector(`[data-pp-idx="${state.highlight}"]`);
+      if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'nearest' }); }
+    }
+
+    async function activate(idx) {
+      const row = pickable[idx];
+      if (!row || state.creating) return;
+      if (row.kind === 'project') {
+        const project = row.project;
+        close();
+        if (opts.onPick) opts.onPick(project);
+        return;
+      }
+      state.creating = true;
+      paintList();
+      try {
+        const project = await pickerCreateProject(row.name, opts.sourceDomainId || null, state.list);
+        state.creating = false;
+        close();
+        if (opts.onPick) opts.onPick(project);
+      } catch (err) {
+        console.error('Project picker create failed', err);
+        state.creating = false;
+        state.error = err.message || 'Could not create the project. Try again.';
+        paintList();
+        setTimeout(() => { if (!state.closed) { state.error = null; paintList(); } }, 3500);
+      }
+    }
+
+    // Desktop placement: keep the popover inside the viewport, flipping it
+    // above the anchor when there's clearly more room up there.
+    function position() {
+      if (!isDesktop) return;
+      root.style.left = '';
+      root.style.right = '';
+      root.classList.remove('pp--up');
+      if (!state.anchorEl) return;
+      const margin = 8;
+      let rect = root.getBoundingClientRect();
+      if (rect.left < margin) { root.style.right = 'auto'; root.style.left = '0px'; rect = root.getBoundingClientRect(); }
+      if (rect.right > window.innerWidth - margin) root.style.left = `${parseFloat(root.style.left || 0) - (rect.right - (window.innerWidth - margin))}px`;
+      const anchorRect = state.anchorEl.getBoundingClientRect();
+      const below = window.innerHeight - anchorRect.bottom;
+      if (below < Math.min(rect.height, 320) && anchorRect.top > below) root.classList.add('pp--up');
+    }
+
+    function mountInto(anchorEl) {
+      state.anchorEl = anchorEl || null;
+      if (state.anchorEl) state.anchorEl.insertAdjacentElement('afterend', root);
+      else document.body.appendChild(root);
+      position();
+    }
+
+    function onDocPointerDown(e) {
+      if (root.contains(e.target)) return;
+      if (state.anchorEl && state.anchorEl.contains(e.target)) return;
+      close();
+    }
+    function onDocKeyDown(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    }
+
+    function close() {
+      if (state.closed) return;
+      state.closed = true;
+      document.removeEventListener('pointerdown', onDocPointerDown, true);
+      document.removeEventListener('keydown', onDocKeyDown, true);
+      window.removeEventListener('resize', position);
+      if (state.sheet) state.sheet.close();
+      else root.remove();
+      if (activeProjectPicker === controller) activeProjectPicker = null;
+      if (opts.onClose) opts.onClose();
+    }
+
+    input.addEventListener('input', () => {
+      state.query = input.value;
+      state.highlight = 0;
+      paintList();
+      listEl.scrollTop = 0;
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveHighlight(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveHighlight(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); activate(state.highlight); }
+    });
+    // Picks fire on click. pointerdown/click inside the picker are stopped
+    // here so a host's own delegated click handler never treats them as an
+    // outside click (or as a tap on the card underneath).
+    root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const rowEl = e.target.closest('[data-pp-idx]');
+      if (rowEl) activate(Number(rowEl.dataset.ppIdx));
+    });
+    root.addEventListener('pointerdown', (e) => e.stopPropagation());
+    listEl.addEventListener('mousemove', (e) => {
+      const rowEl = e.target.closest('[data-pp-idx]');
+      if (!rowEl) return;
+      const idx = Number(rowEl.dataset.ppIdx);
+      if (idx === state.highlight) return;
+      state.highlight = idx;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      rowEl.classList.add('hl');
+    });
+
+    const controller = {
+      el: root,
+      close,
+      // For hosts that repaint: move this same picker (query, highlight and
+      // all) under the freshly painted anchor.
+      reattach(anchorEl) {
+        if (state.closed || !isDesktop || !anchorEl) return;
+        mountInto(anchorEl);
+        input.focus({ preventScroll: true });
+      },
+    };
+    activeProjectPicker = controller;
+
+    if (isDesktop) {
+      mountInto(state.anchorEl);
+      document.addEventListener('pointerdown', onDocPointerDown, true);
+      window.addEventListener('resize', position);
+    } else {
+      state.sheet = openSheet(root, { onDismiss: close });
+    }
+    document.addEventListener('keydown', onDocKeyDown, true);
+    paintList();
+    if (isDesktop) input.focus({ preventScroll: true });
+
+    getProjectPickerProjects().then((list) => {
+      if (state.closed) return;
+      state.list = list;
+      paintList();
+      position();
+    }).catch((err) => {
+      console.error('Project picker load failed', err);
+      if (state.closed) return;
+      state.error = err.message || 'Could not load projects.';
+      paintList();
+    });
+
+    return controller;
+  }
+
+  // --- openSheet(contentEl, { onDismiss }) — a small reusable mobile bottom
+  // sheet: dimmed scrim, grab handle, slide-up panel. Tapping the scrim or
+  // dragging the handle down dismisses it; page scroll is locked behind it
+  // while it's open. Returns { close }. The parked Capture bottom-sheet is
+  // meant to reuse this.
+  function openSheet(contentEl, opts = {}) {
+    const scrim = document.createElement('div');
+    scrim.className = 'sheet-scrim';
+    const sheet = document.createElement('div');
+    sheet.className = 'sheet';
+    const grab = document.createElement('div');
+    grab.className = 'sheet-grab';
+    grab.setAttribute('aria-hidden', 'true');
+    sheet.append(grab, contentEl);
+    document.body.append(scrim, sheet);
+
+    const html = document.documentElement;
+    const body = document.body;
+    const saved = { html: html.style.overflow, body: body.style.overflow, content: content.style.overflow };
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    content.style.overflow = 'hidden';
+    requestAnimationFrame(() => { scrim.classList.add('open'); sheet.classList.add('open'); });
+
+    let closed = false;
+    function close() {
+      if (closed) return;
+      closed = true;
+      scrim.classList.remove('open');
+      sheet.classList.remove('open');
+      sheet.style.transform = '';
+      html.style.overflow = saved.html;
+      body.style.overflow = saved.body;
+      content.style.overflow = saved.content;
+      setTimeout(() => { scrim.remove(); sheet.remove(); }, 260);
+    }
+    function dismiss() {
+      if (closed) return;
+      if (opts.onDismiss) opts.onDismiss(); else close();
+    }
+    scrim.addEventListener('click', (e) => { e.stopPropagation(); dismiss(); });
+    scrim.addEventListener('pointerdown', (e) => e.stopPropagation());
+    scrim.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
+
+    // Swipe down on the handle: follow the finger, dismiss past 80px.
+    let drag = null;
+    grab.addEventListener('pointerdown', (e) => {
+      drag = { startY: e.clientY, dy: 0 };
+      sheet.classList.add('dragging');
+      grab.setPointerCapture(e.pointerId);
+    });
+    grab.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      drag.dy = Math.max(0, e.clientY - drag.startY);
+      sheet.style.transform = `translateY(${drag.dy}px)`;
+    });
+    function endDrag() {
+      if (!drag) return;
+      const { dy } = drag;
+      drag = null;
+      sheet.classList.remove('dragging');
+      if (dy > 80) dismiss();
+      else sheet.style.transform = '';
+    }
+    grab.addEventListener('pointerup', endDrag);
+    grab.addEventListener('pointercancel', endDrag);
+
+    return { close, el: sheet };
+  }
+
+  // TEMPORARY (F1 only, removed when F2 wires the File button): opens the
+  // picker from devtools so F1 can be verified on its own.
+  //   RenitaOSProjectPicker()               no source Domain
+  //   RenitaOSProjectPicker({ domain: 'SM' }) creates inherit SM
+  window.RenitaOSProjectPicker = (devOpts = {}) => {
+    const meta = DOMAIN_META.find((d) => d.code === String(devOpts.domain || '').toUpperCase());
+    return renderProjectPicker({
+      anchorEl: null,
+      sourceDomainId: meta ? meta.pageId : null,
+      onPick: (project) => console.log('[project picker] picked', project),
+    });
+  };
 
   // --- Generic relation-field popover — shared by every relation field
   // across Note/Task/Project (Domain, Project, People, Tags, Collections,
