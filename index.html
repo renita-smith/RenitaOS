@@ -2604,12 +2604,15 @@
   .tg-file-btn.on, .tg-file-btn.on:hover { background: #3A4410; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px var(--text); }
   .tg-file-btn:disabled { opacity: .5; cursor: default; }
   .tg-file-btn svg, .tg-review-file svg { flex-shrink: 0; }
-  /* Ready-to-clear mark: inline after the handle, not pinned in the corner. */
-  .tg-ready {
-    display: inline-flex; align-items: center; justify-content: center; align-self: center;
-    width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700;
-    background: color-mix(in oklch, oklch(0.55 0.11 155) 14%, white); color: oklch(0.44 0.1 155);
-  }
+  /* Dec 19 (Nita): the File button IS the readiness signal, everywhere —
+     dark olive = ready to clear (note: Type + Tag; task: Project + Due),
+     light green = not yet. Replaces the old green check. A light List
+     File still works (filing to a project needs neither); Review's
+     File & Next stays locked until ready, but keeps this solid light
+     green instead of a see-through fade. */
+  .tg-file-btn--unready, .tg-review-file:disabled { background: #8E9979; color: var(--cream); }
+  .tg-file-btn--unready:hover { background: #7E8968; }
+  .tg-review-file:disabled { opacity: 1; }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
   @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 460px; } }
@@ -2713,7 +2716,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-review-delete-height';
+  const BUILD_STAMP = '2026-12-19-file-readiness';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3961,10 +3964,10 @@
   // outlined olive action (never a value pill or domain chip); filled while
   // its picker is open. Hidden in Select mode (bulk File is F3).
   const FILE_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2"/><path d="M3 7v10a2 2 0 0 0 2 2h8"/><path d="M16 15h6"/><path d="M19 12l3 3-3 3"/></svg>';
-  function renderFileButton(card) {
+  function renderFileButton(card, ready) {
     if (triageState.selecting) return '';
     const open = triageState.filePickerFor === card.id;
-    return `<div class="tg-pop-wrap tg-file-wrap"><button type="button" class="tg-file-btn${open ? ' on' : ''}" data-file-card="${escapeHtml(card.id)}" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}"${triageState.busy ? ' disabled' : ''}>${FILE_SVG}<span>File</span></button></div>`;
+    return `<div class="tg-pop-wrap tg-file-wrap"><button type="button" class="tg-file-btn${ready ? '' : ' tg-file-btn--unready'}${open ? ' on' : ''}" title="${ready ? 'Ready to clear' : 'Not ready to clear yet'}" data-file-card="${escapeHtml(card.id)}" aria-haspopup="dialog" aria-expanded="${open ? 'true' : 'false'}"${triageState.busy ? ' disabled' : ''}>${FILE_SVG}<span>File</span></button></div>`;
   }
 
   function renderNoteCard(card) {
@@ -3983,7 +3986,6 @@
     const titleLineHtml = `<div class="tg-row-title-line">
       <span class="tg-row-title">${escapeHtml(card.title || 'Untitled')}</span>
       <span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : '—'}</span>
-      ${qualified ? '<span class="tg-ready" title="Ready to clear" aria-label="Ready to clear">✓</span>' : ''}
     </div>`;
     const snippetHtml = card.body
       ? `<div class="tg-row-snippet">${escapeHtml(card.body)}</div>`
@@ -4016,7 +4018,7 @@
                 ${snippetHtml}
                 <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
               </div>
-              <div class="tg-row-status">${renderFileButton(card)}</div>
+              <div class="tg-row-status">${renderFileButton(card, qualified)}</div>
             </div>
           </div>
         </div>
@@ -4078,7 +4080,6 @@
     const titleLineHtml = `<div class="tg-row-title-line">
       <span class="tg-row-title">${escapeHtml(card.body || 'Untitled')}</span>
       <span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : '—'}</span>
-      ${qualified ? '<span class="tg-ready" title="Ready to clear" aria-label="Ready to clear">✓</span>' : ''}
     </div>`;
 
     return `
@@ -4092,7 +4093,7 @@
               ${titleLineHtml}
               <div class="tg-chips">${domainHtml}${projectHtml}</div>
             </div>
-            <div class="tg-row-status">${statusHtml}${renderFileButton(card)}</div>
+            <div class="tg-row-status">${statusHtml}${renderFileButton(card, qualified)}</div>
           </div>
         </div>
       </div>`;
