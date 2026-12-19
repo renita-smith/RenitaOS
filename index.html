@@ -447,8 +447,9 @@
   .tg-review-foot .tg-chips { margin-top: 0; flex: 1 1 260px; }
   .tg-review-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   .tg-review-file {
+    display: inline-flex; align-items: center; gap: 7px;
     border: none; font-family: inherit; cursor: pointer; font-size: 13px; font-weight: 600;
-    padding: 9px 18px; border-radius: 999px; background: var(--text); color: var(--cream);
+    padding: 9px 16px; border-radius: var(--radius-sm); background: var(--text); color: var(--cream);
   }
   .tg-review-file:disabled { opacity: .45; cursor: not-allowed; }
   .tg-review-hint { font-size: 12px; color: var(--muted-text); }
@@ -562,12 +563,6 @@
     .tg-card-row--status .tg-row-status { grid-column: 2; justify-content: flex-start; margin-top: 8px; }
   }
 
-  .tg-check {
-    position: absolute; top: 14px; right: 14px; width: 20px; height: 20px; border-radius: 50%;
-    background: color-mix(in oklch, oklch(0.55 0.11 155) 14%, white);
-    color: oklch(0.44 0.1 155); display: none; align-items: center; justify-content: center; font-size: 11px;
-  }
-  .tg-card.qualified .tg-check { display: flex; }
 
   /* Follow-up #1 — tightened from 14px (snippet/title-line -> pills gap;
      part of the same density pass as .tg-card's own padding above). */
@@ -1008,7 +1003,7 @@
   .pfe-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 70; }
   /* Delete pill (Polish A3) — reusable via renderDeletePill(). */
   .pf-pill--danger {
-    background: var(--danger-fill); color: var(--danger-text); border: 0; border-radius: 999px;
+    background: var(--danger-fill); color: var(--danger-text); border: 0; border-radius: var(--radius-sm);
     padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
   }
   .pf-pill--danger:hover { background: var(--danger-fill-hover); }
@@ -2595,15 +2590,24 @@
      Outlined olive so it reads as an action, not a value pill or chip;
      hover takes the sage card's inner-pill tone; filled while open. */
   .tg-row-status { flex-direction: column; align-items: flex-end; gap: 6px; }
+  /* Dec 19 (Nita): every File button shares one look — dark olive fill,
+     cream text, square 4px corners, file icon — the List card's File and
+     Review's File & Next alike. */
   .tg-file-btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
-    border-radius: var(--radius-sm); border: 1px solid #2A3408; background: transparent;
-    color: #2A3408; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+    border-radius: var(--radius-sm); border: none; background: var(--text);
+    color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
-  .tg-file-btn:hover { background: #F1F0E4; }
-  .tg-file-btn.on, .tg-file-btn.on:hover { background: #2A3408; color: var(--cream); }
+  .tg-file-btn:hover, .tg-review-file:hover:not(:disabled) { background: #3A4410; }
+  .tg-file-btn.on, .tg-file-btn.on:hover { background: #3A4410; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px var(--text); }
   .tg-file-btn:disabled { opacity: .5; cursor: default; }
-  .tg-file-btn svg { flex-shrink: 0; }
+  .tg-file-btn svg, .tg-review-file svg { flex-shrink: 0; }
+  /* Ready-to-clear mark: inline after the handle, not pinned in the corner. */
+  .tg-ready {
+    display: inline-flex; align-items: center; justify-content: center; align-self: center;
+    width: 16px; height: 16px; border-radius: 50%; font-size: 10px; font-weight: 700;
+    background: color-mix(in oklch, oklch(0.55 0.11 155) 14%, white); color: oklch(0.44 0.1 155);
+  }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
   @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 460px; } }
@@ -2707,7 +2711,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-f2-card';
+  const BUILD_STAMP = '2026-12-19-file-buttons';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3977,6 +3981,7 @@
     const titleLineHtml = `<div class="tg-row-title-line">
       <span class="tg-row-title">${escapeHtml(card.title || 'Untitled')}</span>
       <span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : '—'}</span>
+      ${qualified ? '<span class="tg-ready" title="Ready to clear" aria-label="Ready to clear">✓</span>' : ''}
     </div>`;
     const snippetHtml = card.body
       ? `<div class="tg-row-snippet">${escapeHtml(card.body)}</div>`
@@ -4000,7 +4005,6 @@
         </div>
         <div class="tg-card tg-card-swipeable${qualified ? ' qualified' : ''}${isSwipedOpen ? ' swiped' : ''}" style="border-left-color:${edge};">
           <div class="tg-open-record" data-open-record="${card.id}" title="Open full record">›</div>
-          <div class="tg-check">✓</div>
           <div class="tg-card-inner">
             ${renderCheckbox(card)}
             <div class="tg-card-row tg-card-row--status">
@@ -4072,12 +4076,12 @@
     const titleLineHtml = `<div class="tg-row-title-line">
       <span class="tg-row-title">${escapeHtml(card.body || 'Untitled')}</span>
       <span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : '—'}</span>
+      ${qualified ? '<span class="tg-ready" title="Ready to clear" aria-label="Ready to clear">✓</span>' : ''}
     </div>`;
 
     return `
       <div class="tg-card${qualified ? ' qualified' : ''}" data-card-wrap="${card.id}" style="border-left-color:${edge};">
         <div class="tg-open-record" data-open-record="${card.id}" title="Open full record">›</div>
-        <div class="tg-check">✓</div>
         <div class="tg-card-inner">
           ${renderCheckbox(card)}
           <div class="tg-card-row tg-card-row--status">
@@ -4370,7 +4374,7 @@
             <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
             <div class="tg-review-actions">
               <button type="button" class="pf-pill pf-pill--danger" data-delete-card="${escapeHtml(card.id)}"${busy ? ' disabled' : ''}>Delete</button>
-              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${busy ? 'Filing…' : 'File &amp; Next'}</button>
+              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${FILE_SVG}<span>${busy ? 'Filing…' : 'File &amp; Next'}</span></button>
             </div>
           </div>
           ${qualified ? '' : '<div class="tg-review-hint">Add a Type and a Tag to file this note.</div>'}
