@@ -404,7 +404,7 @@ The cream panel **grows to fit its content on every screen**: min-height = viewp
 - **Tight gap** between the bin header and the first card.
 - **Bulk-select actions** (Tag / Status / Delete) sit **near the Select/Done button at the top**, sized like it but a different color — not in a bottom bar.
 - The redundant top-right **"N to Sort" is removed**; the **"N waiting"** subtitle is the single count.
-- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). See Addendum 6 for the full spec and the per-surface palette split.
+- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
 
 ## Typography — enforced app-wide
 
@@ -767,3 +767,20 @@ Now **Type · Domain · Date · Tags · People · Collections · Project** (amen
 ## Weekly Review typing survives save and repaint
 Unsaved text in the 11 Reflect/Plan boxes is held as a per-box draft, so a save, toast, toggle or undo never blanks or reverts it. Drafts clear on save (only what that save wrote) and on any week change.
 
+# Addendum 15 — Polish Batch C (Dec 2026)
+
+*Mocked first on a design canvas and approved by Nita, then built one slice per PR (#106–#108), each merged and verified live. No schema change.*
+
+## Inbox review queue (Notes bins)
+- An open **Notes** bin has a **List / Review** switch beside its name. **List is the default; the last choice is remembered** (`localStorage` `renitaos.inboxView`). Tasks bins have no switch.
+- **Review** shows one note at a time: date, handle, serif title, the **full body**, the same Type / People / Domain / Tag pills as the List card (one shared builder, `noteCardParts(card)` — same popovers, same writes), a progress bar, **‹ Prev / "N of M" / Next ›**, and ← / → keys.
+- **Open the note** from a deeper-sage strip down the card's **right edge** (`#D3DBB7`, hover `#C5CFA4`) with the caret centred top to bottom — the Review card's version of the List card's caret. No text link. The card never clips, so pill popovers still open past its edge.
+- **Delete** (brick pill, Addendum 14) and **File & Next** (dark olive) sit at the right of the pill row. File & Next is the same Status write Refresh makes (Inbox → processed), for this note only, and needs the same **Type + Tag**; until then it's disabled with a hint. After filing or deleting, the next note shows; **Undo** puts the note back in its place in the queue.
+- **Select** (bulk) is hidden in Review — bulk work belongs to List.
+- ‹ Back from the note page returns to **the same note** in Review (extends "Inbox keeps your place").
+
+## Weekly Review day panel
+- **Calendar — this week** (Act 1) is a row of tappable days. Each keeps its event chips and adds **"N done · N notes"** (two lines on phone).
+- Tapping a day rings it (olive keyline) and opens a panel **below the grid**: **Calendar** (all-day first, then by time) · **Completed** (tasks whose Completed date is that day, with domain chip) · **Was due** (open tasks due that day, marked *open*; heading reads **Due** for today and later) · **Notes captured** (notes whose Date is that day, with handle).
+- ‹ › step through that week's days (stopping at Sunday / Saturday); × or tapping the same day closes it; changing week clears it. Tasks and notes link to their pages, and ‹ Back returns to the panel on the same day.
+- Built only from data the page already loads — no extra Notion calls. A failed calendar still shows tasks and notes. The two next-weeks calendars in Act 3 (Plan) are unchanged.
