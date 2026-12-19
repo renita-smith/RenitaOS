@@ -414,6 +414,48 @@
   }
   .tg-btn-refresh:disabled { cursor: not-allowed; opacity: .55; }
 
+  /* Batch C1 — Review mode: one note at a time inside an open Notes bin. */
+  .tg-seg--sm button { padding: 6px 14px; font-size: 12px; }
+  .tg-review { display: flex; flex-direction: column; gap: 14px; padding: 14px 0 24px; }
+  .tg-review-progress { height: 3px; border-radius: 2px; background: var(--surface-soft); overflow: hidden; }
+  .tg-review-progress > span { display: block; height: 100%; background: var(--text); }
+  .tg-review-card {
+    background: #E7ECD6; border-radius: var(--radius-lg); border-left: 3px solid var(--text);
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), inset 0 0 0 1px var(--hairline);
+    padding: 22px 26px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .tg-review-meta { display: flex; align-items: baseline; gap: 12px; }
+  .tg-review-title { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.25; color: var(--text); }
+  .tg-review-body {
+    font-family: 'IBM Plex Sans', sans-serif; font-size: 14px; line-height: 1.6; color: var(--text);
+    white-space: pre-wrap; overflow-wrap: anywhere; max-height: 46vh; overflow-y: auto;
+  }
+  .tg-review-body--empty { color: var(--muted-text); font-style: italic; }
+  .tg-review-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .tg-review-foot .tg-chips { margin-top: 0; flex: 1 1 260px; }
+  .tg-review-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
+  .tg-review-open { background: none; border: none; padding: 4px 2px; font-family: inherit; font-size: 13px; color: var(--text); text-decoration: underline; cursor: pointer; }
+  .tg-review-file {
+    border: none; font-family: inherit; cursor: pointer; font-size: 13px; font-weight: 600;
+    padding: 9px 18px; border-radius: 999px; background: var(--text); color: var(--cream);
+  }
+  .tg-review-file:disabled { opacity: .45; cursor: not-allowed; }
+  .tg-review-hint { font-size: 12px; color: var(--muted-text); }
+  .tg-review-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .tg-review-nav button {
+    min-height: 40px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--hairline);
+    background: var(--surface); font-family: inherit; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer;
+  }
+  .tg-review-nav button:disabled { opacity: .4; cursor: default; }
+  .tg-review-pos { font-size: 13px; color: var(--muted-text); }
+  .tg-review-nav .tg-review-hint { margin-left: auto; }
+  @media (max-width: 767px) {
+    .tg-review-card { padding: 18px 18px; }
+    .tg-review-title { font-size: 21px; }
+    .tg-review-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
+    .tg-review-nav .tg-review-hint { margin-left: 0; width: 100%; }
+  }
+
   .tg-stack { flex: 1; overflow-y: auto; padding: 14px 0 24px; display: flex; flex-direction: column; gap: 12px; }
 
   /* Swipe-to-delete (notes only). The trash sits pinned to the wrap's
@@ -2598,7 +2640,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-create-collections';
+  const BUILD_STAMP = '2026-12-19-inbox-review';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3772,9 +3814,10 @@
     return !!(triageState.popover && triageState.popover.cardId === cardId && triageState.popover.field === field);
   }
 
-  function renderNoteCard(card) {
-    const qualified = noteQualified(card);
-    const edge = card.types.length ? (TYPE_EDGE[card.types[0]] || TYPE_EDGE_DEFAULT) : TYPE_EDGE_DEFAULT;
+  // Batch C1 — the pill set (Type, People, Domain, Tag) and the date
+  // trigger, shared by the List card below and the Review card
+  // (renderReviewCard), so both drive the same popovers and writes.
+  function noteCardParts(card) {
 
     // Type is a Notion multi-select — a note can carry several types at
     // once — so it renders like Tags: one filled chip per assigned type,
@@ -3835,6 +3878,14 @@
       <div class="${card.domainName ? 'tg-chip' : 'tg-ghost'}" data-chip-action="notedomain" data-card-id="${card.id}"${card.domainName ? ` style="background:${domainMeta.fill};color:${domainMeta.text};"` : ''}>${domainIconHtml}${card.domainName ? escapeHtml(card.domainName) : 'Set Domain'}</div>
       ${popoverOpenFor(card.id, 'notedomain') ? renderNoteDomainPopover(card) : ''}
     </div>` : '';
+
+    return { typeHtml, peopleChips, domainHtml, tagHtml, dateHtml };
+  }
+
+  function renderNoteCard(card) {
+    const qualified = noteQualified(card);
+    const edge = card.types.length ? (TYPE_EDGE[card.types[0]] || TYPE_EDGE_DEFAULT) : TYPE_EDGE_DEFAULT;
+    const { typeHtml, peopleChips, domainHtml, tagHtml, dateHtml } = noteCardParts(card);
 
     // §3 retrofit — the content cluster: title (serif) + handle (mono)
     // inline, then the body as a one-line muted snippet (the full text is
@@ -4111,6 +4162,7 @@
     triageState.selected = new Set();
     triageState.bulkPopover = null;
     triageState.swipedCardId = null;
+    triageState.reviewIndex = 0;
     // The mobile bin list can run taller than the viewport (one full-width
     // row per bin) — without this, opening a bin low in that list leaves
     // its header and cards scrolled out of view below the fold, with
@@ -4169,11 +4221,15 @@
             </div>
             <div class="tg-bin-head-actions">
               ${renderBulkBar('inline')}
-              <button type="button" class="tg-btn-select${triageState.selecting ? ' on' : ''}" data-toggle-select>${triageState.selecting ? 'Done' : 'Select'}</button>
+              ${track === 'notes' && cards.length && !triageState.selecting ? `<div class="tg-seg tg-seg--sm" role="group" aria-label="Bin view">
+                <button type="button" data-inbox-view="list" class="${triageState.view === 'list' ? 'on' : ''}">List</button>
+                <button type="button" data-inbox-view="review" class="${triageState.view === 'review' ? 'on' : ''}">Review</button>
+              </div>` : ''}
+              ${inReviewMode() ? '' : `<button type="button" class="tg-btn-select${triageState.selecting ? ' on' : ''}" data-toggle-select>${triageState.selecting ? 'Done' : 'Select'}</button>`}
             </div>
           </div>
         </div>
-        ${cards.length ? `
+        ${cards.length && inReviewMode() ? renderReviewScreen(cards) : cards.length ? `
           ${qualifiedCount > 0 ? `
             <div class="tg-refresh-bar">
               <span class="tg-dot-ready"></span>
@@ -4195,6 +4251,89 @@
         ${renderToast()}
       </div>
     `;
+  }
+
+  // Batch C1 — Review mode: the bin's notes one at a time, full text, the
+  // same pills as the List card (noteCardParts), and File & next. Filing
+  // is the same Status write Refresh makes (Inbox -> processed), for this
+  // one note, so it needs the same Type + Tag a List card needs to clear.
+  function clampReviewIndex(count) {
+    if (triageState.reviewIndex >= count) triageState.reviewIndex = Math.max(0, count - 1);
+    if (triageState.reviewIndex < 0) triageState.reviewIndex = 0;
+  }
+  function reviewCurrentCard() {
+    const cardsById = new Map(triageState.data.notesCards.map((c) => [c.id, c]));
+    const cards = triageState.pinnedIds.map((id) => cardsById.get(id)).filter(Boolean);
+    clampReviewIndex(cards.length);
+    return { cards, card: cards[triageState.reviewIndex] || null };
+  }
+  function renderReviewScreen(cards) {
+    clampReviewIndex(cards.length);
+    const i = triageState.reviewIndex;
+    const card = cards[i];
+    const { typeHtml, peopleChips, domainHtml, tagHtml, dateHtml } = noteCardParts(card);
+    const qualified = noteQualified(card);
+    const edge = card.types.length ? (TYPE_EDGE[card.types[0]] || TYPE_EDGE_DEFAULT) : TYPE_EDGE_DEFAULT;
+    const pct = Math.round(((i + 1) / cards.length) * 100);
+    const busy = triageState.busy;
+    return `
+      <div class="tg-review" data-review-card="${escapeHtml(card.id)}">
+        <div class="tg-review-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
+        <div class="tg-review-card" style="border-left-color:${edge};">
+          <div class="tg-review-meta">${dateHtml}<span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : ''}</span></div>
+          <div class="tg-review-title">${escapeHtml(card.title || 'Untitled')}</div>
+          ${card.body
+            ? `<div class="tg-review-body">${escapeHtml(card.body)}</div>`
+            : '<div class="tg-review-body tg-review-body--empty">(empty)</div>'}
+          <div class="tg-review-foot">
+            <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
+            <div class="tg-review-actions">
+              <button type="button" class="tg-review-open" data-open-record="${escapeHtml(card.id)}">Open note page ↗</button>
+              <button type="button" class="pf-pill pf-pill--danger" data-delete-card="${escapeHtml(card.id)}"${busy ? ' disabled' : ''}>Delete</button>
+              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${busy ? 'Filing…' : 'File &amp; next'}</button>
+            </div>
+          </div>
+          ${qualified ? '' : '<div class="tg-review-hint">Add a Type and a Tag to file this note.</div>'}
+        </div>
+        <div class="tg-review-nav">
+          <button type="button" data-review-step="-1"${i === 0 ? ' disabled' : ''}>‹ Prev</button>
+          <span class="tg-review-pos">${i + 1} of ${cards.length}</span>
+          <button type="button" data-review-step="1"${i >= cards.length - 1 ? ' disabled' : ''}>Next ›</button>
+          <span class="tg-review-hint">Filing a note moves you to the next one</span>
+        </div>
+      </div>`;
+  }
+
+  function stepReview(delta) {
+    const { cards } = reviewCurrentCard();
+    const next = triageState.reviewIndex + delta;
+    if (next < 0 || next >= cards.length) return;
+    triageState.reviewIndex = next;
+    triageState.popover = null;
+    paintTriage();
+  }
+
+  function applyReviewFile(cardId) {
+    return withBusy(async () => {
+      const card = triageState.data.notesCards.find((c) => c.id === cardId);
+      if (!card || !noteQualified(card)) return;
+      try {
+        const { name: statusPropertyName, value: processedValue } = await getStatusTarget(CONFIG.DB.NOTES, CONFIG.NOTE_STATUS_PROCESSED);
+        await notionRequest(`/v1/pages/${cardId}`, { method: 'PATCH', body: { properties: { [statusPropertyName]: { status: { name: processedValue } } } } });
+        const pos = triageState.pinnedIds.indexOf(cardId);
+        triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
+        triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
+        triageState.popover = null;
+        // reviewIndex now points at the note that followed this one.
+        triageState.removedBatch = { kind: 'refresh', track: 'notes', cards: [card], statusPropertyName, pos };
+        triageState.justClearedCount = (triageState.justClearedCount || 0) + 1;
+        showUndoSnackbar('Filed · next note');
+        refreshInboxCount();
+      } catch (err) {
+        console.error('Failed to file note', err);
+        showTriageToast(err.message || 'Could not file — try again.');
+      }
+    });
   }
 
   function renderCheckbox(card) {
@@ -4354,10 +4493,12 @@
       if (!card) return;
       try {
         await notionRequest(`/v1/pages/${cardId}`, { method: 'PATCH', body: { archived: true } });
+        const pos = inReviewMode() ? triageState.pinnedIds.indexOf(cardId) : null;
         triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
         triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
         triageState.swipedCardId = null;
-        triageState.removedBatch = { kind: 'delete', track: 'notes', cards: [card] };
+        triageState.popover = null;
+        triageState.removedBatch = { kind: 'delete', track: 'notes', cards: [card], pos };
         showUndoSnackbar('Note deleted');
         refreshInboxCount();
       } catch (err) {
@@ -4393,13 +4534,22 @@
         // Only reappear in the currently open bin if you're still looking
         // at the same track/bin the removal happened in.
         if (triageState.track === batch.track && triageState.openBin !== null) {
-          triageState.pinnedIds = [...triageState.pinnedIds, ...batch.cards.map((c) => c.id)];
+          if (batch.pos != null && batch.pos >= 0) {
+            // Batch C1 — a note filed or deleted in Review comes back to
+            // the same place in the queue, and on screen.
+            const ids = triageState.pinnedIds.slice();
+            ids.splice(Math.min(batch.pos, ids.length), 0, ...batch.cards.map((c) => c.id));
+            triageState.pinnedIds = ids;
+            triageState.reviewIndex = Math.min(batch.pos, ids.length - 1);
+          } else {
+            triageState.pinnedIds = [...triageState.pinnedIds, ...batch.cards.map((c) => c.id)];
+          }
         }
         triageState.removedBatch = null;
         triageState.justClearedCount = null;
         clearTimeout(snackbarTimer);
         triageState.snackbar = null;
-        if (batch.kind === 'delete') refreshInboxCount();
+        refreshInboxCount();
       } catch (err) {
         console.error('Failed to undo', err);
         showTriageToast(err.message || 'Could not undo — try again.');
@@ -4854,6 +5004,17 @@
     if (key === 'status') return applyBulkStatus(value);
   }
 
+  const INBOX_VIEW_KEY = 'renitaos.inboxView';
+  function readInboxView() {
+    try { return window.localStorage.getItem(INBOX_VIEW_KEY) === 'review' ? 'review' : 'list'; } catch (_) { return 'list'; }
+  }
+  function writeInboxView(view) {
+    try { window.localStorage.setItem(INBOX_VIEW_KEY, view); } catch (_) { /* private mode: just don't remember */ }
+  }
+  function inReviewMode() {
+    return triageState.track === 'notes' && triageState.view === 'review' && !triageState.selecting;
+  }
+
   const triageState = {
     track: 'notes', openBin: null, openBinMeta: null, pinnedIds: [],
     data: null, loading: false, error: null,
@@ -4861,6 +5022,9 @@
     snackbar: null, removedBatch: null, justClearedCount: null,
     selecting: false, selected: new Set(), bulkPopover: null,
     swipedCardId: null, scrollToOpenedBin: false, restoreScroll: null,
+    // Batch C1 — List or Review inside an open Notes bin. The choice is
+    // remembered between visits; reviewIndex is the note on screen.
+    view: readInboxView(), reviewIndex: 0,
   };
   let triageContainer = null;
   // Polish A4 — where you were in the Inbox when you opened a profile from
@@ -4877,6 +5041,8 @@
       pinnedIds: triageState.pinnedIds.slice(),
       containerScrollTop: triageContainer.scrollTop,
       stackScrollTop: stack ? stack.scrollTop : 0,
+      reviewIndex: triageState.reviewIndex,
+      reviewCardId: triageState.pinnedIds[triageState.reviewIndex] || null,
     };
   }
   // Re-applies a stash against freshly loaded data. The bin may have
@@ -4894,6 +5060,10 @@
     triageState.openBin = r.openBin;
     triageState.openBinMeta = bin;
     triageState.pinnedIds = [...kept, ...liveIds.filter((id) => !keptSet.has(id))];
+    // Batch C1 — back to the same note in Review; if it left the bin
+    // (filed on its page), the note now in that slot.
+    const at = r.reviewCardId ? triageState.pinnedIds.indexOf(r.reviewCardId) : -1;
+    triageState.reviewIndex = at >= 0 ? at : (r.reviewIndex || 0);
     triageState.restoreScroll = { container: r.containerScrollTop, stack: r.stackScrollTop };
     return true;
   }
@@ -5047,6 +5217,7 @@
     triageState.bulkPopover = null;
     triageState.swipedCardId = null;
     triageState.restoreScroll = null;
+    triageState.reviewIndex = 0;
     // Polish A4 — coming back from a profile: same track (and, once the
     // data is in, same bin + scroll). Consumed once.
     const returnState = triageReturnState;
@@ -5244,6 +5415,25 @@
     // rather than embedding a target in the markup, so each track's
     // target can keep evolving independently without touching the markup
     // that triggers it.
+    // Batch C1 — Review mode controls.
+    const viewBtn = e.target.closest('[data-inbox-view]');
+    if (viewBtn) {
+      const view = viewBtn.dataset.inboxView === 'review' ? 'review' : 'list';
+      if (view !== triageState.view) {
+        triageState.view = view;
+        writeInboxView(view);
+        triageState.popover = null;
+        triageState.swipedCardId = null;
+        triageState.reviewIndex = 0;
+        paintTriage();
+      }
+      return;
+    }
+    const stepBtn = e.target.closest('[data-review-step]');
+    if (stepBtn) { if (!stepBtn.disabled) stepReview(Number(stepBtn.dataset.reviewStep)); return; }
+    const fileBtn = e.target.closest('[data-review-file]');
+    if (fileBtn) { if (!fileBtn.disabled && !triageState.busy) applyReviewFile(fileBtn.dataset.reviewFile); return; }
+
     const openRecordBtn = e.target.closest('[data-open-record]');
     if (openRecordBtn) {
       e.stopPropagation();
@@ -5373,6 +5563,18 @@
       triageState.bulkPopover = null;
       paintTriage();
     }
+  });
+
+  // Batch C1 — ← / → step through the queue in Review mode (not while
+  // typing, and not while a popover is open).
+  document.addEventListener('keydown', (e) => {
+    if (currentRoute() !== 'inbox' || !triageState.data || triageState.openBin === null || !inReviewMode()) return;
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    if (e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    if (triageState.popover) return;
+    e.preventDefault();
+    stepReview(e.key === 'ArrowLeft' ? -1 : 1);
   });
 
   // Typing in a tag/project filter input updates only the matches/create
