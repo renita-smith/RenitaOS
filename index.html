@@ -452,6 +452,8 @@
     padding: 9px 16px; border-radius: var(--radius-sm); background: var(--text); color: var(--cream);
   }
   .tg-review-file:disabled { opacity: .45; cursor: not-allowed; }
+  /* Delete beside File & Next matches its height and type size. */
+  .tg-review-actions .pf-pill--danger { padding: 9px 16px; font-size: 13px; line-height: normal; display: inline-flex; align-items: center; }
   .tg-review-hint { font-size: 12px; color: var(--muted-text); }
   .tg-review-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
   .tg-review-nav button {
@@ -2711,7 +2713,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-buttons';
+  const BUILD_STAMP = '2026-12-19-review-delete-height';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
