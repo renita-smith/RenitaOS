@@ -402,9 +402,9 @@ The cream panel **grows to fit its content on every screen**: min-height = viewp
 - The bin header (**name · count · Select**) sits on **one row**; the Select control is beside the bin name.
 - That header **+ its divider is a sticky header**: cards scroll **under** the divider while the bin identity and Select stay pinned to the top.
 - **Tight gap** between the bin header and the first card.
-- **Bulk-select actions** (Tag / Status / Delete) sit **near the Select/Done button at the top**, sized like it but a different color — not in a bottom bar.
+- **Bulk-select actions** sit **near the Select/Done button at the top**, sized like it but a different color — not in a bottom bar. *Amended Dec 2026 (Addendum 16):* **Notes: Project · Tag · Status · Delete; Tasks: Project · Status · Delete** — Project files every selected record.
 - The redundant top-right **"N to Sort" is removed**; the **"N waiting"** subtitle is the single count.
-- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
+- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 16):* the Notes status column is no longer empty — it holds the card's **File** button (Tasks: below the status control). *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
 
 ## Typography — enforced app-wide
 
@@ -736,7 +736,7 @@ Notes are **never grouped by Type** any more (a multi-Type note appeared once pe
 *From Nita's usage tickets; built one slice per PR (#96–#98, #100–#104), each merged and verified live before the next. No schema change.*
 
 ## Delete pill
-- **Look:** a pill labeled **"Delete"**, solid brick fill — tokens `--danger-fill` `#8E3B2C`, `--danger-fill-hover` `#7A3125`, `--danger-text` `#F6F2E9` in `:root` — pill radius. A solid dark fill on purpose, so it can never be read as a pastel Domain chip (SM terracotta / MTS pink). One reusable renderer: `renderDeletePill(deleteKey, small)`.
+- **Look:** a pill labeled **"Delete"**, solid brick fill — tokens `--danger-fill` `#8E3B2C`, `--danger-fill-hover` `#7A3125`, `--danger-text` `#F6F2E9` in `:root` — pill radius (*square, `--radius-sm`, since Addendum 16*). A solid dark fill on purpose, so it can never be read as a pastel Domain chip (SM terracotta / MTS pink). One reusable renderer: `renderDeletePill(deleteKey, small)`.
 - **Where:** right end of the **Note profile**'s value-pill row, and (small, card-pill scale) beside each **Weekly Review mini-inbox** note's status select. Task/Project profiles can adopt it later.
 - **Behavior:** tap → Notion trash (`PATCH archived:true`), **no confirm** (matches Inbox / Today delete), then an **Undo** toast for 6s (`archived:false`). From the Note profile it then goes Back like ‹ Back (cold open → Home); the toast lives in an **app-level slot on `<body>`** so it survives the navigation, and Undo reopens the note. Find's cached index and the Weekly Review base drop the note; the Inbox count refreshes.
 
@@ -776,7 +776,7 @@ Unsaved text in the 11 Reflect/Plan boxes is held as a per-box draft, so a save,
 - **Review** shows one note at a time: date, handle, serif title, the **full body**, the same Type / People / Domain / Tag pills as the List card (one shared builder, `noteCardParts(card)` — same popovers, same writes), a progress bar, **‹ Prev / "N of M" / Next ›**, and ← / → keys.
 - **Open the note** from a deeper-sage strip down the card's **right edge** (`#D3DBB7`, hover `#C5CFA4`) with the caret centred top to bottom — the Review card's version of the List card's caret. No text link. The card never clips, so pill popovers still open past its edge.
 - **Delete** (brick pill, Addendum 14) and **File & Next** (dark olive) sit at the right of the pill row. File & Next is the same Status write Refresh makes (Inbox → processed), for this note only, and needs the same **Type + Tag**; until then it's disabled with a hint. After filing or deleting, the next note shows; **Undo** puts the note back in its place in the queue.
-- **Select** (bulk) is hidden in Review — bulk work belongs to List.
+- **Select** (bulk) is hidden in Review — bulk work belongs to List. *Amended Dec 2026 (Addendum 16):* Select now shows in Review and switches to the list.
 - ‹ Back from the note page returns to **the same note** in Review (extends "Inbox keeps your place").
 
 ## Weekly Review day panel
@@ -784,3 +784,45 @@ Unsaved text in the 11 Reflect/Plan boxes is held as a per-box draft, so a save,
 - Tapping a day rings it (olive keyline) and opens a panel **below the grid**: **Calendar** (all-day first, then by time) · **Completed** (tasks whose Completed date is that day, with domain chip) · **Was due** (open tasks due that day, marked *open*; heading reads **Due** for today and later) · **Notes captured** (notes whose Date is that day, with handle).
 - ‹ › step through that week's days (stopping at Sunday / Saturday); × or tapping the same day closes it; changing week clears it. Tasks and notes link to their pages, and ‹ Back returns to the panel on the same day.
 - Built only from data the page already loads — no extra Notion calls. A failed calendar still shows tasks and notes. The two next-weeks calendars in Act 3 (Plan) are unchanged.
+
+# Addendum 16 — Filing from the Inbox (Dec 2026)
+
+*From the Inbox "File to Project" build brief (Dec 19 2026). Built one slice per PR — **F1** shared project picker (#99), **F2** File on a single card (#110–#114), **F3** bulk (#115–#117) — each merged and verified live before the next. No schema change.*
+
+## The core rule — filing = processed
+Filing a record links it to a project **and** takes it out of the Inbox, in one action. There is no "link but keep in Inbox" variant.
+
+| Record | Project relation | Status |
+|---|---|---|
+| **Note** | **Append** the project (`addRelationMember`) — projects it already had stay | Inbox → **Active** |
+| **Task** | **Replace** the project (`setRelationSingle`) — a task has one project | Inbox → **Not Started** |
+
+- Status values come from `resolveOptionValue` (`CONFIG.NOTE_STATUS_PROCESSED` / `TASK_STATUS_PROCESSED`), never literals; the relation is found by type + target database, never by its emoji name.
+- Order: relation first, then Status. If the Status write fails, the card stays in the Inbox, linked, with a toast ("Linked to X but still in Inbox"). If the relation write fails, nothing changed ("Could not file to X. Nothing changed.").
+- **Undo** (6s bar) reverses each filed record from a snapshot taken before the write: a Note loses only the project this filing added; a Task gets its previous project back (or none); Status returns to Inbox. A project **created** while filing is kept.
+
+## File on a card
+- Every List card (Notes and Tasks) has a **File** button at the **right end of the card**, in the status column, lined up on the same right edge on every card. Hidden in Select mode. On mobile it sits in the card's pill flow.
+- **Look:** square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
+- Filing slides the card out; the bin count and rail count drop; an emptied bin falls back to the bins view, and Undo reopens it with the card back in its place.
+- **Review mode** keeps **File & Next** (the Refresh status write, not a project filing — Addendum 15) in the same square dark-olive style, light when the note isn't ready; Delete beside it is the same height.
+
+## The project picker (one picker, every File entry point)
+- `renderProjectPicker({ anchorEl, sourceDomainId, onPick, onClose })`. **Desktop (≥ 768px):** a popover anchored under the button; it always opens downward and scrolls itself into view (the view adds bottom room while it's open). **Mobile:** a bottom sheet via `openSheet` (below).
+- Lists open projects only — **Status ≠ Done and not Archived** — grouped by Domain with domain chips and status; typing filters with the same match ranking as Find.
+- **Recent** (top, up to 3): the last projects written through the shared relation helpers anywhere in the app (`localStorage` `renitaos.recentProjects`, 10 kept, newest first); with no history, the most recently edited projects. Capture-time links don't feed it (Capture is sealed).
+- **Create** row when the query doesn't exactly match a project's name: the new project starts **Not Started** and takes the source Domain (`projectCreateExtras`, Addendum 14) — for a single card, its Domain; for a bulk filing, the Domain **only when every selected record shares one**, otherwise none, and "Projects needing a domain" catches it.
+- Keyboard: ↑/↓ highlight, Enter picks, Esc closes; the File button shows a ring while its picker is open.
+
+## Bulk filing (Select mode)
+- The bulk row beside Select/Done reads **Notes: Project · Tag · Status · Delete**, **Tasks: Project · Status · Delete**. **Project** is the filing action — the same picker and the same per-record rule — styled like its row-mates (Nita's call over the brief's filled "File to project"; one button, not two). It replaced Tasks' old bulk Project, which set the relation only and left tasks in the Inbox.
+- Writes run **one record at a time**. While they run, the bar at the bottom reads **"Filing 2 of 3 to X…"** with a spinner (single card: "Filing to X…"; Undo: "Undoing…"), then becomes the Undo bar: **"N filed to X · Undo"**.
+- **Partial failure:** "**k of N filed to X · Undo**"; the cards that failed stay **selected**, still in Select mode, so retrying is one tap. Full success exits Select mode.
+- Undo reverses every record that succeeded and puts each card back in its own position; if one undo write fails the rest still go through and a toast says how many stayed filed.
+- **Select shows in Review mode too** (amends Addendum 15): tapping it switches to the list with checkboxes; Done returns to Review.
+
+## Bottom sheet — `openSheet(contentEl, { onDismiss })`
+The app's one bottom-sheet pattern: a dimmed scrim (not black) + a sheet that slides up with a grab handle; tapping the scrim dismisses; the page behind is scroll-locked (`html`, `body` and `#content`) and restored on close. First used by the mobile project picker; it's the building block for the parked **Capture bottom sheet** (Roadmap).
+
+## Square buttons
+Nita prefers square buttons: the File buttons, File & Next and the **Delete pill** now use `--radius-sm` (amends Addendum 14's "pill radius" — the brick fill and tokens are unchanged).
