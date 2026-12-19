@@ -2471,6 +2471,39 @@
   .wr-cal-more { font-family: 'IBM Plex Sans', sans-serif; font-size: 9px; color: oklch(0.55 0.012 75); padding: 1px 4px; }
   .wr-cal-unavailable { font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75); text-align: center; padding: 10px 0; }
   @media (max-width: 820px) { .wr-cal-week { grid-template-columns: repeat(7,minmax(30px,1fr)); } .wr-cal-day { min-height: 60px; padding: 4px 2px; } }
+  /* Batch C2 — this week's grid is tappable: a day opens its panel below. */
+  .wr-cal-day--btn { display: flex; flex-direction: column; border: none; margin: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .12s; }
+  .wr-cal-day--btn:hover { box-shadow: inset 0 0 0 1.5px #B9C394; }
+  .wr-cal-day--btn.is-selected { box-shadow: inset 0 0 0 2px #2A3408; }
+  .wr-cal-day--btn:focus-visible { outline: 2px solid #2A3408; outline-offset: 2px; }
+  .wr-cal-day-counts { margin-top: auto; padding: 4px 2px 0; font-family: 'IBM Plex Sans', sans-serif; font-size: 9px; color: oklch(0.55 0.012 75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wr-cal-note { font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; color: oklch(0.55 0.012 75); margin: -4px 0 10px; }
+  .wr-day-panel { background: #FBF9F3; border: 1px solid #DED8CA; border-radius: 12px; padding: 18px 22px 20px; margin: 4px 0 12px; }
+  .wr-day-head { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+  .wr-day-step { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #DED8CA; background: #F4F1E8; color: #2A3408; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0; flex-shrink: 0; }
+  .wr-day-step:disabled { opacity: .35; cursor: default; }
+  .wr-day-title { font-family: 'Newsreader', serif; font-size: 22px; color: #2A3408; }
+  .wr-day-close { margin-left: auto; width: 34px; height: 34px; border: none; background: none; font-size: 18px; color: #2A3408; cursor: pointer; border-radius: 50%; }
+  .wr-day-close:hover { background: #EFEBDF; }
+  .wr-day-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 36px; }
+  .wr-day-sec-hd { font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: oklch(0.45 0.012 75); margin-bottom: 6px; }
+  .wr-day-item { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; font-size: 14px; color: #2A3408; text-decoration: none; }
+  a.wr-day-item:hover .wr-day-item-name { text-decoration: underline; }
+  .wr-day-item-time { flex: 0 0 72px; font-size: 13px; color: oklch(0.5 0.012 75); white-space: nowrap; }
+  .wr-day-item-name { flex: 1; min-width: 0; }
+  .wr-day-item-aside { margin-left: auto; font-size: 11px; color: oklch(0.55 0.012 75); white-space: nowrap; }
+  .wr-day-item-mark { flex: 0 0 14px; color: #4C5A1E; }
+  .wr-day-item--open .wr-day-item-mark { color: #8a3b3b; }
+  .wr-day-open { font-size: 11px; font-weight: 600; color: #8a3b3b; margin-left: auto; white-space: nowrap; }
+  .wr-day-empty { font-size: 13px; color: oklch(0.55 0.012 75); padding: 4px 0; }
+  @media (max-width: 820px) {
+    .wr-day-panel { padding: 14px 14px 16px; }
+    .wr-day-grid { grid-template-columns: 1fr; }
+    .wr-day-title { font-size: 19px; }
+    .wr-cal-day-counts { font-size: 9px; padding: 3px 0 0; text-align: center; }
+    .wr-cal-day-counts > span { display: block; }
+    .wr-cal-day-counts > .wr-cal-day-sep { display: none; }
+  }
 
   .wr-inbox-filter, .wr-tag-filter { display: inline-flex; gap: 2px; background: #E7ECD6; border-radius: 8px; padding: 2px; margin-bottom: 12px; }
   .wr-seg { border: none; background: transparent; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; padding: 5px 14px; border-radius: 6px; cursor: pointer; color: #4A5230; }
@@ -2652,7 +2685,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-review-edge';
+  const BUILD_STAMP = '2026-12-19-wr-day-panel';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -13321,6 +13354,8 @@
     loading: false, error: null, base: null, data: null, record: null, weekOffset: 0, _loadToken: null,
     planWindow: 'nextweek', inboxTrack: 'notes', reviewTrack: 'notes', tagWindow: 'thisweek', activeDomainFilter: null,
     calendar: null, calendarFailed: false, undo: null,
+    // Batch C2 — the day open in this week's calendar panel (YYYY-MM-DD).
+    selectedDay: null,
     // Unsaved textarea text keyed by element id, so a repaint (track toggle,
     // undo toast, save toast) never overwrites typing with the saved value.
     // Cleared on a successful save and on any week change.
@@ -13605,6 +13640,7 @@
     const s = weeklyReviewState;
     s.weekOffset += delta;
     s.draft = {};
+    s.selectedDay = null;
     wrRecompute();
     paintWeeklyReview();
     wrLoadCalendar();
@@ -13614,6 +13650,7 @@
     if (s.weekOffset === 0) return;
     s.weekOffset = 0;
     s.draft = {};
+    s.selectedDay = null;
     wrRecompute();
     paintWeeklyReview();
     wrLoadCalendar();
@@ -13757,6 +13794,79 @@
     return `<div class="wr-cal-week">${cells}</div>`;
   }
 
+  // --- Batch C2 — tap a day in this week's calendar to see that day:
+  // its events, the tasks completed on it, the open tasks due on it, and
+  // the notes dated to it. All from data already loaded for the page.
+  const WR_DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const WR_DAY_NAMES_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  function wrDayItems(s, iso) {
+    const base = s.base;
+    const events = (s.calendar || []).filter((e) => calDayStr(e) === iso)
+      .slice().sort((a, b) => (a.allDay === b.allDay ? String(a.start).localeCompare(String(b.start)) : (a.allDay ? -1 : 1)));
+    const completed = base.tasks.filter((t) => t.completed === iso);
+    const due = base.tasks.filter((t) => !wrIsTaskDone(t) && t.due === iso);
+    const notes = base.notes.filter((n) => n.date === iso);
+    return { events, completed, due, notes };
+  }
+  function wrRenderDayWeek(s, weekStartIso) {
+    const cells = Array.from({ length: 7 }, (_, i) => tdAddDays(weekStartIso, i)).map((iso, i) => {
+      const { events, completed, notes } = wrDayItems(s, iso);
+      const shown = events.slice(0, 3).map((e) => `<div class="wr-cal-event">${escapeHtml(e.title || 'Event')}</div>`).join('');
+      const more = events.length > 3 ? `<div class="wr-cal-more">+${events.length - 3} more</div>` : '';
+      const doneTxt = `${completed.length} done`;
+      const notesTxt = `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
+      const counts = `${doneTxt} · ${notesTxt}`;
+      const selected = s.selectedDay === iso;
+      return `<button type="button" class="wr-cal-day wr-cal-day--btn${selected ? ' is-selected' : ''}" data-wr-day="${iso}" aria-pressed="${selected}" aria-label="${WR_DAY_NAMES_LONG[i]} ${formatDate(iso, { year: 'never' })}: ${counts}">
+        <div class="wr-cal-day-label">${WR_DAY_NAMES[i]} ${Number(iso.slice(8, 10))}</div>${shown}${more}
+        <div class="wr-cal-day-counts"><span>${doneTxt}</span><span class="wr-cal-day-sep"> · </span><span>${notesTxt}</span></div>
+      </button>`;
+    }).join('');
+    const note = s.calendarFailed ? '<div class="wr-cal-note">Calendar unavailable — tasks and notes still show.</div>'
+      : !s.calendar ? '<div class="wr-cal-note">Loading calendar…</div>' : '';
+    return `<div class="wr-cal-week">${cells}</div>${note}`;
+  }
+  function wrRenderDayPanel(s) {
+    const iso = s.selectedDay;
+    if (!iso) return '';
+    const d = s.data;
+    const { events, completed, due, notes } = wrDayItems(s, iso);
+    const dt = tdParseDateStr(iso);
+    const title = `${WR_DAY_NAMES_LONG[dt.getDay()]}, ${formatDate(iso, { year: 'auto' })}`;
+    const past = iso < todayIsoLocal();
+    const domainChip = (code) => {
+      const meta = code ? (DOMAIN_META.find((m) => m.code === code) || NO_DOMAIN_META) : NO_DOMAIN_META;
+      return code ? `<span class="wr-domain-chip" style="background:${meta.fill};color:${meta.text};">${escapeHtml(code)}</span>` : '';
+    };
+    const empty = (msg) => `<div class="wr-day-empty">${msg}</div>`;
+    const evHtml = s.calendarFailed ? empty('Calendar unavailable.')
+      : !s.calendar ? empty('Loading…')
+      : events.length ? events.map((e) => `<div class="wr-day-item"><span class="wr-day-item-time">${e.allDay ? 'All day' : escapeHtml(formatEventTime(e.start))}</span><span class="wr-day-item-name">${escapeHtml(e.title || 'Event')}</span></div>`).join('')
+      : empty('No events.');
+    const doneHtml = completed.length ? completed.map((t) => `<a class="wr-day-item" href="#/task/${escapeHtml(t.id)}"><span class="wr-day-item-mark">✓</span><span class="wr-day-item-name">${escapeHtml(t.title || 'Untitled')}</span>${domainChip(t.domainCode)}</a>`).join('')
+      : empty('Nothing completed.');
+    const dueHtml = due.length ? due.map((t) => `<a class="wr-day-item wr-day-item--open" href="#/task/${escapeHtml(t.id)}"><span class="wr-day-item-mark">☐</span><span class="wr-day-item-name">${escapeHtml(t.title || 'Untitled')}</span>${past ? '<span class="wr-day-open">open</span>' : domainChip(t.domainCode)}</a>`).join('')
+      : empty(past ? 'Nothing left open.' : 'Nothing due.');
+    const notesHtml = notes.length ? notes.map((n) => `<a class="wr-day-item" href="#/note/${escapeHtml(n.id)}"><span class="wr-day-item-name">${escapeHtml(n.title || 'Untitled')}</span>${n.handle ? `<span class="wr-day-item-aside">${escapeHtml(n.handle)}</span>` : ''}</a>`).join('')
+      : empty('No notes.');
+    const prevOk = iso > d.weekStart;
+    const nextOk = iso < d.weekEnd;
+    return `<div class="wr-day-panel" role="region" aria-label="${escapeHtml(title)}">
+      <div class="wr-day-head">
+        <button type="button" class="wr-day-step" data-wr-day-step="-1" aria-label="Previous day"${prevOk ? '' : ' disabled'}>‹</button>
+        <span class="wr-day-title">${escapeHtml(title)}</span>
+        <button type="button" class="wr-day-step" data-wr-day-step="1" aria-label="Next day"${nextOk ? '' : ' disabled'}>›</button>
+        <button type="button" class="wr-day-close" data-wr-day-close aria-label="Close day">×</button>
+      </div>
+      <div class="wr-day-grid">
+        <div><div class="wr-day-sec-hd">Calendar</div>${evHtml}</div>
+        <div><div class="wr-day-sec-hd">Completed</div>${doneHtml}</div>
+        <div><div class="wr-day-sec-hd">${past ? 'Was due' : 'Due'}</div>${dueHtml}</div>
+        <div><div class="wr-day-sec-hd">Notes captured</div>${notesHtml}</div>
+      </div>
+    </div>`;
+  }
+
   function wrTaskRowHtml(t, opts) {
     opts = opts || {};
     const meta = t.domainCode ? (DOMAIN_META.find((m) => m.code === t.domainCode) || NO_DOMAIN_META) : NO_DOMAIN_META;
@@ -13897,7 +14007,7 @@
       ${wrActHeader(1, 'Review', 'Look back over this week')}
       <div class="wr-sec"><div class="wr-sec-hd">This week's goals &amp; intentions</div>${wrRenderLastWeekGoals(s)}</div>
       <div class="wr-sec"><div class="wr-sec-hd">Domain load — this week</div>${wrRenderDomainBar(d.domainLoadWeek)}</div>
-      <div class="wr-sec"><div class="wr-sec-hd">Calendar — this week</div>${wrRenderCalWeek(s, d.weekStart)}</div>
+      <div class="wr-sec"><div class="wr-sec-hd">Calendar — this week</div>${wrRenderDayWeek(s, d.weekStart)}${wrRenderDayPanel(s)}</div>
       ${wrRenderInboxPanel(d, s)}
       ${wrRenderReviewPanel(d, s)}
       <div class="wr-sec">
@@ -14031,6 +14141,16 @@
       else wrGoToThisWeek();
       return;
     }
+    const dayEl = e.target.closest('[data-wr-day]');
+    if (dayEl) { s.selectedDay = s.selectedDay === dayEl.dataset.wrDay ? null : dayEl.dataset.wrDay; paintWeeklyReview(); return; }
+    const dayStepEl = e.target.closest('[data-wr-day-step]');
+    if (dayStepEl) {
+      if (dayStepEl.disabled || !s.selectedDay) return;
+      const next = tdAddDays(s.selectedDay, Number(dayStepEl.dataset.wrDayStep));
+      if (next >= s.data.weekStart && next <= s.data.weekEnd) { s.selectedDay = next; paintWeeklyReview(); }
+      return;
+    }
+    if (e.target.closest('[data-wr-day-close]')) { s.selectedDay = null; paintWeeklyReview(); return; }
     const toggleEl = e.target.closest('[data-wr-task-toggle]');
     if (toggleEl) { if (!pfeState.busy) applyWeeklyTaskComplete(toggleEl.dataset.wrTaskToggle); return; }
     const starEl = e.target.closest('[data-wr-priority]');
