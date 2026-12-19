@@ -729,6 +729,10 @@
     background: var(--text); color: var(--cream); font-size: 13px; font-weight: 500;
     padding: 12px 18px; border-radius: var(--radius-lg); box-shadow: 0 12px 28px rgba(0,0,0,.28); white-space: nowrap;
   }
+  .tg-snackbar--progress { gap: 10px; }
+  .tg-spin { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35); border-top-color: #fff; animation: tg-spin .8s linear infinite; flex: none; }
+  @keyframes tg-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .tg-spin { animation: none; } }
   .tg-snackbar .undo { font-weight: 700; color: #fff; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 
   /* Bulk delete (Select mode) can leave the undo snackbar and the
@@ -2729,7 +2733,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-file-f3-bulk';
+  const BUILD_STAMP = '2026-12-19-file-f3-progress';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4235,9 +4239,15 @@
   }
 
   function renderSnackbar() {
-    return triageState.snackbar
-      ? `<div class="tg-snackbar"><span>${escapeHtml(triageState.snackbar)}</span><span class="undo" data-undo>Undo</span></div>`
-      : '';
+    // Inbox File — while records are being written, the same bar says so
+    // ("Filing 2 of 3 to X…"); it takes the Undo bar's place until writes finish.
+    if (triageState.filingProgress) return `<div class="tg-snackbar tg-snackbar--progress" role="status" aria-live="polite"><span class="tg-spin" aria-hidden="true"></span><span>${escapeHtml(triageState.filingProgress)}</span></div>`;
+    if (triageState.snackbar) return `<div class="tg-snackbar"><span>${escapeHtml(triageState.snackbar)}</span><span class="undo" data-undo>Undo</span></div>`;
+    return '';
+  }
+  function setFilingProgress(message) {
+    triageState.filingProgress = message;
+    paintTriage();
   }
 
   // Opening a bin snapshots which card IDs belong to it. Edits within the
@@ -4325,7 +4335,7 @@
                 <button type="button" data-inbox-view="list" class="${triageState.view === 'list' ? 'on' : ''}">List</button>
                 <button type="button" data-inbox-view="review" class="${triageState.view === 'review' ? 'on' : ''}">Review</button>
               </div>` : ''}
-              ${inReviewMode() ? '' : `<button type="button" class="tg-btn-select${triageState.selecting ? ' on' : ''}" data-toggle-select>${triageState.selecting ? 'Done' : 'Select'}</button>`}
+              ${`<button type="button" class="tg-btn-select${triageState.selecting ? ' on' : ''}" data-toggle-select>${triageState.selecting ? 'Done' : 'Select'}</button>`}
             </div>
           </div>
         </div>
@@ -4512,6 +4522,7 @@
 
   let triageToastTimer = null;
   function showTriageToast(message) {
+    triageState.filingProgress = null;
     triageState.toast = message;
     paintTriage();
     clearTimeout(triageToastTimer);
@@ -4524,6 +4535,7 @@
   // triageState.removedBatch for applyUndo to act on.
   let snackbarTimer = null;
   function showUndoSnackbar(message) {
+    triageState.filingProgress = null;
     triageState.snackbar = message;
     paintTriage();
     clearTimeout(snackbarTimer);
@@ -4543,6 +4555,7 @@
       await fn();
     } finally {
       triageState.busy = false;
+      triageState.filingProgress = null;
       paintTriage();
     }
   }
@@ -4762,6 +4775,7 @@
       const { card, isNote } = fileCardById(cardId);
       if (!card) return;
       const track = isNote ? 'notes' : 'tasks';
+      setFilingProgress(`Filing to ${project.name}…`);
       try {
         const snapshot = await fileRecordToProject(card, isNote, project);
         await slideOutCard(cardId);
@@ -4842,7 +4856,8 @@
       const filed = [];
       const snapshots = [];
       const failed = [];
-      for (const card of cards) {
+      for (const [i, card] of cards.entries()) {
+        setFilingProgress(`Filing ${i + 1} of ${cards.length} to ${project.name}…`);
         try {
           // eslint-disable-next-line no-await-in-loop
           snapshots.push(await fileRecordToProject(card, isNote, project));
@@ -4899,6 +4914,7 @@
       try {
         let undoMissed = 0;
         if (batch.kind === 'file') {
+          setFilingProgress(batch.cards.length > 1 ? `Undoing ${batch.cards.length}…` : 'Undoing…');
           const undone = await undoFiling(batch);
           undoMissed = batch.cards.length - batch.cards.filter((c) => undone.has(c.id)).length;
           if (!undone.size) throw new Error('Could not undo. Try again.');
@@ -5434,7 +5450,7 @@
     // remembered between visits; reviewIndex is the note on screen.
     view: readInboxView(), reviewIndex: 0,
     // Inbox File F2 — the card whose File picker is open, and its controller.
-    filePickerFor: null, filePicker: null,
+    filePickerFor: null, filePicker: null, filingProgress: null,
   };
   let triageContainer = null;
   // Polish A4 — where you were in the Inbox when you opened a profile from
