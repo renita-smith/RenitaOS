@@ -37,6 +37,12 @@
     --faint-text: oklch(0.68 0.01 75);
     --hairline: oklch(0.92 0.008 75);
 
+    /* Delete pill (Polish A3) — a solid brick fill so it can never be read
+       as a pastel Domain chip (SM terracotta / MTS pink). */
+    --danger-fill: #8E3B2C;
+    --danger-fill-hover: #7A3125;
+    --danger-text: #F6F2E9;
+
     /* Rail-less layout (§2A, Find Build Brief) — shared by every screen
        with no right rail (Find now; Inbox/Home retrofit later, per the
        Roadmap). Without a rail column reserving space, a full-bleed
@@ -942,6 +948,18 @@
 
   /* Edit-slice additions ---------------------------------------------- */
   .pfe-toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 70; }
+  /* Delete pill (Polish A3) — reusable via renderDeletePill(). */
+  .pf-pill--danger {
+    background: var(--danger-fill); color: var(--danger-text); border: 0; border-radius: 999px;
+    padding: 5px 12px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  }
+  .pf-pill--danger:hover { background: var(--danger-fill-hover); }
+  .pf-pill--danger:disabled { opacity: .6; cursor: default; }
+  .pf-pill--danger.dmn-card-pill { padding: 4px 10px; font-size: 11px; }
+  .dmn-valuepills-spacer { flex: 1 1 auto; }
+  /* App-level undo slot — lives on <body>, outside any route's repaint, so
+     a toast raised just before navigating away survives the navigation. */
+  .app-snackbar { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 80; }
   .pfe-date-trigger { cursor: pointer; }
   .pfe-date-trigger:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--muted-text); }
   /* Inline title editing (Note/Task/Project hero) — swaps the <h1> for a
@@ -2422,7 +2440,7 @@
     font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
-  .wr-note-status { display: flex; justify-content: flex-end; }
+  .wr-note-status { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
   .wr-note-status-select { font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; padding: 4px 8px; border-radius: 6px; border: 1px solid #DED8CA; background: #F6F2E9; color: #2A3408; }
   .wr-note-pills { display: flex; gap: 5px; flex-wrap: wrap; margin: 2px 0 0; }
   @media (max-width: 767px) {
@@ -2526,7 +2544,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-06-year-dates';
+  const BUILD_STAMP = '2026-12-19-delete-pill';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -5802,6 +5820,14 @@
   // field's shared picker (populated relation pills open the same picker
   // via their caret, so a ghost and a caret are the field's two possible
   // "open the picker" shapes, never both at once on one field).
+  // Delete pill (Polish A3) — solid brick red, no confirm (delete = Notion
+  // trash, always undoable). `deleteKey` is "<scope>:<pageId>"; the
+  // document-level [data-delete-action] listener routes it. Built reusable
+  // so Task/Project profiles can adopt it later. `small` = card-pill scale.
+  function renderDeletePill(deleteKey, small) {
+    return `<button type="button" class="pf-pill pf-pill--danger${small ? ' dmn-card-pill' : ''}" data-delete-action="${escapeHtml(deleteKey)}">Delete</button>`;
+  }
+
   function renderGhostPill(fieldLabel, editKey) {
     return `<span class="pf-pill pf-pill--ghost"${editKey ? ` data-pfe-action="${escapeHtml(editKey)}"` : ''}>+ ${escapeHtml(fieldLabel)}</span>`;
   }
@@ -6558,7 +6584,7 @@
     }
     const n = noteProfileState.data;
     const bodyHtml = renderBodyBlocks(n.blocks);
-    dmnMain.innerHTML = `${renderNoteHeader(n)}${renderValuePillRow(renderNoteValuePills(n) + `<span class="dmn-datepills-inline">${renderNoteDateRows(n)}</span>`)}<section class="dmn-sec">${bodyHtml}</section>${renderPfeToast()}`;
+    dmnMain.innerHTML = `${renderNoteHeader(n)}${renderValuePillRow(renderNoteValuePills(n) + `<span class="dmn-datepills-inline">${renderNoteDateRows(n)}</span><span class="dmn-valuepills-spacer"></span>${renderDeletePill(`note:${n.id}`)}`)}<section class="dmn-sec">${bodyHtml}</section>${renderPfeToast()}`;
     // "Open in Compose" (Compose Build Brief §1) — the durable path into
     // full authoring (block types, slash menu, markdown shortcuts) that
     // this profile's own light block-editing (Step F) deliberately leaves
@@ -12479,6 +12505,35 @@
     }
   });
 
+  // Polish A3 — Delete from the mini-inbox: archive (Notion trash), drop it
+  // from the cached base, repaint, and offer Undo through the WR's own
+  // undo toast. No confirm, same as Inbox/Today delete.
+  const applyWeeklyNoteDelete = withPfeBusy(async (noteId) => {
+    const s = weeklyReviewState;
+    if (!s.base) return;
+    const idx = s.base.notes.findIndex((n) => n.id === noteId);
+    if (idx < 0) return;
+    const note = s.base.notes[idx];
+    try {
+      await notionRequest(`/v1/pages/${noteId}`, { method: 'PATCH', body: { archived: true } });
+      s.base.notes.splice(idx, 1);
+      evictDeletedNote(noteId, { skipWeeklyReview: true });
+      if (s.data) wrRecompute();
+      wrShowUndo('Note deleted', async () => {
+        try {
+          await notionRequest(`/v1/pages/${noteId}`, { method: 'PATCH', body: { archived: false } });
+          s.base.notes.splice(Math.min(idx, s.base.notes.length), 0, note);
+          evictDeletedNote(noteId, { skipWeeklyReview: true });
+          if (s.data) wrRecompute();
+          paintWeeklyReview();
+        } catch (err) { showPfeToast(err.message || 'Could not undo — try again.'); }
+      });
+    } catch (err) {
+      console.error('Failed to delete note', err);
+      showPfeToast(err.message || 'Could not delete — try again.');
+    }
+  });
+
   // §12 — one compound Save: get-or-create the week record, one PATCH
   // carrying every text field + the frozen stats (atomic from Notion's
   // side), then the reflection-note upsert. A note-upsert failure surfaces
@@ -12848,6 +12903,7 @@
       </div>
       <div class="wr-note-status">
         <select class="wr-note-status-select" data-wr-note-status data-wr-note-id="${escapeHtml(n.id)}" data-wr-note-prev="${escapeHtml((n.statusName || '').toUpperCase())}">${opts}</select>
+        ${renderDeletePill(`wr-note:${n.id}`, true)}
       </div>
     </div>`;
   }
@@ -13075,6 +13131,8 @@
     if (domFilterEl) { s.activeDomainFilter = domFilterEl.dataset.wrDomainFilter || null; paintWeeklyReview(); return; }
     const saveEl = e.target.closest('[data-wr-save]');
     if (saveEl) { if (!pfeState.busy) applyWeeklyReviewSave(); return; }
+    const delEl = e.target.closest('[data-delete-action^="wr-note:"]');
+    if (delEl) { e.stopPropagation(); if (!pfeState.busy) applyWeeklyNoteDelete(delEl.dataset.deleteAction.slice('wr-note:'.length)); return; }
   });
   framedRoot.addEventListener('change', (e) => {
     if (currentRoute() !== 'weekly-review') return;
@@ -14642,6 +14700,93 @@
   function currentRoute() {
     return parseRoute().name;
   }
+
+  // --- App-level undo toast (Polish A3) ---------------------------------
+  // One slot on <body>, outside every route's innerHTML repaint, so a
+  // toast raised right before a navigation (Note profile Delete → Back)
+  // is still on screen after the next route mounts.
+  const appUndoState = { message: null, onUndo: null, timer: null };
+  function appUndoSlot() {
+    let el = document.getElementById('appUndoSlot');
+    if (!el) {
+      el = document.createElement('div');
+      el.id = 'appUndoSlot';
+      document.body.appendChild(el);
+    }
+    return el;
+  }
+  function paintAppUndo() {
+    const el = appUndoSlot();
+    el.innerHTML = appUndoState.message
+      ? `<div class="tg-snackbar app-snackbar"><span>${escapeHtml(appUndoState.message)}</span>${appUndoState.onUndo ? '<span class="undo" data-app-undo>Undo</span>' : ''}</div>`
+      : '';
+  }
+  function hideAppUndo() {
+    clearTimeout(appUndoState.timer);
+    appUndoState.message = null; appUndoState.onUndo = null;
+    paintAppUndo();
+  }
+  function showAppUndo(message, onUndo, ms = 6000) {
+    clearTimeout(appUndoState.timer);
+    appUndoState.message = message; appUndoState.onUndo = onUndo;
+    paintAppUndo();
+    appUndoState.timer = setTimeout(hideAppUndo, ms);
+  }
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('[data-app-undo]')) return;
+    e.preventDefault();
+    const cb = appUndoState.onUndo;
+    hideAppUndo();
+    if (cb) cb();
+  });
+
+  // A deleted (or restored) note must not linger in module-level caches
+  // that skip a refetch on remount. Inbox, Home and every profile reload on
+  // mount already; Find's index and Weekly Review's base don't.
+  function evictDeletedNote(noteId, opts = {}) {
+    findIndexPromise = null; // next Find mount rebuilds the index
+    if (!opts.skipWeeklyReview && weeklyReviewState.base) {
+      // Restores can't be re-inserted without the row's derived shape, so
+      // a restore marks the base stale; a delete just drops the row.
+      if (opts.restored) weeklyReviewState.base = null;
+      else weeklyReviewState.base.notes = weeklyReviewState.base.notes.filter((n) => n.id !== noteId);
+    }
+    refreshInboxCount();
+  }
+
+  // Polish A3 — Delete on the Note profile: archive immediately (no
+  // confirm), go Back the same way ‹ Back does, and leave an Undo toast in
+  // the app-level slot so it survives the navigation. Undo restores and
+  // reopens the note.
+  const applyNoteProfileDelete = withPfeBusy(async (noteId) => {
+    try {
+      await notionRequest(`/v1/pages/${noteId}`, { method: 'PATCH', body: { archived: true } });
+    } catch (err) {
+      console.error('Failed to delete note', err);
+      showPfeToast(err.message || 'Could not delete — try again.');
+      return;
+    }
+    evictDeletedNote(noteId);
+    showAppUndo('Note deleted', async () => {
+      try {
+        await notionRequest(`/v1/pages/${noteId}`, { method: 'PATCH', body: { archived: false } });
+        evictDeletedNote(noteId, { restored: true });
+        location.hash = `#/note/${noteId}`;
+      } catch (err) {
+        console.error('Failed to restore note', err);
+        showAppUndo(err.message || 'Could not undo — try again.', null, 4000);
+      }
+    });
+    if (appNavCount > 0) history.back(); else location.hash = '#/home';
+  });
+  document.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-delete-action^="note:"]');
+    if (!el) return;
+    e.preventDefault();
+    if (pfeState.busy || currentRoute() !== 'note') return;
+    el.disabled = true;
+    applyNoteProfileDelete(el.dataset.deleteAction.slice('note:'.length));
+  });
 
   function render() {
     // Compose (§7) — a debounced/diffed autosave, so leaving the route
