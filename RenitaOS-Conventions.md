@@ -270,6 +270,7 @@ A profile shows its **full field frame** — every relation the record type can 
 - Populated relations render as solid pills.
 - **Rendering the ghost is read-side; the tap-to-add action is edit-side** (deferred to the edit slice). Until then a ghost is just a visible empty slot.
 - Effect: a sparse record reads as "ready to fill," not half-built.
+- *Amended Dec 2026 (Addendum 14):* a **multi-value** relation now always ends with a dashed **`+`** add pill once populated. The ghost is no longer "only when empty" for those fields.
 
 ## Dates live in the meta grid, not the pill row (refines "Pills" + "Profile layout grammar")
 
@@ -603,7 +604,7 @@ In Capture, a blank line **delimits separate notes**; in Compose, a blank line i
 
 ## Details strip reuses the edit-slice pickers verbatim
 
-Type/Domain/Tags/People/Date render via the exact same picker-rendering functions the Note/Task/Project profiles already use (`renderPfeTypePopover`, `renderPfeRelationPopover`, `renderPfeDatePopover`/`renderPfeDateRow`, `renderPropRow`/`renderRelPill`/`renderGhostPill`/`renderValuePill`) under `entity: 'compose'` — the popover open/close state (`pfeState.popover`/`pfeOpenFor`/`pfeTogglePopover`) is fully shared. Only the field *writes* are Compose's own (a separate `withComposeBusy` mutex, not `pfeState.busy`, and their own click-delegation branch) — a Details-field edit on a still-unsaved note has nothing to `PATCH` yet, so it stages the value locally and that edit becomes the note's creation write; once the Note exists, every field writes immediately through the same shared primitives (`resolveRelationNames`, `addRelationMember`/`removeRelationMember`/`setRelationSingle`, the property-patch builders) every other profile uses.
+*(Dec 2026: the strip is now Type · Domain · Date · Tags · People · Collections · Project — see Addendum 14.)* Type/Domain/Tags/People/Date render via the exact same picker-rendering functions the Note/Task/Project profiles already use (`renderPfeTypePopover`, `renderPfeRelationPopover`, `renderPfeDatePopover`/`renderPfeDateRow`, `renderPropRow`/`renderRelPill`/`renderGhostPill`/`renderValuePill`) under `entity: 'compose'` — the popover open/close state (`pfeState.popover`/`pfeOpenFor`/`pfeTogglePopover`) is fully shared. Only the field *writes* are Compose's own (a separate `withComposeBusy` mutex, not `pfeState.busy`, and their own click-delegation branch) — a Details-field edit on a still-unsaved note has nothing to `PATCH` yet, so it stages the value locally and that edit becomes the note's creation write; once the Note exists, every field writes immediately through the same shared primitives (`resolveRelationNames`, `addRelationMember`/`removeRelationMember`/`setRelationSingle`, the property-patch builders) every other profile uses.
 
 ## Autosave
 
@@ -668,7 +669,7 @@ Approved from a rendered mock. Presentation only; every rule above stands except
 - **When it shows:** only when the capture will become **exactly one plain Note** — the same eligibility as the optional title field (not a `+task`, not a Dream day-merge, not a bare relation token, not a multi-entry braindump), in Type mode, with something written. Note: a **blank line splits a capture into separate entries**, so the link hides once one is typed — that's Capture's grammar, unchanged.
 - **What carries over:** explicit title (title field or `[bracket]`), Type (resolved emoji-proof against the live options), Domain, Tags, People, Projects, and today's Date. **Each Capture line becomes its own Compose paragraph** (tokens stripped). Relation tokens follow Save's rule: confirmed matches link; a tapped-to-create new one is created at hand-off; an unconfirmed suggestion is dropped.
 - **No Inbox write.** Nothing is written to Notes from Capture; the payload rides to `#/compose` via `sessionStorage` (read-once, ignored after 10 min), and Compose's normal debounced autosave creates the Note at **Status = Active**. Capture clears itself before navigating, so Back can't resurrect the draft into a duplicate save.
-- **Projects** have no field in Compose's Details strip — carried projects are written once at creation and edited afterwards on the Note profile.
+- **Projects** ~~have no field in Compose's Details strip — carried projects are written once at creation and edited afterwards on the Note profile.~~ *Superseded Dec 2026 (Addendum 14):* carried projects fill Compose's **Project** row and can be edited there.
 
 ## Capture layout rule (overflow fix)
 The composer never shrinks below its own content (`flex: 1 0 auto`; textarea min-height `max(160px, 35dvh)`). When Recognized cards grow, the Capture scroll column scrolls — the textarea never overlaps the cards.
@@ -727,4 +728,42 @@ Notes are **never grouped by Type** any more (a multi-Type note appeared once pe
 - **Note & Task profiles** expand column layouts: columns render side by side (stacked on mobile); every line inside is editable/toggleable/deletable like a top-level line (lookups search inside columns). The layout itself isn't deletable here, and "+ add a line" appends at the top level. One level deep — a column layout nested inside a column keeps its labeled fallback.
 - **Body text** used by Find search and Inbox snippets reads through column layouts too.
 - **Compose** still can't edit column layouts. It never touches blocks it didn't load, so the content is safe; when a note has such content, Compose shows a notice linking back to the note page instead of looking empty.
+
+---
+
+# Addendum 14 — Polish Batch A + B (Dec 2026)
+
+*From Nita's usage tickets; built one slice per PR (#96–#98, #100–#104), each merged and verified live before the next. No schema change.*
+
+## Delete pill
+- **Look:** a pill labeled **"Delete"**, solid brick fill — tokens `--danger-fill` `#8E3B2C`, `--danger-fill-hover` `#7A3125`, `--danger-text` `#F6F2E9` in `:root` — pill radius. A solid dark fill on purpose, so it can never be read as a pastel Domain chip (SM terracotta / MTS pink). One reusable renderer: `renderDeletePill(deleteKey, small)`.
+- **Where:** right end of the **Note profile**'s value-pill row, and (small, card-pill scale) beside each **Weekly Review mini-inbox** note's status select. Task/Project profiles can adopt it later.
+- **Behavior:** tap → Notion trash (`PATCH archived:true`), **no confirm** (matches Inbox / Today delete), then an **Undo** toast for 6s (`archived:false`). From the Note profile it then goes Back like ‹ Back (cold open → Home); the toast lives in an **app-level slot on `<body>`** so it survives the navigation, and Undo reopens the note. Find's cached index and the Weekly Review base drop the note; the Inbox count refreshes.
+
+## Toasts and Undo bars are pinned to the screen
+Every toast and Undo bar is `position: fixed` at the bottom of the window — Inbox included (`.tg-toast` / `.tg-snackbar`). An open Inbox bin on desktop grows to the full height of its cards, so a bar pinned to the view landed off-screen (the "no Undo after delete" bug).
+
+## Dates — one formatter, year-aware
+- One helper, `formatDate(value, { year: 'always' | 'auto' | 'never' })`, one month list. Date-only `YYYY-MM-DD` parsed from its parts (never `new Date(iso)`); timestamps and `Date` objects read in local time.
+- **Profile date fields always show the year** ("May 4, 2024", "Dec 6, 2026"): every editable date row on Note / Task / Project, the Project contextual date row, the Compose Date row.
+- **Dense rows and cards show the year only when it isn't the current year:** Inbox rows, task/project cards, Today board + calendar, Find, Weekly Review lists, Person/Tag/Collection note rows. `formatDateShort` = `'auto'`. Home's On This Day always shows the year.
+
+## Trailing add pill (amends "Ghost-field frame")
+- Every **multi-value** relation row ends with a dashed **`+`** pill once populated; empty rows keep the `+ {Field}` ghost. Both open the same picker as the per-pill caret, which stays for change/remove.
+- One helper: `renderMultiRel(members, toPill, fieldLabel, editKey)` (+ `renderAddPill`). Applies to Note (People, Tags, Collections, Project, Resources), Task (People), Project (People, Collections), Compose (Tags, People, Collections, Project).
+- **Single-value** relations (Domain everywhere, a Task's Project) are unchanged — no add pill.
+
+## Creating Collections and Projects from pickers
+- **Collections are creatable** from every Collections picker (Note, Project, Compose) — title only; Type stays unset for the Collection profile's `+ Type`.
+- **A project created from another record** (Inbox project picker, a Note's Project picker, Compose) starts **Not Started** and **takes that record's Domain when it has one** (Nita, Dec 2026: "If the note already has a domain, yes"). No Domain → none, and the Inbox's "Projects needing a domain" net catches it. One helper: `projectCreateExtras(sourceDomainId)`.
+
+## Compose Details strip
+Now **Type · Domain · Date · Tags · People · Collections · Project** (amends Addendum 7). Collections and Project use the same picker pattern: staged on an unsaved note and written in the create call, written immediately once saved. Capture hand-off projects land in the Project row (amends Addendum 9). Typing in any Compose picker's filter narrows the list and offers Create.
+
+## Inbox keeps your place
+- Leaving the Inbox for a profile remembers the open bin, its card order and both scroll positions; **‹ Back restores them** after a fresh data load. Cards that left the bin meanwhile drop out; an emptied bin falls back to the bins view.
+- **The Inbox rail item (and the mobile Inbox pill) always starts fresh** — including when clicked while already inside a bin.
+
+## Weekly Review typing survives save and repaint
+Unsaved text in the 11 Reflect/Plan boxes is held as a per-box draft, so a save, toast, toggle or undo never blanks or reverts it. Drafts clear on save (only what that save wrote) and on any week change.
 
