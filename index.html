@@ -422,8 +422,20 @@
   .tg-review-card {
     background: #E7ECD6; border-radius: var(--radius-lg); border-left: 3px solid var(--text);
     box-shadow: 0 1px 2px rgba(0,0,0,.04), inset 0 0 0 1px var(--hairline);
-    padding: 22px 26px; display: flex; flex-direction: column; gap: 12px;
+    display: flex; align-items: stretch;
   }
+  .tg-review-main { flex: 1; min-width: 0; padding: 22px 26px; display: flex; flex-direction: column; gap: 12px; }
+  /* The card's right edge is the way into the note's page: a deeper sage
+     strip with the caret centred top-to-bottom. */
+  .tg-review-edge {
+    flex: 0 0 44px; border: none; margin: 0; padding: 0; cursor: pointer;
+    background: #D3DBB7; color: var(--text); font-family: inherit;
+    font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center;
+    border-left: 1px solid var(--hairline); transition: background .15s;
+    border-radius: 0 var(--radius-lg) var(--radius-lg) 0;
+  }
+  .tg-review-edge:hover { background: #C5CFA4; }
+  .tg-review-edge:focus-visible { outline: 2px solid var(--text); outline-offset: -3px; }
   .tg-review-meta { display: flex; align-items: baseline; gap: 12px; }
   .tg-review-title { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.25; color: var(--text); }
   .tg-review-body {
@@ -434,7 +446,6 @@
   .tg-review-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .tg-review-foot .tg-chips { margin-top: 0; flex: 1 1 260px; }
   .tg-review-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-  .tg-review-open { background: none; border: none; padding: 4px 2px; font-family: inherit; font-size: 13px; color: var(--text); text-decoration: underline; cursor: pointer; }
   .tg-review-file {
     border: none; font-family: inherit; cursor: pointer; font-size: 13px; font-weight: 600;
     padding: 9px 18px; border-radius: 999px; background: var(--text); color: var(--cream);
@@ -450,7 +461,8 @@
   .tg-review-pos { font-size: 13px; color: var(--muted-text); }
   .tg-review-nav .tg-review-hint { margin-left: auto; }
   @media (max-width: 767px) {
-    .tg-review-card { padding: 18px 18px; }
+    .tg-review-main { padding: 18px 16px 18px 18px; }
+    .tg-review-edge { flex-basis: 36px; }
     .tg-review-title { font-size: 21px; }
     .tg-review-actions { margin-left: 0; width: 100%; justify-content: flex-start; }
     .tg-review-nav .tg-review-hint { margin-left: 0; width: 100%; }
@@ -2640,7 +2652,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-inbox-review';
+  const BUILD_STAMP = '2026-12-19-review-edge';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4280,6 +4292,7 @@
       <div class="tg-review" data-review-card="${escapeHtml(card.id)}">
         <div class="tg-review-progress" aria-hidden="true"><span style="width:${pct}%"></span></div>
         <div class="tg-review-card" style="border-left-color:${edge};">
+          <div class="tg-review-main">
           <div class="tg-review-meta">${dateHtml}<span class="tg-row-handle">${card.handle ? escapeHtml(card.handle) : ''}</span></div>
           <div class="tg-review-title">${escapeHtml(card.title || 'Untitled')}</div>
           ${card.body
@@ -4288,12 +4301,13 @@
           <div class="tg-review-foot">
             <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
             <div class="tg-review-actions">
-              <button type="button" class="tg-review-open" data-open-record="${escapeHtml(card.id)}">Open note page ↗</button>
               <button type="button" class="pf-pill pf-pill--danger" data-delete-card="${escapeHtml(card.id)}"${busy ? ' disabled' : ''}>Delete</button>
-              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${busy ? 'Filing…' : 'File &amp; next'}</button>
+              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${busy ? 'Filing…' : 'File &amp; Next'}</button>
             </div>
           </div>
           ${qualified ? '' : '<div class="tg-review-hint">Add a Type and a Tag to file this note.</div>'}
+          </div>
+          <button type="button" class="tg-review-edge" data-open-record="${escapeHtml(card.id)}" title="Open note page" aria-label="Open note page">›</button>
         </div>
         <div class="tg-review-nav">
           <button type="button" data-review-step="-1"${i === 0 ? ' disabled' : ''}>‹ Prev</button>
