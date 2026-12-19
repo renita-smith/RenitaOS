@@ -2597,7 +2597,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-inbox-return';
+  const BUILD_STAMP = '2026-12-19-inbox-rail-reset';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3165,8 +3165,16 @@
   inboxPill.addEventListener('click', () => { triageReturnState = null; location.hash = '#/inbox'; });
   // Polish A4 — the rail's Inbox item always starts fresh (Back from a
   // profile is what restores your place).
+  // Clicked while already on the Inbox (e.g. inside an open bin), the hash
+  // doesn't change so no route change fires; reset in place instead.
   document.addEventListener('click', (e) => {
-    if (e.target.closest('a[data-route="inbox"]')) triageReturnState = null;
+    if (!e.target.closest('a[data-route="inbox"]')) return;
+    triageReturnState = null;
+    if (currentRoute() === 'inbox') {
+      e.preventDefault();
+      content.scrollTop = 0;
+      mountTriage(content);
+    }
   }, true);
 
   // --- Triage — read/display slice ------------------------------------------
