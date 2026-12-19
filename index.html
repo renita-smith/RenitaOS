@@ -2598,7 +2598,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-add-pill';
+  const BUILD_STAMP = '2026-12-19-create-collections';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -5845,17 +5845,39 @@
   // icon via createEntityPage. Then puts it straight into the cache so it
   // shows in the next picker without a reload (createEntityPage has just
   // dropped the cache, as it does for every project create).
-  async function pickerCreateProject(name, sourceDomainId, currentList) {
+  // Create-time properties for any new project made from another record
+  // (the Inbox picker, a Note's Project picker, Compose): Status Not
+  // Started, plus the source's Domain when it has one (B2 — approved:
+  // "if the note already has a domain, yes"). No Domain -> none, and the
+  // Inbox's "Projects needing a domain" net catches it.
+  async function projectCreateExtras(sourceDomainId) {
     const dbId = CONFIG.DB.PROJECTS;
     const [statusSchema, domainProp] = await Promise.all([
       getStatusSchema(dbId),
       relationPropertyName(dbId, CONFIG.DB.DOMAINS).catch(() => null),
     ]);
-    const notStarted = await resolveOptionValue(dbId, statusSchema.name, 'Not Started');
-    const extra = { ...statusPropertyPatch(statusSchema.name, notStarted) };
+    // Status is best-effort: a schema without a Not Started option still
+    // creates the project (as profile pickers always have), just unset.
+    let notStarted = null;
+    try { notStarted = await resolveOptionValue(dbId, statusSchema.name, 'Not Started'); } catch (err) { console.warn('Project create: no Not Started status', err); }
+    const extra = notStarted ? { ...statusPropertyPatch(statusSchema.name, notStarted) } : {};
     const meta = domainMetaById(sourceDomainId);
+    const domainId = meta && domainProp ? meta.pageId : null;
+    if (domainId) extra[domainProp] = { relation: [{ id: domainId }] };
+    return { extra, notStarted, meta: domainId ? meta : null };
+  }
+  // A note's Domain as a Domains page id, whichever shape the Notes Domain
+  // property has (relation -> its id; select -> the code's fixed page id).
+  function domainPageIdFor(domainId, domainName) {
+    if (domainId) return domainId;
+    const meta = domainName ? DOMAIN_META.find((d) => d.code === domainName) : null;
+    return meta ? meta.pageId : null;
+  }
+
+  async function pickerCreateProject(name, sourceDomainId, currentList) {
+    const dbId = CONFIG.DB.PROJECTS;
+    const { extra, notStarted, meta } = await projectCreateExtras(sourceDomainId);
     const domainId = meta ? meta.pageId : null;
-    if (domainId && domainProp) extra[domainProp] = { relation: [{ id: domainId }] };
     const entry = await pfeCreateAndLink(dbId, name, extra);
     const info = projectStatusInfo(notStarted);
     const project = {
@@ -5864,8 +5886,8 @@
       statusName: notStarted,
       statusRank: info.rank,
       statusLabel: info.label,
-      domainId: domainId && domainProp ? domainId : null,
-      domainCode: domainId && domainProp ? meta.code : null,
+      domainId,
+      domainCode: meta ? meta.code : null,
       isCatchAll: false,
       lastEditedTime: new Date().toISOString(),
       created: true,
@@ -6614,7 +6636,7 @@
 
     const collectionsPop = pfeOpenFor('note', 'collections') ? renderPfeRelationPopover({
       entity: 'note', field: 'collections', label: 'Collection',
-      members: n.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: false,
+      members: n.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: true,
     }) : '';
     const collectionsHtml = renderMultiRel(n.collections, (c) => renderRelPill({ label: c.name, icon: renderChipIcon(n.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'note:collections' }), 'Collection', 'note:collections');
 
@@ -7425,6 +7447,7 @@
         const [
           titleProp, statusSchema, domainProp, uniqueIdProp, tagsProp, peopleProp, typeProp, dateProp,
           activeStatus, tagsIcon, peopleIcon, domainsIcon,
+          collectionsProp, projectsProp, collectionsIcon, projectsIcon,
         ] = await Promise.all([
           titlePropertyName(CONFIG.DB.NOTES),
           getStatusSchema(CONFIG.DB.NOTES),
@@ -7438,12 +7461,17 @@
           getDatabaseIcon(CONFIG.DB.TAGS),
           getDatabaseIcon(CONFIG.DB.PEOPLE),
           getDatabaseIcon(CONFIG.DB.DOMAINS),
+          relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
+          relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null),
+          getDatabaseIcon(CONFIG.DB.COLLECTIONS),
+          getDatabaseIcon(CONFIG.DB.PROJECTS),
         ]);
         const typeOptions = typeProp ? await getMultiSelectOptions(CONFIG.DB.NOTES, typeProp) : [];
         return {
           titleProp, statusPropName: statusSchema.name, activeStatusValue: activeStatus.value,
           domainProp, uniqueIdProp, tagsProp, peopleProp, typeProp, typeOptions, dateProp,
-          icons: { tags: tagsIcon, people: peopleIcon, domains: domainsIcon },
+          collectionsProp, projectsProp,
+          icons: { tags: tagsIcon, people: peopleIcon, domains: domainsIcon, collections: collectionsIcon, projects: projectsIcon },
         };
       })();
     }
@@ -7469,13 +7497,17 @@
     }
     const tagIds = ((page.properties[schema.tagsProp] || {}).relation || []).map((r) => r.id);
     const peopleIds = ((page.properties[schema.peopleProp] || {}).relation || []).map((r) => r.id);
+    const collectionIds = schema.collectionsProp ? ((page.properties[schema.collectionsProp] || {}).relation || []).map((r) => r.id) : [];
+    const projectIds = schema.projectsProp ? ((page.properties[schema.projectsProp] || {}).relation || []).map((r) => r.id) : [];
     const uniqueIdVal = schema.uniqueIdProp ? (page.properties[schema.uniqueIdProp] || {}).unique_id : null;
     const uniqueId = uniqueIdVal ? formatUniqueId(uniqueIdVal.prefix, uniqueIdVal.number) : null;
-    const [tags, people, domainRel, rawBlocks] = await Promise.all([
+    const [tags, people, domainRel, rawBlocks, collections, projects] = await Promise.all([
       resolveRelationNames(CONFIG.DB.TAGS, tagIds),
       resolveRelationNames(CONFIG.DB.PEOPLE, peopleIds),
       domainId ? resolveRelationNames(CONFIG.DB.DOMAINS, [domainId]) : Promise.resolve([]),
       fetchPageBlocks(pageId),
+      resolveRelationNames(CONFIG.DB.COLLECTIONS, collectionIds),
+      resolveRelationNames(CONFIG.DB.PROJECTS, projectIds),
     ]);
     if (domainRel.length) domainName = domainRel[0].name;
     const blocks = rawBlocks.map(mapNotionBlockToComposeBlock).filter(Boolean);
@@ -7485,7 +7517,7 @@
     // them for a notice pointing back to the note page.
     const hiddenBlocks = rawBlocks.length - blocks.length;
     return {
-      id: page.id, title, uniqueId, types, domainId, domainName, tags, people, date, hiddenBlocks,
+      id: page.id, title, uniqueId, types, domainId, domainName, tags, people, collections, projects, date, hiddenBlocks,
       blocks: blocks.length ? blocks : [composeNewBlock('paragraph')],
       createdTime: page.created_time, lastEditedTime: page.last_edited_time,
     };
@@ -7494,8 +7526,8 @@
   const composeState = {
     routeId: null, id: null, loading: false, error: null, schema: null,
     title: '', uniqueId: null, types: [], domainId: null, domainName: null,
-    tags: [], people: [], date: null, createdTime: null, lastEditedTime: null,
-    blocks: [], lastSaved: null, detailsOpen: false, projectIds: [], hiddenBlocks: 0,
+    tags: [], people: [], collections: [], projects: [], date: null, createdTime: null, lastEditedTime: null,
+    blocks: [], lastSaved: null, detailsOpen: false, hiddenBlocks: 0,
     saveState: 'saved', saveTimer: null, saving: false, pendingResave: false,
     busy: false, slashFor: null,
   };
@@ -7518,8 +7550,10 @@
     const pop = pfeState.popover;
     if (!pop || pop.entity !== 'compose') return null;
     const s = composeState;
-    if (pop.field === 'tags') return { dbId: CONFIG.DB.TAGS, allowCreate: true, propName: s.schema.tagsProp, currentIds: s.tags.map((t) => t.id), setMembers: (m) => { s.tags = m; } };
-    if (pop.field === 'people') return { dbId: CONFIG.DB.PEOPLE, allowCreate: true, propName: s.schema.peopleProp, currentIds: s.people.map((p) => p.id), setMembers: (m) => { s.people = m; } };
+    if (pop.field === 'tags') return { label: 'Tag', dbId: CONFIG.DB.TAGS, allowCreate: true, propName: s.schema.tagsProp, currentIds: s.tags.map((t) => t.id), setMembers: (m) => { s.tags = m; } };
+    if (pop.field === 'people') return { label: 'Person', dbId: CONFIG.DB.PEOPLE, allowCreate: true, propName: s.schema.peopleProp, currentIds: s.people.map((p) => p.id), setMembers: (m) => { s.people = m; } };
+    if (pop.field === 'collections' && s.schema.collectionsProp) return { label: 'Collection', dbId: CONFIG.DB.COLLECTIONS, allowCreate: true, propName: s.schema.collectionsProp, currentIds: s.collections.map((c) => c.id), setMembers: (m) => { s.collections = m; } };
+    if (pop.field === 'projects' && s.schema.projectsProp) return { label: 'Project', dbId: CONFIG.DB.PROJECTS, allowCreate: true, propName: s.schema.projectsProp, currentIds: s.projects.map((p) => p.id), setMembers: (m) => { s.projects = m; }, sourceDomainId: domainPageIdFor(s.domainId, s.domainName) };
     return null;
   }
 
@@ -7639,7 +7673,8 @@
     if (!desc || !desc.allowCreate) return;
     const s = composeState;
     try {
-      const entry = await pfeCreateAndLink(desc.dbId, name);
+      const projectExtras = desc.dbId === CONFIG.DB.PROJECTS ? await projectCreateExtras(desc.sourceDomainId) : null;
+      const entry = await pfeCreateAndLink(desc.dbId, name, projectExtras ? projectExtras.extra : undefined);
       let members;
       if (!s.id) {
         members = await resolveRelationNames(desc.dbId, [...desc.currentIds, entry.id]);
@@ -7707,14 +7742,10 @@
     if (schema.tagsProp && s.tags.length) props[schema.tagsProp] = { relation: s.tags.map((t) => ({ id: t.id })) };
     if (schema.peopleProp && s.people.length) props[schema.peopleProp] = { relation: s.people.map((p) => ({ id: p.id })) };
     if (schema.dateProp && s.date) Object.assign(props, datePropertyPatch(schema.dateProp, s.date.start));
-    // Project links carried over from a Capture → Compose hand-off (a
-    // `!Project` token). Compose's Details strip has no Projects field, so
-    // these are written once at creation only — afterwards they're edited
-    // on the Note profile like any other note's Projects.
-    if (s.projectIds.length) {
-      const projectsProp = await relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS);
-      if (projectsProp) props[projectsProp] = { relation: s.projectIds.map((id) => ({ id })) };
-    }
+    // B2 — Collections + Project rows (Project also carries a Capture
+    // hand-off's `!Project` links, now editable here before and after save).
+    if (schema.collectionsProp && s.collections.length) props[schema.collectionsProp] = { relation: s.collections.map((c) => ({ id: c.id })) };
+    if (schema.projectsProp && s.projects.length) props[schema.projectsProp] = { relation: s.projects.map((p) => ({ id: p.id })) };
     const children = s.blocks.map(composeBlockToNotionPayload);
     const page = await createEntityPage(CONFIG.DB.NOTES, props, children);
     s.id = page.id;
@@ -7874,12 +7905,24 @@
     }) : '';
     const peopleHtml = renderMultiRel(s.people, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(schema.icons.people), navId: p.id, navRoute: 'person', editKey: 'compose:people' }), 'Person', 'compose:people');
 
+    // B2 — Collections + Project, same picker pattern as Tags/People.
+    const collectionsPop = pfeOpenFor('compose', 'collections') ? renderPfeRelationPopover({
+      entity: 'compose', field: 'collections', label: 'Collection', members: s.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: true,
+    }) : '';
+    const collectionsHtml = renderMultiRel(s.collections, (c) => renderRelPill({ label: c.name, icon: renderChipIcon(schema.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'compose:collections' }), 'Collection', 'compose:collections');
+    const projectsPop = pfeOpenFor('compose', 'projects') ? renderPfeRelationPopover({
+      entity: 'compose', field: 'projects', label: 'Project', members: s.projects, targetDbId: CONFIG.DB.PROJECTS, single: false, allowCreate: true,
+    }) : '';
+    const projectsHtml = renderMultiRel(s.projects, (p) => renderRelPill({ label: p.name, icon: renderChipIcon(schema.icons.projects), navId: p.id, navRoute: 'project', editKey: 'compose:projects' }), 'Project', 'compose:projects');
+
     return `<div class="cmp-details-fields">
       ${renderPropRow('Type', typeHtml, typePop)}
       ${renderPropRow('Domain', domainHtml, domainPop)}
       ${renderPfeDateRow('Date', s.date, 'compose', 'date')}
       ${renderPropRow('Tags', tagsHtml, tagsPop)}
       ${renderPropRow('People', peopleHtml, peoplePop)}
+      ${schema.collectionsProp ? renderPropRow('Collections', collectionsHtml, collectionsPop) : ''}
+      ${schema.projectsProp ? renderPropRow('Project', projectsHtml, projectsPop) : ''}
     </div>`;
   }
 
@@ -8013,9 +8056,9 @@
     clearTimeout(s.saveTimer);
     Object.assign(s, {
       id: null, loading: false, error: null, title: '', uniqueId: null, types: [],
-      domainId: null, domainName: null, tags: [], people: [], date: null,
+      domainId: null, domainName: null, tags: [], people: [], collections: [], projects: [], date: null,
       createdTime: null, lastEditedTime: null, blocks: [], lastSaved: null,
-      detailsOpen: false, projectIds: [], hiddenBlocks: 0, saveState: 'saved', saveTimer: null, saving: false,
+      detailsOpen: false, hiddenBlocks: 0, saveState: 'saved', saveTimer: null, saving: false,
       pendingResave: false, slashFor: null,
     });
   }
@@ -8102,7 +8145,15 @@
     }
     s.tags = Array.isArray(payload.tags) ? payload.tags.filter((t) => t && t.id) : [];
     s.people = Array.isArray(payload.people) ? payload.people.filter((p) => p && p.id) : [];
-    s.projectIds = Array.isArray(payload.projectIds) ? payload.projectIds.filter(Boolean) : [];
+    const handoffProjectIds = Array.isArray(payload.projectIds) ? payload.projectIds.filter(Boolean) : [];
+    if (handoffProjectIds.length) {
+      try {
+        s.projects = await resolveRelationNames(CONFIG.DB.PROJECTS, handoffProjectIds);
+      } catch (err) {
+        console.warn('Capture hand-off: Project names not resolved', err);
+        s.projects = handoffProjectIds.map((id) => ({ id, name: 'Project' }));
+      }
+    }
     // A Capture is dated the day it's written — keep that, same as Save would.
     s.date = { start: todayIsoLocal() };
     if (payload.typeName && s.schema.typeProp) {
@@ -8123,7 +8174,7 @@
     }
     // Open the Details strip when anything was carried over, so the
     // classification that came across from Capture is visible, not hidden.
-    s.detailsOpen = !!(s.types.length || s.domainId || s.domainName || s.tags.length || s.people.length);
+    s.detailsOpen = !!(s.types.length || s.domainId || s.domainName || s.tags.length || s.people.length || s.projects.length);
     return true;
   }
 
@@ -9489,7 +9540,7 @@
 
     const collectionsPop = pfeOpenFor('project', 'collections') ? renderPfeRelationPopover({
       entity: 'project', field: 'collections', label: 'Collection',
-      members: p.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: false,
+      members: p.collections, targetDbId: CONFIG.DB.COLLECTIONS, single: false, allowCreate: true,
     }) : '';
     const collectionsHtml = renderMultiRel(p.collections, (c) => renderRelPill({ label: c.name, icon: renderChipIcon(p.icons.collections), navId: c.id, navRoute: 'collection', editKey: 'project:collections' }), 'Collection', 'project:collections');
 
@@ -9668,6 +9719,7 @@
     // profile carries, reusing this preload-on-open lookup so the picker's
     // search list is warm by the time its popover paints.
     'compose:domain': CONFIG.DB.DOMAINS, 'compose:tags': CONFIG.DB.TAGS, 'compose:people': CONFIG.DB.PEOPLE,
+    'compose:collections': CONFIG.DB.COLLECTIONS, 'compose:projects': CONFIG.DB.PROJECTS,
   };
 
   function pfeTogglePopover(entity, field) {
@@ -9713,7 +9765,7 @@
       const relMap = {
         people: { propName: n.peoplePropName, dbId: CONFIG.DB.PEOPLE, label: 'Person', allowCreate: true, listKey: 'people' },
         tags: { propName: n.tagsPropName, dbId: CONFIG.DB.TAGS, label: 'Tag', allowCreate: true, listKey: 'tags' },
-        collections: { propName: n.collectionsPropName, dbId: CONFIG.DB.COLLECTIONS, label: 'Collection', allowCreate: false, listKey: 'collections' },
+        collections: { propName: n.collectionsPropName, dbId: CONFIG.DB.COLLECTIONS, label: 'Collection', allowCreate: true, listKey: 'collections' },
         projects: { propName: n.projectsPropName, dbId: CONFIG.DB.PROJECTS, label: 'Project', allowCreate: true, listKey: 'projects' },
         resources: { propName: n.resourcesPropName, dbId: CONFIG.DB.RESOURCES, label: 'Resource', allowCreate: false, listKey: 'resources' },
       };
@@ -9722,6 +9774,8 @@
       return {
         pageId: n.id, hostDbId: CONFIG.DB.NOTES, dbId: cfg.dbId, single: false, label: cfg.label, allowCreate: cfg.allowCreate, propName: cfg.propName,
         currentIds: n[cfg.listKey].map((m) => m.id),
+        // B2 — a project created here takes the note's Domain (if any).
+        sourceDomainId: field === 'projects' ? domainPageIdFor(n.domainId, n.domainName) : undefined,
         apply: async (members) => { n[cfg.listKey] = members; },
       };
     }
@@ -9771,7 +9825,7 @@
       }
       if (field === 'collections') {
         return {
-          pageId: p.id, hostDbId: CONFIG.DB.PROJECTS, dbId: CONFIG.DB.COLLECTIONS, single: false, label: 'Collection', allowCreate: false, propName: p.collectionsPropName,
+          pageId: p.id, hostDbId: CONFIG.DB.PROJECTS, dbId: CONFIG.DB.COLLECTIONS, single: false, label: 'Collection', allowCreate: true, propName: p.collectionsPropName,
           currentIds: p.collections.map((c) => c.id),
           apply: async (members) => { p.collections = members; },
         };
@@ -9846,7 +9900,9 @@
     const desc = pfeActiveRelationField();
     if (!desc || !desc.allowCreate) return;
     try {
-      const entry = await pfeCreateAndLink(desc.dbId, name);
+      const isProject = desc.dbId === CONFIG.DB.PROJECTS;
+      const projectExtras = isProject && desc.sourceDomainId !== undefined ? await projectCreateExtras(desc.sourceDomainId) : null;
+      const entry = await pfeCreateAndLink(desc.dbId, name, projectExtras ? projectExtras.extra : undefined);
       let members;
       if (desc.single) { await setRelationSingle(desc.pageId, desc.propName, entry.id); members = [entry]; }
       else {
@@ -9860,7 +9916,9 @@
       // A Project created from a picker (rather than a Domain's own
       // create-in-context) has no Domain yet — resurfaces in the Inbox
       // until one is assigned (§5.7).
-      if (desc.dbId === CONFIG.DB.PROJECTS) {
+      if (isProject && projectExtras && projectExtras.meta) {
+        showPfeToast(`Created "${entry.name}" under ${projectExtras.meta.code}.`);
+      } else if (isProject) {
         showPfeToast(`Created "${entry.name}" — it has no Domain yet, so it'll surface in the Inbox until one is assigned.`);
       }
     } catch (err) {
@@ -11519,7 +11577,9 @@
       pfeState.query = e.target.value;
       const wrap = e.target.closest('.tg-popover');
       const dynamicEl = wrap && wrap.querySelector('.tg-pop-dynamic');
-      const desc = pfeActiveRelationField();
+      // Compose's Details pickers have their own field descriptor; without
+      // this fallback typing there never refreshed the matches/create row.
+      const desc = pfeActiveRelationField() || composeActiveRelationField();
       if (dynamicEl && desc) {
         dynamicEl.innerHTML = renderPfeRelationDynamic(pfeLookupPool(desc.dbId), desc.currentIds, desc.allowCreate, desc.label);
       }
