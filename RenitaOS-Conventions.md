@@ -838,7 +838,7 @@ Nita prefers square buttons: the File buttons, File & Next and the **Delete pill
 
 # Addendum 17 — Revisit (Dec 2026)
 
-*From the Revisit build brief (Dec 19 2026). Built one slice per PR, each merged and verified live before the next (R4 pending its live check): **R1** Note profile Revisit row (#120), **R2** File panel (#121, follow-up #122), Review-mode File (#123), **R3** Home Revisit act (#124–#126), **R4** Weekly Review safety net (#127, fix #128; Act 1 switcher #130). One schema addition: Notes `Revisit` (Date) — Backend Notes §2. Where this addendum and the brief disagree, this addendum wins (Nita's live changes are marked).*
+*From the Revisit build brief (Dec 19 2026). Built one slice per PR, each merged and verified live before the next (all four live-verified Dec 20 2026): **R1** Note profile Revisit row (#120), **R2** File panel (#121, follow-up #122), Review-mode File (#123), **R3** Home Revisit act (#124–#126), **R4** Weekly Review safety net (#127, fix #128; Act 1 switcher #130). One schema addition: Notes `Revisit` (Date) — Backend Notes §2. Where this addendum and the brief disagree, this addendum wins (Nita's live changes are marked).*
 
 ## The model — two questions when filing
 Filing a note answers two separate questions: **where it belongs** (its home: a Project, a Collection, or a Domain alone) and **when it should come back** (an optional Revisit date). A filed note leaves the Inbox right away (Status → Active), dated or not.
