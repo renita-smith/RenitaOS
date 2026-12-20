@@ -2862,7 +2862,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d2';
+  const BUILD_STAMP = '2026-12-20-d2b';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4618,10 +4618,14 @@
   //   every scope id, 'none' removes them.
   const selectionControls = {
     allSelected(scopeIds, selected) { return scopeIds.length > 0 && scopeIds.every((id) => selected.has(id)); },
+    // Select all shows until everything in scope is selected; Deselect all
+    // shows whenever anything is selected (both, part-way through).
     render({ count, scopeIds, selected, attr }) {
       const all = selectionControls.allSelected(scopeIds, selected);
-      const btn = scopeIds.length ? `<button type="button" class="tg-sel-all" data-${attr}="${all ? 'none' : 'all'}">${all ? 'Deselect all' : 'Select all'}</button>` : '';
-      return `<div class="tg-bulk-cnt">${count} selected${btn}</div>`;
+      const any = scopeIds.some((id) => selected.has(id));
+      const selBtn = scopeIds.length && !all ? `<button type="button" class="tg-sel-all" data-${attr}="all">Select all</button>` : '';
+      const deselBtn = any ? `<button type="button" class="tg-sel-all" data-${attr}="none">Deselect all</button>` : '';
+      return `<div class="tg-bulk-cnt">${count} selected${selBtn}${deselBtn}</div>`;
     },
     apply(selected, scopeIds, mode) {
       if (mode === 'all') scopeIds.forEach((id) => selected.add(id));
