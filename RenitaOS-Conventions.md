@@ -430,7 +430,7 @@ Act headers are a numbered olive ring (1/2/3) + serif act title + muted serif su
 
 ## Metrics — two tiers
 
-- **Tier 1** (four headline numbers, sans, retrospective): Completed this week · Completion rate · Overdue · Notes to file (the live count of **Inbox-status** notes — Active notes are already-processed and live in the Review panel instead, not counted here).
+- **Tier 1** (four headline numbers, sans, retrospective): Completed this week · Completion rate · Overdue · Notes to file (the live count of **Inbox-status** notes — Active notes are already-processed and live in the Review panel instead, not counted here). *Amended Dec 2026 (Act 1 switcher):* the **Notes to file** tile is a link — it scrolls to Act 1 and selects Inbox → Notes.
 - **Tier 2** (glance band): condensed one-row-per-In-Progress-project list ("N of M done", derived client-side from already-fetched task data, not a guessed Projects rollup) + six Domain tiles, laid out **two rows of three** (completions this week, a week-over-week ▲/▼ delta, and a quiet "dormant this week" treatment when a domain has zero completions **and** zero notes that week). A task whose project carries no resolvable domain buckets under a **"No domain"** label/tile (never a bare `?`), same as everywhere else in the app.
 
 ## Inbox / Review panels (Act 1)
@@ -442,7 +442,12 @@ Two panels replace the standalone's separate "Completed/Needing attention" split
 
 The Tag Station stays a separate section below both panels, unchanged.
 
-**Revisit (Dec 2026, Addendum 17):** between the Inbox and Review panels, the **current week only** shows "Revisit N — came back, still waiting": notes whose Revisit date has come, with Delete · Push and Undo. Live state, never frozen into a saved review; re-read on every visit.
+**Act 1 switcher (Dec 2026, #130 — supersedes the stacked layout above):** Inbox, Review and Revisit (Addendum 17) are **one panel** with a segmented switch, **Inbox (N) · Review (N) · Revisit (N)**, counts always visible. The track definitions above are unchanged.
+- **Notes / Tasks** sits on its own row **above** the switch, in a **sand** pill (`#EFE7D6`, active `#8A6A3A`) so it reads as a different control from the green tab switch — side by side, the two looked like competing tab groups (Nita's live call). On Revisit it stays in place, locked to Notes (Tasks disabled, "Revisit is notes only"), so the switch never jumps.
+- **Default tab** = the first non-empty in the order Inbox → Review → Revisit (Revisit only on the current week). An explicit choice is kept in module state across week navigation.
+- Each tab shows the **first 10 rows + "Show all N"**, expanding in place (per tab and track).
+- **Revisit on a past week:** the tab is disabled with the tooltip "Live — view the current week"; a remembered Revisit choice shows that line plus a "Jump to this week" link.
+- **Revisit with 0 due:** "Nothing waiting." plus the "{N} coming back next week" line if any.
 
 ## Freeze-on-save + week-over-week
 
@@ -833,7 +838,7 @@ Nita prefers square buttons: the File buttons, File & Next and the **Delete pill
 
 # Addendum 17 — Revisit (Dec 2026)
 
-*From the Revisit build brief (Dec 19 2026). Built one slice per PR, each merged and verified live before the next (R4 pending its live check): **R1** Note profile Revisit row (#120), **R2** File panel (#121, follow-up #122), Review-mode File (#123), **R3** Home Revisit act (#124–#126), **R4** Weekly Review safety net (#127, fix #128). One schema addition: Notes `Revisit` (Date) — Backend Notes §2. Where this addendum and the brief disagree, this addendum wins (Nita's live changes are marked).*
+*From the Revisit build brief (Dec 19 2026). Built one slice per PR, each merged and verified live before the next (R4 pending its live check): **R1** Note profile Revisit row (#120), **R2** File panel (#121, follow-up #122), Review-mode File (#123), **R3** Home Revisit act (#124–#126), **R4** Weekly Review safety net (#127, fix #128; Act 1 switcher #130). One schema addition: Notes `Revisit` (Date) — Backend Notes §2. Where this addendum and the brief disagree, this addendum wins (Nita's live changes are marked).*
 
 ## The model — two questions when filing
 Filing a note answers two separate questions: **where it belongs** (its home: a Project, a Collection, or a Domain alone) and **when it should come back** (an optional Revisit date). A filed note leaves the Inbox right away (Status → Active), dated or not.
@@ -873,10 +878,10 @@ Notes file through one panel (tasks keep the project-only picker, Addendum 16): 
 - Mobile: actions wrap under the title.
 
 ## Weekly Review — Revisit · N (R4)
-Amends Addendum 4. In Act 1, **right after the Inbox panel**: "Revisit N", subtitle "came back, still waiting".
-- **Current week only.** Past and future week views omit it, because saved reviews are frozen snapshots and Revisit is live state.
+Amends Addendum 4. In Act 1, the **Revisit** tab of the Act 1 switcher (Addendum 4, #130; R4 first shipped it as a stacked section after the Inbox panel), subtitle "came back, still waiting".
+- **Current week only.** On past weeks the tab is disabled ("Live — view the current week"), because saved reviews are frozen snapshots and Revisit is live state.
 - Rows: notes with `Revisit ≤ today`, oldest first, borderless (WR's row style). Date column = week of return + a muted "N wks ago" / "this week". Content = title (opens the profile) + handle + the same home pills as Home.
 - Actions: **Delete · Push**, the same writes and Undo as Home, sized like WR's small Delete pill. No File; the pills and title link out. (The brief's Push · Keep follows R3's change.) Delete here also drops the note from WR's Inbox/Review lists.
-- Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. The section hides when nothing is due and nothing is coming next week.
+- Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. With nothing due the tab shows "Nothing waiting." (plus that line if any). First 10 rows + "Show all N".
 - **Revisit data is re-read on every visit** (`wrLoadRevisit`), while the rest of WR's data still loads once per session. Typed reflection drafts survive the repaint.
 
