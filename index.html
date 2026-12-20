@@ -2904,7 +2904,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d4';
+  const BUILD_STAMP = '2026-12-20-d4-dream';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -7829,6 +7829,26 @@
     if (currentRoute() === 'inbox') paintTriage();
   }
 
+  // D4 follow-up — Dream day-merge (Backend §12), matching Capture
+  // (js/app.js saveThought): a second Dream on the same Date is appended to
+  // that day's Dream note (a divider, then the body paragraphs) instead of
+  // becoming a new note. Undo reverses only what the merge did: it archives
+  // the appended blocks, takes off the relations it added, and puts back a
+  // Revisit/Status it set. The existing note itself is never archived.
+  async function undoDreamMerge(snap) {
+    for (const id of snap.blockIds) {
+      await notionRequest(`/v1/blocks/${id}`, { method: 'PATCH', body: { archived: true } });
+    }
+    for (const r of snap.relAdds.slice().reverse()) {
+      await removeRelationMember(snap.id, CONFIG.DB.NOTES, r.prop, r.id);
+    }
+    const props = {};
+    if (snap.domainSelect) Object.assign(props, selectPropertyPatch(snap.domainSelect, null));
+    if (snap.revisit) Object.assign(props, datePropertyPatch(snap.revisit, null));
+    if (snap.status && snap.status.before) Object.assign(props, statusPropertyPatch(snap.status.name, snap.status.before));
+    if (Object.keys(props).length) await patchProperties(snap.id, props);
+  }
+
   let activeQuickCreate = null;
   function openQuickCreate(kind) {
     if (activeQuickCreate) activeQuickCreate.close();
@@ -8180,6 +8200,77 @@
       return { props, children: [] };
     }
 
+    // Looks for today's Dream (same Type option, same local Date; archived
+    // notes never come back from a query). Found: appends to it and returns
+    // { id, snap }. None: returns null and the caller creates as usual.
+    async function mergeIntoDayDream(pl, dreamOption) {
+      const db = CONFIG.DB.NOTES;
+      const day = todayIsoLocal();
+      const found = await queryAllPages(db, {
+        and: [
+          { property: CONFIG.NOTES_PROP.TYPE, multi_select: { contains: dreamOption } },
+          { property: CONFIG.NOTES_PROP.DATE, date: { equals: day } },
+        ],
+      });
+      const target = found.find((p) => !p.archived && !p.in_trash);
+      if (!target) return null;
+      const snap = { id: target.id, day, blockIds: [], relAdds: [], domainSelect: null, revisit: null, status: null };
+      const propOf = (name) => (target.properties || {})[name] || {};
+      try {
+        const blocks = quickCreateBodyBlocks(bodyEl.value);
+        if (blocks.length) {
+          const children = [{ object: 'block', type: 'divider', divider: {} }, ...blocks];
+          const res = await notionRequest(`/v1/blocks/${target.id}/children`, { method: 'PATCH', body: { children } });
+          snap.blockIds = (res.results || []).slice(-children.length).map((b) => b.id);
+        }
+        const addRel = async (prop, id) => {
+          const before = await readRelationIds(target.id, db, prop);
+          if (before.some((x) => normalizeDbId(x) === normalizeDbId(id))) return;
+          await addRelationMember(target.id, db, prop, id);
+          snap.relAdds.push({ prop, id });
+        };
+        if (pl.home) {
+          const prop = pl.home.kind === 'project'
+            ? (triageState.data && triageState.data.schema.notesProjectsProp) || await relationPropertyName(db, CONFIG.DB.PROJECTS)
+            : await relationPropertyName(db, CONFIG.DB.COLLECTIONS);
+          if (!prop) throw new Error(`No ${pl.home.kind === 'project' ? 'Projects' : 'Collections'} relation found on Notes.`);
+          await addRel(prop, pl.home.item.id);
+        }
+        if (state.domainId && !(pl.home && pl.home.kind === 'project')) {
+          const dp = (triageState.data && triageState.data.notesDomainProp) || await getNotesDomainProp(db);
+          if (!dp) throw new Error('No Domain property found on Notes.');
+          if (dp.type === 'relation') await addRel(dp.name, state.domainId);
+          else if (!(propOf(dp.name).select)) {
+            // A select holds one value: it's only filled when empty.
+            const meta = domainMetaById(state.domainId);
+            await patchProperties(target.id, selectPropertyPatch(dp.name, await resolveOptionValue(db, dp.name, meta ? meta.code : '')));
+            snap.domainSelect = dp.name;
+          }
+        }
+        if (state.revisit) {
+          const rp = await getDatePropByKeyword(db, 'revisit');
+          if (!rp) throw new Error('No Revisit date property found on Notes.');
+          if (!(propOf(rp).date && propOf(rp).date.start)) {
+            await patchProperties(target.id, datePropertyPatch(rp, state.revisit));
+            snap.revisit = rp;
+          }
+        }
+        if (pl.home) {
+          const statusSchema = await getStatusSchema(db);
+          const active = await resolveOptionValue(db, statusSchema.name, CONFIG.NOTE_STATUS_PROCESSED);
+          const before = propOf(statusSchema.name).status ? propOf(statusSchema.name).status.name : null;
+          if (before !== active) {
+            await patchProperties(target.id, statusPropertyPatch(statusSchema.name, active));
+            snap.status = { name: statusSchema.name, before };
+          }
+        }
+      } catch (err) {
+        try { await undoDreamMerge(snap); } catch (rbErr) { console.error('Dream merge rollback failed', rbErr); }
+        throw err;
+      }
+      return { id: target.id, snap };
+    }
+
     async function save(openFull) {
       if (!canSave()) return;
       const pl = plan();
@@ -8187,19 +8278,45 @@
       state.saveError = null;
       paintFoot();
       let page;
+      let merged = null;
       try {
-        const { props, children } = isNote ? await buildNoteProps(pl) : await buildTaskProps(pl);
-        page = await createEntityPage(isNote ? CONFIG.DB.NOTES : CONFIG.DB.TASKS, props, children);
+        const dreamOption = isNote ? state.types.find((n) => typeBaseName(n) === 'Dream') : null;
+        if (dreamOption) merged = await mergeIntoDayDream(pl, dreamOption);
+        if (merged) page = { id: merged.id };
+        else {
+          const { props, children } = isNote ? await buildNoteProps(pl) : await buildTaskProps(pl);
+          page = await createEntityPage(isNote ? CONFIG.DB.NOTES : CONFIG.DB.TASKS, props, children);
+        }
       } catch (err) {
         console.error('Quick-create save failed', err);
         state.saving = false;
-        state.saveError = `${err.message || 'Could not save.'} Nothing was created.`;
+        state.saveError = `${err.message || 'Could not save.'} Nothing was saved.`;
         paintFoot();
         return;
       }
       if (pl.home && pl.home.kind === 'collection') recordRecentCollection(pl.home.item.id);
       close();
       const id = page.id;
+      if (merged) {
+        showAppUndo(`Added to ${formatDate(merged.snap.day, { year: 'auto' })} Dream`, async () => {
+          try {
+            await undoDreamMerge(merged.snap);
+            findIndexPromise = null;
+            if (weeklyReviewState.base) weeklyReviewState.base = null;
+            // Showing the merged note? Re-mount it so the undone blocks go.
+            if (location.hash.includes(id)) render();
+            else refreshInboxAfterQuickCreate();
+          } catch (err) {
+            console.error('Dream merge undo failed', err);
+            showAppUndo('Could not undo. Try again from the note.', null);
+          }
+        });
+        findIndexPromise = null;
+        if (weeklyReviewState.base) weeklyReviewState.base = null;
+        if (openFull) location.hash = `#/compose/${id}`;
+        else refreshInboxAfterQuickCreate();
+        return;
+      }
       const msg = pl.filed
         ? (isNote ? `Note filed to ${pl.label}` : `Task added to ${pl.label}`)
         : 'Added to Inbox';
