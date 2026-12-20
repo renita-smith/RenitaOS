@@ -2836,7 +2836,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-revisit-r4';
+  const BUILD_STAMP = '2026-12-20-r4-fresh';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -14272,6 +14272,66 @@
   // _allTasks/_allNotes/_projectMap + rerenderForWeek()). ------------------
   function wrIsTaskDone(t) { return (t.statusName || '').toLowerCase().includes('done'); }
 
+  // Revisit R4 — notes with a Revisit date, for the current-week-only
+  // Revisit section. Live state, never part of a saved snapshot, so it is
+  // re-read on every visit to the Weekly Review (the rest of `base` is
+  // loaded once per session).
+  async function wrLoadRevisit(schema, projects) {
+    const rvProp = await getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null);
+    if (!rvProp) return null;
+    const [pRel, cRel, cTitle, dIcon, pIcon, cIcon, pages] = await Promise.all([
+      relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null),
+      relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
+      titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
+      getDatabaseIcon(CONFIG.DB.DOMAINS).catch(() => null),
+      getDatabaseIcon(CONFIG.DB.PROJECTS).catch(() => null),
+      getDatabaseIcon(CONFIG.DB.COLLECTIONS).catch(() => null),
+      queryAllPages(CONFIG.DB.NOTES, { property: rvProp, date: { is_not_empty: true } }),
+    ]);
+    const metaOf = (code) => (code ? (DOMAIN_META.find((m) => m.code === code) || null) : null);
+    const domainCodeByPageId = new Map(DOMAIN_META.map((d) => [normalizeDbId(d.pageId), d.code]));
+    const rvNotes = pages.map((p) => {
+      const v = (p.properties[rvProp] || {}).date;
+      if (!v || !v.start) return null;
+      let domainCode = null;
+      if (schema.notesDomainProp) {
+        const pv = p.properties[schema.notesDomainProp.name];
+        if (schema.notesDomainProp.type === 'relation') {
+          const id = ((pv && pv.relation) || [])[0];
+          domainCode = id ? (domainCodeByPageId.get(normalizeDbId(id.id)) || null) : null;
+        } else domainCode = (pv && pv.select && pv.select.name) || null;
+      }
+      const uv = schema.notesUniqueIdProp ? (p.properties[schema.notesUniqueIdProp] || {}).unique_id : null;
+      const relIds = (prop) => (prop ? (((p.properties[prop] || {}).relation || []).map((r) => r.id)) : []);
+      return {
+        id: p.id, title: plainTitle(p, schema.notesTitleProp), handle: uv ? formatUniqueId(uv.prefix, uv.number) : null,
+        revisit: tdDateOnly(v.start), projectIds: relIds(pRel), collectionIds: relIds(cRel), domainMeta: metaOf(domainCode),
+      };
+    }).filter(Boolean);
+    const collPages = cRel && rvNotes.some((n) => n.collectionIds.length) ? await queryAllPages(CONFIG.DB.COLLECTIONS).catch(() => []) : [];
+    return {
+      propName: rvProp,
+      projectById: new Map(projects.map((p) => [p.id, { id: p.id, title: p.title, domainMeta: metaOf(p.domainCode) }])),
+      collectionNameById: new Map(collPages.map((c) => [c.id, cTitle ? plainTitle(c, cTitle) : 'Untitled'])),
+      icons: { domain: dIcon, project: pIcon, collection: cIcon },
+      notes: rvNotes,
+    };
+  }
+  // Refreshes just the Revisit data on a return visit, then repaints.
+  async function wrRefreshRevisit() {
+    const s = weeklyReviewState;
+    const base = s.base;
+    if (!base) return;
+    try {
+      const revisit = await wrLoadRevisit(base.schema, base.projects);
+      if (s.base !== base) return;
+      base.revisit = revisit;
+      if (currentRoute() === 'weekly-review' && !s.loading && s.data) homeRvRepaint();
+    } catch (err) {
+      console.error('Revisit refresh failed', err);
+    }
+  }
+
   async function loadWeeklyReviewBase() {
     const schema = await resolveWeeklyReviewSchema();
     const [taskPages, projectPages, notePages, wrPages, tagTitleProp, tagPages, projPriorityProp] = await Promise.all([
@@ -14365,40 +14425,7 @@
       if (dateVal && dateVal.start) wrByWeekEnding.set(tdDateOnly(dateVal.start), p);
     });
 
-    // Revisit R4 — notes with a Revisit date, for the current-week-only
-    // Revisit section (live state, never part of a saved snapshot).
-    let revisit = null;
-    const rvProp = await getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null);
-    if (rvProp) {
-      const [pRel, cRel, cTitle, dIcon, pIcon, cIcon] = await Promise.all([
-        relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null),
-        relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
-        titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
-        getDatabaseIcon(CONFIG.DB.DOMAINS).catch(() => null),
-        getDatabaseIcon(CONFIG.DB.PROJECTS).catch(() => null),
-        getDatabaseIcon(CONFIG.DB.COLLECTIONS).catch(() => null),
-      ]);
-      const metaOf = (code) => (code ? (DOMAIN_META.find((m) => m.code === code) || null) : null);
-      const notesById = new Map(notes.map((n) => [n.id, n]));
-      const rvNotes = notePages.map((p) => {
-        const v = (p.properties[rvProp] || {}).date;
-        if (!v || !v.start) return null;
-        const base = notesById.get(p.id) || {};
-        const relIds = (prop) => (prop ? (((p.properties[prop] || {}).relation || []).map((r) => r.id)) : []);
-        return {
-          id: p.id, title: base.title, handle: base.handle, revisit: tdDateOnly(v.start),
-          projectIds: relIds(pRel), collectionIds: relIds(cRel), domainMeta: metaOf(base.domainCode),
-        };
-      }).filter(Boolean);
-      const collPages = cRel && rvNotes.some((n) => n.collectionIds.length) ? await queryAllPages(CONFIG.DB.COLLECTIONS).catch(() => []) : [];
-      revisit = {
-        propName: rvProp,
-        projectById: new Map(projects.map((p) => [p.id, { id: p.id, title: p.title, domainMeta: metaOf(p.domainCode) }])),
-        collectionNameById: new Map(collPages.map((c) => [c.id, cTitle ? plainTitle(c, cTitle) : 'Untitled'])),
-        icons: { domain: dIcon, project: pIcon, collection: cIcon },
-        notes: rvNotes,
-      };
-    }
+    const revisit = await wrLoadRevisit(schema, projects);
     return { schema, tasks, projects, projectById, notes, tagById, wrByWeekEnding, revisit };
   }
 
@@ -14862,9 +14889,13 @@
         return;
       }
     }
+    const returning = !!s.base && !s.loading && s._revisitLoadedFor === s.base;
+    s._revisitLoadedFor = s.base;
     wrRecompute();
     paintWeeklyReview();
     wrLoadCalendar();
+    // Revisit is live: a return visit re-reads it (a first load already did).
+    if (returning) wrRefreshRevisit();
   }
 
   function wrRecompute() {
