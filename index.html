@@ -2808,6 +2808,35 @@
   .fp-file:hover:not(:disabled) { background: #3A4410; }
   .fp-file:disabled { background: #8E9979; cursor: default; }
   .fp-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Polish Batch D4 — Inbox quick-create panel. Desktop: centered ~480px
+     over a scrim; mobile: openSheet. Sections reuse the File panel's
+     fp-* pieces (switch, domain chips, Revisit chips, list rows). */
+  .qc-scrim { position: fixed; inset: 0; z-index: 200; background: rgba(20,24,6,.38); }
+  .qc { display: flex; flex-direction: column; background: #fff; color: var(--text); font-size: 13px; }
+  .qc--panel { position: fixed; z-index: 201; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 480px; max-width: calc(100vw - 32px); max-height: min(720px, 88vh); border-radius: 14px; box-shadow: 0 18px 48px rgba(0,0,0,.22); overflow: hidden; }
+  .qc--sheet { flex: 1; min-height: 0; }
+  .qc-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 10px; flex-shrink: 0; }
+  .qc-heading { font-family: 'Fraunces', serif; font-size: 18px; font-weight: 500; }
+  .qc-x { border: none; background: none; font: inherit; font-size: 22px; line-height: 1; color: var(--muted-text); cursor: pointer; padding: 2px 6px; border-radius: var(--radius-sm); }
+  .qc-x:hover { background: oklch(0.96 0.006 75); color: var(--text); }
+  .qc-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 0 16px 6px; }
+  .qc-name { width: 100%; box-sizing: border-box; border: 1px solid var(--hairline); border-radius: var(--radius-sm); font: inherit; font-size: 15px; padding: 10px 12px; color: var(--text); background: #fff; }
+  .qc-name:focus, .qc-body:focus, .qc-date:focus, .qc .pp-input:focus { outline: 2px solid #3A4410; outline-offset: -1px; }
+  .qc-body { width: 100%; box-sizing: border-box; border: 1px solid var(--hairline); border-radius: var(--radius-sm); font: inherit; font-size: 13.5px; line-height: 1.5; padding: 9px 12px; color: var(--text); resize: none; min-height: calc(4 * 1.5em + 20px); max-height: calc(8 * 1.5em + 20px); overflow-y: auto; display: block; }
+  .qc .fp-sec { margin-top: 12px; }
+  .qc .fp-list { max-height: 176px; }
+  .qc-tchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .qc-date { border: 1px solid var(--hairline); border-radius: var(--radius-sm); font: inherit; font-size: 13px; padding: 6px 10px; color: var(--text); background: #fff; }
+  .qc-people-sel { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .qc-person { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--hairline); border-radius: 999px; background: oklch(0.97 0.005 75); font: inherit; font-size: 12px; padding: 3px 6px 3px 10px; cursor: pointer; color: var(--text); }
+  .qc-person span { color: var(--muted-text); font-size: 14px; line-height: 1; }
+  .qc-err { margin: 10px 2px 0; font-size: 12.5px; color: oklch(0.5 0.15 25); }
+  .qc-foot { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--hairline); background: #fff; }
+  .qc-full { border: none; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #5F6A48; cursor: pointer; padding: 8px 4px; white-space: nowrap; }
+  .qc-full:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
+  .qc-full:disabled { opacity: .45; cursor: default; }
+  .qc-foot .fp-file { flex: 1; width: auto; min-width: 0; }
+  .qc--sheet .qc-foot { padding-bottom: 12px; }
   .fp.pp--sheet { padding: 0; display: flex; flex-direction: column; }
   .fp.pp--sheet .fp-scroll { padding: 0 14px 6px; }
   .fp.pp--sheet .fp-foot { padding: 10px 14px 14px; }
@@ -2875,7 +2904,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-file-ready';
+  const BUILD_STAMP = '2026-12-20-d4';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3399,8 +3428,14 @@
   // owning this markup itself; capture.html's reduced nav renders through
   // the exact same function, fed a shorter item list (item 7). Every call
   // site below (shellNavRail, ensureFramedShell's .dmn-rail) is unchanged.
+  // Polish Batch D4 — Capture joins the rail (desktop) and the mobile
+  // bottom bar, app-wide, since the Inbox header's Capture slot becomes
+  // + New Note / + New Task. Appended here rather than in js/navRail.js,
+  // which sealed Capture shares. The item reuses Capture's own entry.
   function renderNavRailInner() {
-    return RenitaNavRail.renderNavRailHTML(RenitaNavRail.FULL_NAV_ITEMS);
+    const cap = RenitaNavRail.CAPTURE_NAV_ITEMS.find((i) => i.route === 'capture');
+    const items = cap ? [...RenitaNavRail.FULL_NAV_ITEMS, cap] : RenitaNavRail.FULL_NAV_ITEMS;
+    return RenitaNavRail.renderNavRailHTML(items);
   }
 
   const inboxPill = document.getElementById('inboxPill');
@@ -3420,6 +3455,17 @@
   // calling it here, before its textual definition, is safe.
   const shellTopbarCapture = document.getElementById('shellTopbarCapture');
   if (shellTopbarCapture) shellTopbarCapture.innerHTML = renderCaptureAffordance();
+  // Polish Batch D4 — on the Inbox (the only .shell screen) the slot holds
+  // + New Note / + New Task, following the Notes/Tasks toggle; paintTriage
+  // keeps it in step (paintInboxQuickCreateButton).
+  if (shellTopbarCapture) {
+    shellTopbarCapture.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-qc-open]');
+      if (!b) return;
+      e.preventDefault();
+      openQuickCreate(b.dataset.qcOpen);
+    });
+  }
   document.querySelectorAll('[data-nav-build-stamp]').forEach((el) => { el.textContent = BUILD_STAMP; });
 
   async function refreshInboxCount() {
@@ -5912,6 +5958,7 @@
   // room the chip row gets, differs by viewport width.
   function paintTriage() {
     if (!triageContainer) return;
+    paintInboxQuickCreateButton();
     const prevStack = triageContainer.querySelector('.tg-stack');
     let stackScrollTop = prevStack ? prevStack.scrollTop : 0;
     let containerScrollTop = triageContainer.scrollTop;
@@ -7692,6 +7739,625 @@
     paintAll();
     if (isDesktop) input.focus({ preventScroll: true });
     loadHome('project');
+    return controller;
+  }
+
+  // ==========================================================================
+  // Polish Batch D4 — Inbox quick-create (+ New Note / + New Task).
+  // A named Inbox-only exception to "Capture is one treatment app-wide": on
+  // the Inbox the header's Capture slot becomes this contextual button
+  // (Capture itself moves into the rail and the mobile bottom bar).
+  // Save rule, shared with filing (fileNote / fileRecordToProject):
+  //   Note with a Project or Collection, or Domain + Revisit -> Active.
+  //   Task with a real project (not a domain's Inbox/Admin)  -> Not Started.
+  //   Anything else -> Status Inbox, into its bin.
+  // One create call carries every property; Undo archives the new record.
+  // ==========================================================================
+  // Mirrors js/config.js TYPE_PREFIXES (Backend §11 titler). Notion's Type
+  // options are emoji-suffixed ("Idea 💡"), so names are matched bare.
+  const TYPE_PREFIXES = {
+    Dream: 'DRM', Sermon: 'SRM', Prayer: 'PRY', Download: 'DWL',
+    Thought: 'THT', 'Prophetic Word': 'PRW', Quote: 'QOT', Reminder: 'RMD',
+    Idea: 'IDA', Virtual: 'VRT', Study: 'STD', 'One on One': 'ONO',
+    Convo: 'CNV', Teaching: 'TCH', Reflection: 'RFL', Podcast: 'POD',
+  };
+  function typeBaseName(name) {
+    return (name || '').replace(/[^\p{L}\p{N}\s]/gu, '').replace(/\s+/g, ' ').trim();
+  }
+  // Same cascade as Capture (js/parse.js): Dream -> "DRM | MMDDYY"; a typed
+  // title keeps its Type prefix (never doubled); else "{PREFIX} | snippet"
+  // (first five words); untyped -> the snippet; nothing -> "Untitled".
+  function quickCreateNoteTitle(title, types, body) {
+    const bases = types.map(typeBaseName);
+    if (bases.includes('Dream')) {
+      const [y, m, d] = todayIsoLocal().split('-');
+      return `DRM | ${m}${d}${y.slice(-2)}`;
+    }
+    const first = bases.find((n) => TYPE_PREFIXES[n]);
+    const prefix = first ? TYPE_PREFIXES[first] : null;
+    const t = (title || '').trim();
+    if (t) return prefix && !t.toUpperCase().startsWith(`${prefix} |`) ? `${prefix} | ${t}` : t;
+    const words = (body || '').split(/\s+/).filter(Boolean);
+    const snippet = words.length ? `${words.slice(0, 5).join(' ')}${words.length > 5 ? '…' : ''}` : '';
+    return prefix && snippet ? `${prefix} | ${snippet}` : (snippet || 'Untitled');
+  }
+  // Each body line becomes a paragraph block (blank edges dropped; a long
+  // line is split at Notion's 2000-character rich-text limit).
+  function quickCreateBodyBlocks(body) {
+    const lines = (body || '').replace(/\r/g, '').split('\n');
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    return lines.map((line) => {
+      const parts = [];
+      for (let i = 0; i < line.length; i += 2000) parts.push({ type: 'text', text: { content: line.slice(i, i + 2000) } });
+      return { object: 'block', type: 'paragraph', paragraph: { rich_text: parts } };
+    });
+  }
+
+  function renderQuickCreateButton(kind) {
+    return `<button type="button" class="dmn-capture" data-qc-open="${kind}">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+      ${kind === 'task' ? 'New Task' : 'New Note'}
+    </button>`;
+  }
+  function paintInboxQuickCreateButton() {
+    if (!shellTopbarCapture) return;
+    const kind = triageState.track === 'tasks' ? 'task' : 'note';
+    if (shellTopbarCapture.dataset.qc === kind) return;
+    shellTopbarCapture.dataset.qc = kind;
+    shellTopbarCapture.innerHTML = renderQuickCreateButton(kind);
+  }
+
+  // Reloads the Inbox in place (same track, bin and scroll) after a create
+  // or its Undo, without the "Loading Inbox…" flash; counts refresh too.
+  async function refreshInboxAfterQuickCreate() {
+    refreshInboxCount();
+    if (currentRoute() !== 'inbox' || !triageContainer || !triageState.data) return;
+    stashTriageReturnState();
+    const r = triageReturnState;
+    triageReturnState = null;
+    try {
+      triageState.data = await loadTriageData();
+      if (r && !applyTriageReturnState(r)) {
+        triageState.openBin = null;
+        triageState.openBinMeta = null;
+        triageState.pinnedIds = [];
+      }
+    } catch (err) {
+      console.error('Inbox reload after quick-create failed', err);
+    }
+    if (currentRoute() === 'inbox') paintTriage();
+  }
+
+  let activeQuickCreate = null;
+  function openQuickCreate(kind) {
+    if (activeQuickCreate) activeQuickCreate.close();
+    if (activeProjectPicker) activeProjectPicker.close();
+    const isNote = kind !== 'task';
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+    const state = {
+      home: 'project', query: '', highlight: 0, lists: { project: null, collection: null }, error: null, creating: false,
+      selected: { project: null, collection: null }, domainId: null, types: [],
+      revisit: null, rvMode: null, rvYear: null,
+      due: null, priority: null, priorityOptions: null, people: [], peopleQuery: '',
+      saving: false, saveError: null, closed: false,
+    };
+    const typeOptions = isNote ? ((triageState.data && triageState.data.typeOptions) || []) : [];
+    const root = document.createElement('div');
+    root.className = `qc ${isDesktop ? 'qc--panel' : 'qc--sheet'}`;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-modal', 'true');
+    root.setAttribute('aria-label', isNote ? 'New note' : 'New task');
+    const homeSec = `
+      <div class="fp-sec qc-home">
+        <div class="fp-label">${isNote ? 'Home' : 'Project'} <span class="fp-opt">optional</span></div>
+        ${isNote ? `<div class="fp-seg" role="group" aria-label="Home">
+          <button type="button" data-qc-home="project">Project</button>
+          <button type="button" data-qc-home="collection">Collection</button>
+        </div>` : ''}
+        <div class="pp-search"><input type="text" class="pp-input" autocomplete="off" spellcheck="false"></div>
+        <div class="pp-list fp-list" role="listbox"></div>
+      </div>`;
+    root.innerHTML = `
+      <div class="qc-head">
+        <span class="qc-heading">${isNote ? 'New note' : 'New task'}</span>
+        <button type="button" class="qc-x" data-qc-cancel aria-label="Cancel">×</button>
+      </div>
+      <div class="qc-scroll">
+        <input type="text" class="qc-name" data-qc-title autocomplete="off" placeholder="${isNote ? 'Title (optional, auto-titled if empty)' : 'Task title'}" aria-label="${isNote ? 'Title' : 'Task title'}">
+        ${isNote ? `
+          <div class="fp-sec qc-type"></div>
+          <div class="fp-sec qc-domain"></div>
+          ${homeSec}
+          <div class="fp-sec"><div class="fp-label">Body <span class="fp-opt">optional</span></div><textarea class="qc-body" data-qc-body rows="4" aria-label="Body"></textarea></div>
+          <div class="fp-sec qc-revisit"></div>` : `
+          ${homeSec}
+          <div class="fp-sec qc-domain"></div>
+          <div class="fp-sec"><div class="fp-label">Due date <span class="fp-opt">optional</span></div><input type="date" class="qc-date" data-qc-due aria-label="Due date"></div>
+          <div class="fp-sec qc-priority"></div>
+          <div class="fp-sec qc-people"></div>`}
+        <div class="qc-err" hidden></div>
+      </div>
+      <div class="qc-foot">
+        <button type="button" class="qc-full" data-qc-full>Open full ↗</button>
+        <button type="button" class="fp-file" data-qc-save></button>
+      </div>`;
+    const titleEl = root.querySelector('[data-qc-title]');
+    const bodyEl = root.querySelector('[data-qc-body]');
+    const input = root.querySelector('.pp-input');
+    const listEl = root.querySelector('.fp-list');
+    const typeEl = root.querySelector('.qc-type');
+    const domainEl = root.querySelector('.qc-domain');
+    const revisitEl = root.querySelector('.qc-revisit');
+    const priorityEl = root.querySelector('.qc-priority');
+    const peopleEl = root.querySelector('.qc-people');
+    const errEl = root.querySelector('.qc-err');
+    const saveBtn = root.querySelector('[data-qc-save]');
+    const fullBtn = root.querySelector('[data-qc-full]');
+    let rows = [];
+    let pickable = [];
+    const itemOf = (row) => (row.kind === 'project' ? row.project : row.item);
+    const homeItem = () => state.selected[state.home];
+
+    function rowHtml(row) {
+      if (row.kind === 'eyebrow') return `<div class="pp-eyebrow">${escapeHtml(row.text)}</div>`;
+      if (row.kind === 'divider') return '<div class="pp-divider"></div>';
+      if (row.kind === 'group') return `<div class="pp-group-head">${pickerDomainChipHtml(row.code)}</div>`;
+      if (row.kind === 'note') return `<div class="pp-note">${escapeHtml(row.text)}</div>`;
+      const idx = pickable.indexOf(row);
+      const hl = idx === state.highlight ? ' hl' : '';
+      if (row.kind === 'create') {
+        return `<div class="pp-row pp-row--create${hl}" role="option" data-pp-idx="${idx}"><span class="pp-row-name">+ Create "${escapeHtml(row.name)}"</span></div>`;
+      }
+      const it = itemOf(row);
+      const sel = homeItem();
+      const on = sel && normalizeDbId(sel.id) === normalizeDbId(it.id);
+      const check = `<span class="fp-check" aria-hidden="true">${on ? '✓' : ''}</span>`;
+      if (row.kind === 'item') {
+        return `<div class="pp-row${hl}${on ? ' on' : ''}" role="option" aria-selected="${!!on}" data-pp-idx="${idx}" title="${escapeHtml(it.name)}">${check}<span class="pp-row-name">${escapeHtml(it.name)}</span></div>`;
+      }
+      const name = row.inGroup && it.isCatchAll ? 'Inbox/Admin' : it.name;
+      const status = it.isCatchAll ? '' : it.statusLabel;
+      const chip = row.showDomain ? pickerDomainChipHtml(it.domainCode) : '';
+      return `<div class="pp-row${hl}${on ? ' on' : ''}" role="option" aria-selected="${!!on}" data-pp-idx="${idx}" title="${escapeHtml(it.name)}">${check}<span class="pp-row-name">${escapeHtml(name)}</span>${chip}<span class="pp-row-status">${escapeHtml(status || '')}</span></div>`;
+    }
+    function paintList() {
+      const list = state.lists[state.home];
+      const noun = state.home === 'project' ? 'projects' : 'collections';
+      if (state.creating) { listEl.innerHTML = '<div class="pp-note">Creating…</div>'; return; }
+      if (state.error) { listEl.innerHTML = `<div class="pp-note pp-note--error">${escapeHtml(state.error)}</div>`; return; }
+      if (!list) { listEl.innerHTML = `<div class="pp-note">Loading ${noun}…</div>`; return; }
+      rows = state.home === 'project' ? buildProjectPickerRows(list, state.query) : buildCollectionPickerRows(list, state.query);
+      pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'item' || r.kind === 'create');
+      if (state.highlight >= pickable.length) state.highlight = Math.max(0, pickable.length - 1);
+      listEl.innerHTML = rows.map(rowHtml).join('');
+    }
+    function paintSeg() {
+      root.querySelectorAll('[data-qc-home]').forEach((b) => b.classList.toggle('on', b.dataset.qcHome === state.home));
+      const ph = state.home === 'project' ? 'Find or create a project…' : 'Find or create a collection…';
+      input.placeholder = ph;
+      input.setAttribute('aria-label', ph);
+    }
+    function paintType() {
+      if (!typeEl) return;
+      const chips = typeOptions.map((name) => {
+        const on = state.types.includes(name);
+        return `<button type="button" class="fp-rchip${on ? ' on' : ''}" data-qc-type="${escapeHtml(name)}" aria-pressed="${on}">${escapeHtml(name)}</button>`;
+      }).join('');
+      typeEl.innerHTML = `<div class="fp-label">Type <span class="fp-opt">optional</span></div><div class="qc-tchips">${chips || '<span class="fp-hint">No Type options found.</span>'}</div>`;
+    }
+    function paintDomain() {
+      const p = state.home === 'project' ? state.selected.project : null;
+      if (p) {
+        const meta = domainMetaById(p.domainId);
+        domainEl.innerHTML = `<div class="fp-label">Domain</div><div class="fp-hint">${meta
+          ? `${pickerDomainChipHtml(meta.code)} <span>from the project</span>`
+          : '<span>The project has no domain.</span>'}</div>`;
+        return;
+      }
+      const chips = DOMAIN_META.map((d) => {
+        const on = state.domainId && normalizeDbId(state.domainId) === normalizeDbId(d.pageId);
+        return `<button type="button" class="fp-dchip${on ? ' on' : ''}" data-qc-domain="${d.pageId}" style="background:${d.fill};color:${d.text};" aria-pressed="${!!on}">${escapeHtml(d.code)}</button>`;
+      }).join('');
+      const hint = !isNote && state.domainId ? `<div class="fp-hint" style="margin-top:8px;"><span>Goes to ${escapeHtml(domainMetaById(state.domainId).code)} · Inbox/Admin</span></div>` : '';
+      domainEl.innerHTML = `<div class="fp-label">Domain <span class="fp-opt">${isNote ? 'optional' : 'or pick a domain'}</span></div><div class="fp-dchips">${chips}</div>${hint}`;
+    }
+    function paintRevisit() {
+      if (!revisitEl) return;
+      const today = todayIsoLocal();
+      const nw = revisitDates.nextWeek(today);
+      const nm = revisitDates.nextMonth(today);
+      const v = state.revisit;
+      const chip = (label, attrs, on) => `<button type="button" class="fp-rchip${on ? ' on' : ''}" ${attrs}>${label}</button>`;
+      let extra = '';
+      if (state.rvMode === 'month') extra = `<div class="fp-rv-extra">${revisitMonthGridHtml(state.rvYear || Number(nm.slice(0, 4)), v, 'qcr')}</div>`;
+      else if (state.rvMode === 'date') {
+        const t = revisitDates.parse(today);
+        const tomorrow = revisitDates.fromDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1));
+        extra = `<div class="fp-rv-extra"><input type="date" class="tg-pop-date" data-qcr-date min="${tomorrow}" value="${v || ''}"></div>`;
+      }
+      revisitEl.innerHTML = `
+        <div class="fp-label">Revisit <span class="fp-opt">optional</span></div>
+        <div class="fp-rchips">
+          ${chip('None', 'data-qcr-none', !v && !state.rvMode)}
+          ${chip(`Next week <span class="rv-hint">${escapeHtml(formatDate(nw, { year: 'auto' }))}</span>`, `data-qcr-pick="${nw}"`, v === nw && !state.rvMode)}
+          ${chip(`Next month <span class="rv-hint">${escapeHtml(formatDate(nm, { year: 'auto' }))}</span>`, `data-qcr-pick="${nm}"`, v === nm && v !== nw && !state.rvMode)}
+          ${chip('Pick month', 'data-qcr-mode="month"', state.rvMode === 'month')}
+          ${chip('Pick date', 'data-qcr-mode="date"', state.rvMode === 'date')}
+        </div>
+        ${extra}
+        ${v ? `<div class="rv-confirm-line fp-rv-line">${escapeHtml(revisitDates.confirmLine(v))}</div>` : ''}`;
+    }
+    function paintPriority() {
+      if (!priorityEl) return;
+      if (state.priorityOptions && !state.priorityOptions.length) { priorityEl.hidden = true; return; }
+      const opts = state.priorityOptions || [];
+      const chips = opts.map((name) => `<button type="button" class="fp-rchip${state.priority === name ? ' on' : ''}" data-qc-priority="${escapeHtml(name)}" aria-pressed="${state.priority === name}">${escapeHtml(name)}</button>`).join('');
+      priorityEl.innerHTML = `<div class="fp-label">Priority <span class="fp-opt">optional</span></div><div class="fp-rchips">${state.priorityOptions ? chips : '<span class="fp-hint">Loading…</span>'}</div>`;
+    }
+    function paintPeople(keepFocus) {
+      if (!peopleEl) return;
+      const pool = pfeLookupPool(CONFIG.DB.PEOPLE);
+      const q = state.peopleQuery.trim().toLowerCase();
+      const chosen = new Set(state.people.map((p) => normalizeDbId(p.id)));
+      const matches = pool && q ? pool.filter((p) => !chosen.has(normalizeDbId(p.id)) && p.name.toLowerCase().includes(q)).slice(0, 6) : [];
+      const sel = state.people.map((p) => `<button type="button" class="qc-person" data-qc-person-remove="${p.id}" aria-label="Remove ${escapeHtml(p.name)}">${escapeHtml(p.name)}<span aria-hidden="true">×</span></button>`).join('');
+      const list = q ? (!pool ? '<div class="pp-note">Loading people…</div>'
+        : (matches.length ? matches.map((p) => `<div class="pp-row" role="option" data-qc-person="${p.id}"><span class="pp-row-name">${escapeHtml(p.name)}</span></div>`).join('') : '<div class="pp-note">No match.</div>')) : '';
+      const hadFocus = keepFocus && document.activeElement && document.activeElement.matches('[data-qc-people-q]');
+      const caret = hadFocus ? document.activeElement.selectionStart : null;
+      peopleEl.innerHTML = `<div class="fp-label">People <span class="fp-opt">optional</span></div>
+        ${sel ? `<div class="qc-people-sel">${sel}</div>` : ''}
+        <div class="pp-search"><input type="text" class="pp-input" data-qc-people-q autocomplete="off" spellcheck="false" placeholder="Find a person…" aria-label="Find a person" value="${escapeHtml(state.peopleQuery)}"></div>
+        ${list ? `<div class="pp-list">${list}</div>` : ''}`;
+      if (hadFocus) {
+        const qi = peopleEl.querySelector('[data-qc-people-q]');
+        qi.focus({ preventScroll: true });
+        if (caret != null) qi.setSelectionRange(caret, caret);
+      }
+    }
+
+    // What Save will do, per the shared filing rule.
+    function plan() {
+      if (isNote) {
+        const item = homeItem();
+        if (item) return { filed: true, label: item.name, home: { kind: state.home, item } };
+        const meta = state.domainId ? domainMetaById(state.domainId) : null;
+        if (meta && state.revisit) return { filed: true, label: meta.code, home: null };
+        return { filed: false, label: 'Inbox', home: null };
+      }
+      const p = state.selected.project;
+      if (p && !p.isCatchAll) return { filed: true, label: p.name, projectId: p.id };
+      if (p) return { filed: false, label: 'Inbox', projectId: p.id };
+      const meta = state.domainId ? domainMetaById(state.domainId) : null;
+      return { filed: false, label: 'Inbox', projectId: meta ? meta.catchAllProjectId : null };
+    }
+    function canSave() {
+      if (state.saving || state.creating) return false;
+      return isNote ? true : !!titleEl.value.trim();
+    }
+    function paintFoot() {
+      const pl = plan();
+      saveBtn.disabled = !canSave();
+      fullBtn.disabled = !canSave();
+      let label;
+      if (state.saving) label = 'Saving…';
+      else if (!isNote && !titleEl.value.trim()) label = 'Add a title';
+      else if (pl.filed) label = isNote ? `File to ${pl.label}` : `Add to ${pl.label}`;
+      else label = 'Add to Inbox';
+      saveBtn.innerHTML = `${pl.filed && !state.saving ? FILE_SVG : ''}<span>${escapeHtml(label)}</span>`;
+      errEl.hidden = !state.saveError;
+      errEl.textContent = state.saveError || '';
+    }
+    function paintAll() { paintSeg(); paintType(); paintDomain(); paintList(); paintRevisit(); paintPriority(); paintPeople(); paintFoot(); }
+
+    function moveHighlight(delta) {
+      if (!pickable.length) return;
+      state.highlight = (state.highlight + delta + pickable.length) % pickable.length;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      const el = listEl.querySelector(`[data-pp-idx="${state.highlight}"]`);
+      if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'nearest' }); }
+    }
+    async function activate(idx) {
+      const row = pickable[idx];
+      if (!row || state.creating) return;
+      if (row.kind !== 'create') {
+        const it = itemOf(row);
+        const cur = homeItem();
+        // Tapping the selected row clears it — Home is optional here.
+        state.selected[state.home] = cur && normalizeDbId(cur.id) === normalizeDbId(it.id) ? null : it;
+        if (state.selected[state.home] && isNote) state.selected[state.home === 'project' ? 'collection' : 'project'] = null;
+        paintList(); paintDomain(); paintFoot();
+        return;
+      }
+      state.creating = true;
+      paintList(); paintFoot();
+      try {
+        let created;
+        if (state.home === 'project') {
+          created = await pickerCreateProject(row.name, state.domainId || null, state.lists.project);
+          state.lists.project = projectPickerCache ? projectPickerCache.list : [...state.lists.project, created];
+        } else {
+          const entry = await pfeCreateAndLink(CONFIG.DB.COLLECTIONS, row.name);
+          created = { id: entry.id, name: entry.name, lastEditedTime: new Date().toISOString(), created: true };
+          state.lists.collection = [...(state.lists.collection || []), created];
+          collectionPickerCache = Promise.resolve(state.lists.collection);
+        }
+        state.creating = false;
+        state.selected[state.home] = created;
+        if (isNote) state.selected[state.home === 'project' ? 'collection' : 'project'] = null;
+        state.query = '';
+        input.value = '';
+        paintList(); paintDomain(); paintFoot();
+      } catch (err) {
+        console.error('Quick-create home create failed', err);
+        state.creating = false;
+        state.error = err.message || `Could not create the ${state.home}. Try again.`;
+        paintList(); paintFoot();
+        setTimeout(() => { if (!state.closed) { state.error = null; paintList(); } }, 3500);
+      }
+    }
+    function loadHome(kind) {
+      if (state.lists[kind]) return;
+      const p = kind === 'project' ? getProjectPickerProjects() : getCollectionPickerList();
+      p.then((list) => { if (state.closed) return; state.lists[kind] = list; if (state.home === kind) paintList(); })
+        .catch((err) => {
+          console.error('Quick-create load failed', err);
+          if (state.closed) return;
+          state.error = err.message || `Could not load ${kind === 'project' ? 'projects' : 'collections'}.`;
+          if (state.home === kind) paintList();
+        });
+    }
+
+    async function buildNoteProps(pl) {
+      const db = CONFIG.DB.NOTES;
+      const [titleProp, statusSchema, dp] = await Promise.all([
+        titlePropertyName(db), getStatusSchema(db),
+        (triageState.data && triageState.data.notesDomainProp) || getNotesDomainProp(db),
+      ]);
+      const status = pl.filed
+        ? await resolveOptionValue(db, statusSchema.name, CONFIG.NOTE_STATUS_PROCESSED)
+        : (await getInboxStatusFilter(db)).value;
+      const body = bodyEl.value;
+      const props = {
+        ...titlePropertyPatch(titleProp, quickCreateNoteTitle(titleEl.value, state.types, body)),
+        ...statusPropertyPatch(statusSchema.name, status),
+        ...datePropertyPatch(CONFIG.NOTES_PROP.DATE, todayIsoLocal()),
+      };
+      if (state.types.length) Object.assign(props, multiSelectPropertyPatch(CONFIG.NOTES_PROP.TYPE, state.types));
+      if (pl.home) {
+        const prop = pl.home.kind === 'project'
+          ? (triageState.data && triageState.data.schema.notesProjectsProp) || await relationPropertyName(db, CONFIG.DB.PROJECTS)
+          : await relationPropertyName(db, CONFIG.DB.COLLECTIONS);
+        if (!prop) throw new Error(`No ${pl.home.kind === 'project' ? 'Projects' : 'Collections'} relation found on Notes.`);
+        props[prop] = { relation: [{ id: pl.home.item.id }] };
+      }
+      // Domain follows a chosen project; otherwise the picked chip is written.
+      if (state.domainId && !(pl.home && pl.home.kind === 'project')) {
+        if (!dp) throw new Error('No Domain property found on Notes.');
+        if (dp.type === 'relation') props[dp.name] = { relation: [{ id: state.domainId }] };
+        else {
+          const meta = domainMetaById(state.domainId);
+          Object.assign(props, selectPropertyPatch(dp.name, await resolveOptionValue(db, dp.name, meta ? meta.code : '')));
+        }
+      }
+      if (state.revisit) {
+        const rp = await getDatePropByKeyword(db, 'revisit');
+        if (!rp) throw new Error('No Revisit date property found on Notes.');
+        Object.assign(props, datePropertyPatch(rp, state.revisit));
+      }
+      return { props, children: quickCreateBodyBlocks(body) };
+    }
+    async function buildTaskProps(pl) {
+      const db = CONFIG.DB.TASKS;
+      const [titleProp, statusSchema] = await Promise.all([titlePropertyName(db), getStatusSchema(db)]);
+      const status = pl.filed
+        ? await resolveOptionValue(db, statusSchema.name, CONFIG.TASK_STATUS_PROCESSED)
+        : (await getInboxStatusFilter(db)).value;
+      const props = {
+        ...titlePropertyPatch(titleProp, titleEl.value.trim()),
+        ...statusPropertyPatch(statusSchema.name, status),
+      };
+      if (pl.projectId) {
+        const prop = (triageState.data && triageState.data.schema.tasksProjectsProp) || await relationPropertyName(db, CONFIG.DB.PROJECTS);
+        if (!prop) throw new Error('No Projects relation found on Tasks.');
+        props[prop] = { relation: [{ id: pl.projectId }] };
+      }
+      if (state.due) {
+        const dueProp = await getDatePropByKeyword(db, 'due');
+        if (!dueProp) throw new Error('No Due Date property found on Tasks.');
+        Object.assign(props, datePropertyPatch(dueProp, state.due));
+      }
+      if (state.priority) {
+        const pp = await getTasksPriorityProp(db);
+        Object.assign(props, selectPropertyPatch(pp, await resolveOptionValue(db, pp, state.priority)));
+      }
+      if (state.people.length) {
+        const peopleProp = await relationPropertyName(db, CONFIG.DB.PEOPLE);
+        if (!peopleProp) throw new Error('No People relation found on Tasks.');
+        props[peopleProp] = { relation: state.people.map((p) => ({ id: p.id })) };
+      }
+      return { props, children: [] };
+    }
+
+    async function save(openFull) {
+      if (!canSave()) return;
+      const pl = plan();
+      state.saving = true;
+      state.saveError = null;
+      paintFoot();
+      let page;
+      try {
+        const { props, children } = isNote ? await buildNoteProps(pl) : await buildTaskProps(pl);
+        page = await createEntityPage(isNote ? CONFIG.DB.NOTES : CONFIG.DB.TASKS, props, children);
+      } catch (err) {
+        console.error('Quick-create save failed', err);
+        state.saving = false;
+        state.saveError = `${err.message || 'Could not save.'} Nothing was created.`;
+        paintFoot();
+        return;
+      }
+      if (pl.home && pl.home.kind === 'collection') recordRecentCollection(pl.home.item.id);
+      close();
+      const id = page.id;
+      const msg = pl.filed
+        ? (isNote ? `Note filed to ${pl.label}` : `Task added to ${pl.label}`)
+        : 'Added to Inbox';
+      showAppUndo(msg, async () => {
+        try {
+          await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { archived: true } });
+          evictDeletedNote(id, { skipWeeklyReview: true });
+          if (weeklyReviewState.base) weeklyReviewState.base = null;
+          if (location.hash.includes(id)) location.hash = '#/inbox';
+          else refreshInboxAfterQuickCreate();
+        } catch (err) {
+          console.error('Quick-create undo failed', err);
+          showAppUndo('Could not undo. Try again from the record.', null);
+        }
+      });
+      findIndexPromise = null;
+      if (weeklyReviewState.base) weeklyReviewState.base = null;
+      if (openFull) location.hash = isNote ? `#/compose/${id}` : `#/task/${id}`;
+      else refreshInboxAfterQuickCreate();
+    }
+
+    // --- Events
+    titleEl.addEventListener('input', () => { if (!isNote) paintFoot(); });
+    if (bodyEl) {
+      bodyEl.addEventListener('input', () => {
+        bodyEl.style.height = 'auto';
+        bodyEl.style.height = `${bodyEl.scrollHeight + 2}px`;
+      });
+    }
+    input.addEventListener('input', () => { state.query = input.value; state.highlight = 0; paintList(); listEl.scrollTop = 0; });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveHighlight(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveHighlight(-1); }
+      else if (e.key === 'Enter' && !(e.metaKey || e.ctrlKey)) { e.preventDefault(); activate(state.highlight); }
+    });
+    root.addEventListener('input', (e) => {
+      if (e.target.matches('[data-qc-people-q]')) {
+        state.peopleQuery = e.target.value;
+        paintPeople(true);
+      }
+    });
+    root.addEventListener('focusin', (e) => {
+      if (e.target.matches('[data-qc-people-q]') && !pfeLookupPool(CONFIG.DB.PEOPLE)) {
+        ensurePfeLookupLoaded(CONFIG.DB.PEOPLE).then(() => { if (!state.closed) paintPeople(true); }).catch((err) => console.error('People load failed', err));
+      }
+    });
+    root.addEventListener('change', (e) => {
+      if (e.target.matches('[data-qcr-date]')) { state.revisit = e.target.value || null; paintRevisit(); paintFoot(); }
+      if (e.target.matches('[data-qc-due]')) state.due = e.target.value || null;
+    });
+    root.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(false); }
+    });
+    root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = e.target;
+      if (t.closest('[data-qc-cancel]')) { close(); return; }
+      if (t.closest('[data-qc-save]')) { save(false); return; }
+      if (t.closest('[data-qc-full]')) { save(true); return; }
+      const rowEl = t.closest('[data-pp-idx]');
+      if (rowEl && listEl.contains(rowEl)) { activate(Number(rowEl.dataset.ppIdx)); return; }
+      const homeBtn = t.closest('[data-qc-home]');
+      if (homeBtn) {
+        state.home = homeBtn.dataset.qcHome;
+        state.query = ''; input.value = ''; state.highlight = 0; state.error = null;
+        loadHome(state.home);
+        paintSeg(); paintList(); paintDomain(); paintFoot();
+        return;
+      }
+      const typeBtn = t.closest('[data-qc-type]');
+      if (typeBtn) {
+        const name = typeBtn.dataset.qcType;
+        state.types = state.types.includes(name) ? state.types.filter((n) => n !== name) : typeOptions.filter((n) => n === name || state.types.includes(n));
+        paintType();
+        return;
+      }
+      const dBtn = t.closest('[data-qc-domain]');
+      if (dBtn) {
+        const id = dBtn.dataset.qcDomain;
+        state.domainId = state.domainId && normalizeDbId(state.domainId) === normalizeDbId(id) ? null : id;
+        paintDomain(); paintFoot();
+        return;
+      }
+      const priBtn = t.closest('[data-qc-priority]');
+      if (priBtn) { state.priority = state.priority === priBtn.dataset.qcPriority ? null : priBtn.dataset.qcPriority; paintPriority(); return; }
+      const personRow = t.closest('[data-qc-person]');
+      if (personRow) {
+        const p = (pfeLookupPool(CONFIG.DB.PEOPLE) || []).find((x) => x.id === personRow.dataset.qcPerson);
+        if (p) state.people.push(p);
+        state.peopleQuery = '';
+        paintPeople();
+        const qi = peopleEl.querySelector('[data-qc-people-q]');
+        if (qi) qi.focus({ preventScroll: true });
+        return;
+      }
+      const personRm = t.closest('[data-qc-person-remove]');
+      if (personRm) { state.people = state.people.filter((p) => p.id !== personRm.dataset.qcPersonRemove); paintPeople(); return; }
+      if (t.closest('[data-qcr-none]')) { state.revisit = null; state.rvMode = null; paintRevisit(); paintFoot(); return; }
+      const rvPick = t.closest('[data-qcr-pick]');
+      if (rvPick && !rvPick.disabled) {
+        state.revisit = rvPick.dataset.qcrPick;
+        if (!rvPick.classList.contains('rv-month')) state.rvMode = null;
+        paintRevisit(); paintFoot();
+        return;
+      }
+      const rvMode = t.closest('[data-qcr-mode]');
+      if (rvMode) { state.rvMode = state.rvMode === rvMode.dataset.qcrMode ? null : rvMode.dataset.qcrMode; state.revisit = null; paintRevisit(); paintFoot(); return; }
+      const rvYear = t.closest('[data-qcr-year]');
+      if (rvYear && !rvYear.disabled) { state.rvYear = Number(rvYear.dataset.qcrYear); paintRevisit(); }
+    });
+    root.addEventListener('pointerdown', (e) => e.stopPropagation());
+    listEl.addEventListener('mousemove', (e) => {
+      const rowEl = e.target.closest('[data-pp-idx]');
+      if (!rowEl) return;
+      const idx = Number(rowEl.dataset.ppIdx);
+      if (idx === state.highlight) return;
+      state.highlight = idx;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      rowEl.classList.add('hl');
+    });
+
+    let scrim = null;
+    let sheet = null;
+    function onDocKeyDown(e) {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
+    }
+    function close() {
+      if (state.closed) return;
+      state.closed = true;
+      document.removeEventListener('keydown', onDocKeyDown, true);
+      if (sheet) sheet.close();
+      else { root.remove(); if (scrim) scrim.remove(); }
+      if (activeQuickCreate === controller) activeQuickCreate = null;
+    }
+    const controller = { el: root, close };
+    activeQuickCreate = controller;
+    if (isDesktop) {
+      scrim = document.createElement('div');
+      scrim.className = 'qc-scrim';
+      scrim.addEventListener('click', (e) => { e.stopPropagation(); close(); });
+      scrim.addEventListener('pointerdown', (e) => e.stopPropagation());
+      document.body.append(scrim, root);
+    } else {
+      sheet = openSheet(root, { onDismiss: close });
+    }
+    document.addEventListener('keydown', onDocKeyDown, true);
+    paintAll();
+    titleEl.focus({ preventScroll: true });
+    loadHome('project');
+    if (!isNote) {
+      (async () => {
+        const pp = await getTasksPriorityProp(CONFIG.DB.TASKS);
+        if (!pp) return [];
+        const sc = await getSchema(CONFIG.DB.TASKS);
+        return ((sc.properties[pp] || {}).select || {}).options ? sc.properties[pp].select.options.map((o) => o.name) : [];
+      })().then((names) => { if (state.closed) return; state.priorityOptions = names; paintPriority(); })
+        .catch((err) => { console.error('Priority options failed', err); if (!state.closed) { state.priorityOptions = []; paintPriority(); } });
+    }
     return controller;
   }
 
