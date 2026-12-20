@@ -2837,6 +2837,18 @@
   .qc-full:disabled { opacity: .45; cursor: default; }
   .qc-foot .fp-file { flex: 1; width: auto; min-width: 0; }
   .qc--sheet .qc-foot { padding-bottom: 12px; }
+  /* js/grammar.js — Capture's instruction coloring for app fields: a
+     backdrop mirrors the field's text and colors each token (green =
+     recognized, amber = new); the field's own glyphs go transparent. */
+  .gm-wrap { position: relative; display: block; }
+  .gm-hl { position: absolute; z-index: 0; box-sizing: border-box; margin: 0; border: none; overflow: hidden; pointer-events: none; color: var(--text); white-space: pre-wrap; overflow-wrap: break-word; word-wrap: break-word; }
+  .gm-hl--line { white-space: pre; overflow-wrap: normal; word-wrap: normal; }
+  .gm-field { position: relative; z-index: 1; background: transparent !important; color: transparent; -webkit-text-fill-color: transparent; caret-color: var(--text); }
+  .gm-field::placeholder { color: oklch(0.7 0.012 75); -webkit-text-fill-color: oklch(0.7 0.012 75); }
+  .gm-field::selection { background: rgba(42, 52, 8, .18); }
+  .gm-mark { color: inherit; padding: 0; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .gm-mark--ok { background: #D9E5BA; box-shadow: 0 0 0 2px #D9E5BA; }
+  .gm-mark--new { background: #F4DDAE; box-shadow: 0 0 0 2px #F4DDAE; }
   .fp.pp--sheet { padding: 0; display: flex; flex-direction: column; }
   .fp.pp--sheet .fp-scroll { padding: 0 14px 6px; }
   .fp.pp--sheet .fp-foot { padding: 10px 14px 14px; }
@@ -2899,12 +2911,13 @@
      doesn't turn this file into an ES-module tree (see the <style> block's
      comment on why that matters here). -->
 <script src="./js/navRail.js"></script>
+<script src="./js/grammar.js"></script>
 <script>
 (() => {
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d4-dream';
+  const BUILD_STAMP = '2026-12-20-d4-type';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -7964,7 +7977,7 @@
         const on = state.types.includes(name);
         return `<button type="button" class="fp-rchip${on ? ' on' : ''}" data-qc-type="${escapeHtml(name)}" aria-pressed="${on}">${escapeHtml(name)}</button>`;
       }).join('');
-      typeEl.innerHTML = `<div class="fp-label">Type <span class="fp-opt">optional</span></div><div class="qc-tchips">${chips || '<span class="fp-hint">No Type options found.</span>'}</div>`;
+      typeEl.innerHTML = `<div class="fp-label">Type <span class="fp-opt">optional · or type /${escapeHtml((typeBaseName(typeOptions[0] || 'Dream') || 'dream').toLowerCase())}</span></div><div class="qc-tchips">${chips || '<span class="fp-hint">No Type options found.</span>'}</div>`;
     }
     function paintDomain() {
       const p = state.home === 'project' ? state.selected.project : null;
@@ -8273,6 +8286,7 @@
 
     async function save(openFull) {
       if (!canSave()) return;
+      if (grammar) grammar.commitAll();
       const pl = plan();
       state.saving = true;
       state.saveError = null;
@@ -8339,12 +8353,28 @@
     }
 
     // --- Events
+    // D4 follow-up — inline shortcuts through the shared app-side grammar
+    // (js/grammar.js; Capture keeps its own). For now only /type: "/dream"
+    // (any Type name, two-word ones included) typed in the Title or Body
+    // shows green while it's being typed; once it's finished (a space,
+    // punctuation or line break, or Save) it turns that Type's chip on and
+    // is taken out of the text. A /word that isn't a Type stays as typed.
+    // The Type buttons work exactly as before.
+    const grammar = isNote && window.RenitaGrammar && typeOptions.length
+      ? window.RenitaGrammar.bind([titleEl, bodyEl], [window.RenitaGrammar.rules.type(typeOptions.map(typeBaseName))], (tok) => {
+        const opt = typeOptions.find((n) => typeBaseName(n).toLowerCase() === tok.value.toLowerCase());
+        if (opt && !state.types.includes(opt)) state.types = typeOptions.filter((n) => n === opt || state.types.includes(n));
+        paintType();
+      })
+      : null;
     titleEl.addEventListener('input', () => { if (!isNote) paintFoot(); });
     if (bodyEl) {
-      bodyEl.addEventListener('input', () => {
+      const grow = () => {
         bodyEl.style.height = 'auto';
         bodyEl.style.height = `${bodyEl.scrollHeight + 2}px`;
-      });
+      };
+      bodyEl.addEventListener('input', grow);
+      bodyEl.addEventListener('gm-change', grow);
     }
     input.addEventListener('input', () => { state.query = input.value; state.highlight = 0; paintList(); listEl.scrollTop = 0; });
     input.addEventListener('keydown', (e) => {
@@ -8450,6 +8480,7 @@
       if (sheet) sheet.close();
       else { root.remove(); if (scrim) scrim.remove(); }
       if (activeQuickCreate === controller) activeQuickCreate = null;
+      if (grammar) grammar.destroy();
     }
     const controller = { el: root, close };
     activeQuickCreate = controller;
