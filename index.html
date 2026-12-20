@@ -2422,11 +2422,11 @@
   /* Revisit R3 — Home's Revisit act: sage group cards, rows on #F1F0E4. */
   .hrv-group { background: #E7ECD6; border-radius: 12px; padding: 12px 14px 14px; margin-bottom: 12px; }
   .hrv-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; min-width: 0; }
-  .hrv-kind { font-family: 'IBM Plex Sans', sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: oklch(0.55 0.012 75); }
+  .hrv-pill { display: inline-flex; flex: none; font-family: 'IBM Plex Sans', sans-serif; }
   .hrv-name { font-family: 'Newsreader', serif; font-size: 18px; color: #2A3408; min-width: 0; }
   .hrv-count { font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75); }
-  .hrv-open { margin-left: auto; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; color: #3A4410; cursor: pointer; white-space: nowrap; }
-  .hrv-open:hover { text-decoration: underline; }
+  .hrv-open { margin-left: auto; cursor: pointer; white-space: nowrap; }
+  .hrv-open:hover { background: #DBE2C1; }
   .hrv-rows { display: flex; flex-direction: column; gap: 6px; }
   .hrv-row { display: flex; align-items: center; gap: 14px; background: #F1F0E4; border-radius: 10px; padding: 10px 12px; min-width: 0; }
   .hrv-row--busy { opacity: .6; }
@@ -2826,7 +2826,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-revisit-r3';
+  const BUILD_STAMP = '2026-12-20-r3-pills';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -16387,6 +16387,9 @@
       relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
       titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
     ]);
+    const [domainsDbIcon, projectsDbIcon, collectionsDbIcon] = notesRevisitProp
+      ? await Promise.all([CONFIG.DB.DOMAINS, CONFIG.DB.PROJECTS, CONFIG.DB.COLLECTIONS].map((id) => getDatabaseIcon(id).catch(() => null)))
+      : [null, null, null];
 
     const [notePages, taskPages, projectPages, tagPages, inboxNotesCount, inboxTasksCount, collectionPages] = await Promise.all([
       queryAllPages(CONFIG.DB.NOTES),
@@ -16466,6 +16469,7 @@
     const revisit = notesRevisitProp ? {
       propName: notesRevisitProp,
       projectById,
+      icons: { domain: domainsDbIcon, project: projectsDbIcon, collection: collectionsDbIcon },
       collectionNameById: new Map(collectionPages.map((c) => [c.id, collTitleProp ? plainTitle(c, collTitleProp) : 'Untitled'])),
       notes: notes.filter((n) => n.revisit),
     } : null;
@@ -16889,7 +16893,6 @@
     list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
     return list;
   }
-  const HRV_KIND_LABEL = { project: 'Project', collection: 'Collection', domain: 'Domain only' };
   const HRV_CAL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
 
   function homeRenderRevisitRow(n, g) {
@@ -16919,13 +16922,18 @@
     const eom = homeRvEndOfMonth(today);
     const later = rv.notes.filter((n) => n.revisit && n.revisit > today && n.revisit <= eom).length;
     if (!groups.length) return '';
+    // Group headers use Inbox-card pills, not text captions (Nita, Dec 20):
+    // the domain is a domain-colored pill with the Domains icon, and
+    // "Open …" is a pill carrying its database's icon.
+    const icons = rv.icons || {};
+    const domainPill = (dm) => (dm && dm.code)
+      ? `<span class="tg-chip hrv-pill" style="background:${dm.fill};color:${dm.text};">${renderChipIcon(icons.domain)}${escapeHtml(dm.code)}</span>` : '';
     const cards = groups.map((g) => {
-      const kind = HRV_KIND_LABEL[g.kind];
-      const chip = g.kind === 'domain' ? '' : homeDomainChip(g.domainMeta);
       const count = `${g.notes.length} note${g.notes.length === 1 ? '' : 's'}`;
-      const open = g.route ? `<span class="hrv-open pf-row--nav" data-pf-nav="${escapeHtml(g.route)}">Open ${g.kind === 'domain' ? 'domain' : g.kind} →</span>` : '';
-      return `<div class="hrv-group" style="--home-edge:${g.domainMeta ? g.domainMeta.text : '#9AAB6E'}">
-        <div class="hrv-head"><span class="hrv-kind">${escapeHtml(kind)}</span><span class="hrv-name">${escapeHtml(g.name)}</span>${chip}<span class="hrv-count">${count}</span>${open}</div>
+      const lead = (g.kind === 'domain' && g.domainMeta) ? domainPill(g.domainMeta) : `<span class="hrv-name">${escapeHtml(g.name)}</span>${g.kind === 'project' ? domainPill(g.domainMeta) : ''}`;
+      const open = g.route ? `<span class="tg-chip hrv-pill hrv-open pf-row--nav" data-pf-nav="${escapeHtml(g.route)}" role="link">${renderChipIcon(icons[g.kind])}Open ${g.kind} →</span>` : '';
+      return `<div class="hrv-group" data-hrv-group="${g.kind}" style="--home-edge:${g.domainMeta ? g.domainMeta.text : '#9AAB6E'}">
+        <div class="hrv-head">${lead}<span class="hrv-count">${count}</span>${open}</div>
         <div class="hrv-rows">${g.notes.map((n) => homeRenderRevisitRow(n, g)).join('')}</div>
       </div>`;
     }).join('');
