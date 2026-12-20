@@ -2798,7 +2798,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-revisit-r2';
+  const BUILD_STAMP = '2026-12-20-r2-domain';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4081,8 +4081,11 @@
     // once at load (triageState.data.notesDomainProp), never assumed.
     const domainMeta = triageState.data.notesDomainProp ? noteDomainMeta(card) : null;
     const domainIconHtml = renderChipIcon(triageState.data.icons.domains);
-    const domainHtml = triageState.data.notesDomainProp ? `<div class="tg-pop-wrap">
-      <div class="${card.domainName ? 'tg-chip' : 'tg-ghost'}" data-chip-action="notedomain" data-card-id="${card.id}"${card.domainName ? ` style="background:${domainMeta.fill};color:${domainMeta.text};"` : ''}>${domainIconHtml}${card.domainName ? escapeHtml(card.domainName) : 'Set Domain'}</div>
+    // Revisit R2 follow-up (Nita, Dec 20): no "Set Domain" prompt on Inbox
+    // note cards; the File panel sets the Domain when filing. A domain the
+    // note already has still shows (and stays tappable to change).
+    const domainHtml = triageState.data.notesDomainProp && card.domainName ? `<div class="tg-pop-wrap">
+      <div class="tg-chip" data-chip-action="notedomain" data-card-id="${card.id}" style="background:${domainMeta.fill};color:${domainMeta.text};">${domainIconHtml}${escapeHtml(card.domainName)}</div>
       ${popoverOpenFor(card.id, 'notedomain') ? renderNoteDomainPopover(card) : ''}
     </div>` : '';
 
@@ -7059,7 +7062,8 @@
   // ==========================================================================
   // Revisit R2 — the File panel (notes). F1's picker grows into one surface
   // that answers three questions, top to bottom:
-  //   1. Home — Project · Collection · None (a segmented switch). Project
+  //   1. Home — Project · Collection · Domain (a segmented switch; Domain
+  //      was the brief's "None", renamed at Nita's call Dec 20). Project
   //      is F1's list as built; Collection is the same shape over
   //      Collections (Recent → alphabetical, Create allowed); None files the
   //      note to its domain only.
@@ -7168,12 +7172,12 @@
         <div class="fp-seg" role="group" aria-label="Home">
           <button type="button" data-fp-home="project">Project</button>
           <button type="button" data-fp-home="collection">Collection</button>
-          <button type="button" data-fp-home="none">None</button>
+          <button type="button" data-fp-home="none">Domain</button>
         </div>
         <div class="fp-home">
           <div class="pp-search"><input type="text" class="pp-input" autocomplete="off" spellcheck="false"></div>
           <div class="pp-list fp-list" role="listbox"></div>
-          <div class="fp-none-note">Filed to its domain only — no project or collection.</div>
+          <div class="fp-none-note">Files to a domain only, with no project or collection.</div>
         </div>
         <div class="fp-sec fp-domain"></div>
         <div class="fp-sec fp-revisit"></div>
