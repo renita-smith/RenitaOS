@@ -2582,10 +2582,9 @@
   .wr-seg.active { background: #F6F2E9; color: #2A3408; font-weight: 600; }
   /* R4 follow-up — Act 1 switcher: Inbox · Review · Revisit */
   .wr-a1-track { display: flex; width: max-content; gap: 2px; background: #EFE7D6; border: 1px solid #E2D7C0; border-radius: 999px; padding: 2px; margin-bottom: 8px; }
+  .wr-a1-track--hidden { visibility: hidden; }
   .wr-a1-trk { border: none; background: transparent; font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .02em; padding: 3px 12px; border-radius: 999px; cursor: pointer; color: #7A6440; }
   .wr-a1-trk.active { background: #8A6A3A; color: #FBF7EE; font-weight: 600; }
-  .wr-a1-trk:disabled { cursor: default; }
-  .wr-a1-trk:disabled:not(.active) { opacity: .45; }
   .wr-a1-switch { display: inline-flex; gap: 2px; background: #E7ECD6; border-radius: 8px; padding: 3px; margin-bottom: 12px; max-width: 100%; }
   .wr-a1-seg { font-size: 13px; padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px; }
   .wr-a1-seg:disabled { opacity: .45; cursor: default; }
@@ -2853,7 +2852,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-wr-switcher2';
+  const BUILD_STAMP = '2026-12-20-wr-track-above';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -15248,14 +15247,15 @@
       </div>
     </div>`;
   }
-  // Act 1: Notes / Tasks sits on its own row above the tab switch. On Revisit it
-  // stays in place (Notes shown, Tasks off) so the switch never jumps.
+  // Act 1: Notes / Tasks sits above the Inbox · Review · Revisit switch.
+  // Revisit is notes-only: the toggle is hidden there but keeps its space
+  // (visibility: hidden), so the switch never shifts when changing tabs.
   function wrRenderA1Track(tab, s) {
     if (tab === 'revisit') {
-      return `<div class="wr-a1-track" role="group" aria-label="Notes or Tasks">
-        <button type="button" class="wr-a1-trk active" disabled>Notes</button>
-        <button type="button" class="wr-a1-trk" disabled title="Revisit is notes only">Tasks</button>
-      </div>`;
+      return `<div class="wr-a1-track wr-a1-track--hidden" aria-hidden="true">
+      <button type="button" class="wr-a1-trk active" tabindex="-1">Notes</button>
+      <button type="button" class="wr-a1-trk" tabindex="-1">Tasks</button>
+    </div>`;
     }
     const attr = tab === 'inbox' ? 'wr-inbox-track' : 'wr-review-track';
     const cur = tab === 'inbox' ? s.inboxTrack : s.reviewTrack;
