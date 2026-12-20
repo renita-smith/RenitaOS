@@ -2849,6 +2849,30 @@
   .gm-mark { color: inherit; padding: 0; border-radius: 4px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .gm-mark--ok { background: #D9E5BA; box-shadow: 0 0 0 2px #D9E5BA; }
   .gm-mark--new { background: #F4DDAE; box-shadow: 0 0 0 2px #F4DDAE; }
+  /* Slice 2 — suggestion strip (Capture's .ac-strip look) and the amber
+     "Did you mean…?" / "Create …" rows under a field. */
+  .gm-assist { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+  .gm-assist[hidden] { display: none; }
+  .gm-strip { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+  .gm-strip::-webkit-scrollbar { display: none; }
+  .gm-strip-sym { flex: none; font-size: 12px; font-weight: 600; color: var(--muted-text); margin-right: 2px; }
+  .gm-sug { flex: none; border: none; cursor: pointer; white-space: nowrap; padding: 6px 12px; border-radius: 999px; background: #E7ECD6; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; }
+  .gm-sug:hover { background: #DBE2C1; }
+  .gm-sug.on { background: #2A3408; color: #F6F2E9; }
+  .gm-issue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; font-size: 12.5px; color: var(--muted-text); }
+  .gm-issue .gm-mark { color: var(--text); font-weight: 600; padding: 0 2px; }
+  .gm-issue b { color: var(--text); font-weight: 600; }
+  .gm-act { border: 1px solid var(--hairline); background: #fff; font: inherit; font-size: 12px; font-weight: 600; color: var(--text); padding: 4px 9px; border-radius: var(--radius-sm); cursor: pointer; }
+  .gm-act:hover { background: oklch(0.96 0.006 75); }
+  .gm-act--main { background: #2A3408; border-color: #2A3408; color: #F6F2E9; }
+  .gm-act--main:hover { background: #3A4410; }
+  .gm-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .gm-chip { display: inline-flex; align-items: center; gap: 5px; border: none; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 600; padding: 4px 8px 4px 11px; cursor: pointer; color: var(--text); }
+  .gm-chip--ok { background: #D9E5BA; }
+  .gm-chip--new { background: #F4DDAE; }
+  .gm-chip em { font-style: normal; font-weight: 500; font-size: 11px; opacity: .75; }
+  .gm-chip span { font-size: 14px; line-height: 1; opacity: .6; }
+  .gm-chip:hover span { opacity: 1; }
   .fp.pp--sheet { padding: 0; display: flex; flex-direction: column; }
   .fp.pp--sheet .fp-scroll { padding: 0 14px 6px; }
   .fp.pp--sheet .fp-foot { padding: 10px 14px 14px; }
@@ -2917,7 +2941,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d4-type';
+  const BUILD_STAMP = '2026-12-20-d4-grammar2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -7788,7 +7812,7 @@
     }
     const first = bases.find((n) => TYPE_PREFIXES[n]);
     const prefix = first ? TYPE_PREFIXES[first] : null;
-    const t = (title || '').trim();
+    const t = (title || '').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
     if (t) return prefix && !t.toUpperCase().startsWith(`${prefix} |`) ? `${prefix} | ${t}` : t;
     const words = (body || '').split(/\s+/).filter(Boolean);
     const snippet = words.length ? `${words.slice(0, 5).join(' ')}${words.length > 5 ? '…' : ''}` : '';
@@ -7800,7 +7824,10 @@
     const lines = (body || '').replace(/\r/g, '').split('\n');
     while (lines.length && !lines[0].trim()) lines.shift();
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
-    return lines.map((line) => {
+    return lines.map((raw) => {
+      // As Capture: a shortcut taken out of the text leaves no doubled
+      // spaces or a space before punctuation.
+      const line = raw.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]+$/, '');
       const parts = [];
       for (let i = 0; i < line.length; i += 2000) parts.push({ type: 'text', text: { content: line.slice(i, i + 2000) } });
       return { object: 'block', type: 'paragraph', paragraph: { rich_text: parts } };
@@ -7873,6 +7900,9 @@
       selected: { project: null, collection: null }, domainId: null, types: [],
       revisit: null, rvMode: null, rvYear: null,
       due: null, priority: null, priorityOptions: null, people: [], peopleQuery: '',
+      // New Note: Tags / People chips from #tag and @person ({ id, name,
+      // isNew }; a new one is created on Save).
+      noteTags: [], notePeople: [],
       saving: false, saveError: null, closed: false,
     };
     const typeOptions = isNote ? ((triageState.data && triageState.data.typeOptions) || []) : [];
@@ -7903,6 +7933,8 @@
           <div class="fp-sec qc-domain"></div>
           ${homeSec}
           <div class="fp-sec"><div class="fp-label">Body <span class="fp-opt">optional</span></div><textarea class="qc-body" data-qc-body rows="4" aria-label="Body"></textarea></div>
+          <div class="fp-sec qc-ntags"></div>
+          <div class="fp-sec qc-npeople"></div>
           <div class="fp-sec qc-revisit"></div>` : `
           ${homeSec}
           <div class="fp-sec qc-domain"></div>
@@ -7924,6 +7956,8 @@
     const revisitEl = root.querySelector('.qc-revisit');
     const priorityEl = root.querySelector('.qc-priority');
     const peopleEl = root.querySelector('.qc-people');
+    const nTagsEl = root.querySelector('.qc-ntags');
+    const nPeopleEl = root.querySelector('.qc-npeople');
     const errEl = root.querySelector('.qc-err');
     const saveBtn = root.querySelector('[data-qc-save]');
     const fullBtn = root.querySelector('[data-qc-full]');
@@ -8050,6 +8084,18 @@
       }
     }
 
+    // New Note Tags / People: chips from #tag and @person (green = an
+    // existing record, amber "new" = created on Save). × takes one off.
+    function paintNoteRels() {
+      const one = (el, kind, label, list, hint) => {
+        if (!el) return;
+        const chips = list.map((x, i) => `<button type="button" class="gm-chip gm-chip--${x.isNew ? 'new' : 'ok'}" data-qc-rel-remove="${kind}:${i}" aria-label="Remove ${escapeHtml(x.name)}">${kind === 'tag' ? '#' : ''}${escapeHtml(x.name)}${x.isNew ? ' <em>new</em>' : ''}<span aria-hidden="true">×</span></button>`).join('');
+        el.innerHTML = `<div class="fp-label">${label} <span class="fp-opt">${list.length ? 'optional' : `type ${hint} in the title or body`}</span></div>${chips ? `<div class="gm-chips">${chips}</div>` : ''}`;
+      };
+      one(nTagsEl, 'tag', 'Tags', state.noteTags, '#tag');
+      one(nPeopleEl, 'person', 'People', state.notePeople, '@name');
+    }
+
     // What Save will do, per the shared filing rule.
     function plan() {
       if (isNote) {
@@ -8082,7 +8128,7 @@
       errEl.hidden = !state.saveError;
       errEl.textContent = state.saveError || '';
     }
-    function paintAll() { paintSeg(); paintType(); paintDomain(); paintList(); paintRevisit(); paintPriority(); paintPeople(); paintFoot(); }
+    function paintAll() { paintSeg(); paintType(); paintDomain(); paintList(); paintRevisit(); paintPriority(); paintPeople(); paintNoteRels(); paintFoot(); }
 
     function moveHighlight(delta) {
       if (!pickable.length) return;
@@ -8142,6 +8188,34 @@
         });
     }
 
+    // Ids for the Tags / People chips; a new one is created here, on Save
+    // (pfeCreateAndLink), and remembered so a retry doesn't create it twice.
+    async function noteRelIds(dbId, list) {
+      const ids = [];
+      for (const x of list) {
+        if (!x.id) {
+          const hit = (pfeLookupPool(dbId) || []).find((e) => e.name.toLowerCase() === x.name.toLowerCase());
+          // eslint-disable-next-line no-await-in-loop
+          x.id = hit ? hit.id : (await pfeCreateAndLink(dbId, x.name)).id;
+        }
+        ids.push(x.id);
+      }
+      return ids;
+    }
+    async function noteRelProps(db) {
+      const out = [];
+      if (state.noteTags.length) {
+        const prop = (triageState.data && triageState.data.schema.notesTagsProp) || await relationPropertyName(db, CONFIG.DB.TAGS);
+        if (!prop) throw new Error('No Tags relation found on Notes.');
+        out.push({ prop, ids: await noteRelIds(CONFIG.DB.TAGS, state.noteTags) });
+      }
+      if (state.notePeople.length) {
+        const prop = await relationPropertyName(db, CONFIG.DB.PEOPLE);
+        if (!prop) throw new Error('No People relation found on Notes.');
+        out.push({ prop, ids: await noteRelIds(CONFIG.DB.PEOPLE, state.notePeople) });
+      }
+      return out;
+    }
     async function buildNoteProps(pl) {
       const db = CONFIG.DB.NOTES;
       const [titleProp, statusSchema, dp] = await Promise.all([
@@ -8179,6 +8253,7 @@
         if (!rp) throw new Error('No Revisit date property found on Notes.');
         Object.assign(props, datePropertyPatch(rp, state.revisit));
       }
+      (await noteRelProps(db)).forEach(({ prop, ids }) => { props[prop] = { relation: ids.map((id) => ({ id })) }; });
       return { props, children: quickCreateBodyBlocks(body) };
     }
     async function buildTaskProps(pl) {
@@ -8259,6 +8334,10 @@
             await patchProperties(target.id, selectPropertyPatch(dp.name, await resolveOptionValue(db, dp.name, meta ? meta.code : '')));
             snap.domainSelect = dp.name;
           }
+        }
+        for (const { prop, ids } of await noteRelProps(db)) {
+          // eslint-disable-next-line no-await-in-loop
+          for (const id of ids) await addRel(prop, id);
         }
         if (state.revisit) {
           const rp = await getDatePropByKeyword(db, 'revisit');
@@ -8360,13 +8439,46 @@
     // punctuation or line break, or Save) it turns that Type's chip on and
     // is taken out of the text. A /word that isn't a Type stays as typed.
     // The Type buttons work exactly as before.
-    const grammar = isNote && window.RenitaGrammar && typeOptions.length
-      ? window.RenitaGrammar.bind([titleEl, bodyEl], [window.RenitaGrammar.rules.type(typeOptions.map(typeBaseName))], (tok) => {
-        const opt = typeOptions.find((n) => typeBaseName(n).toLowerCase() === tok.value.toLowerCase());
-        if (opt && !state.types.includes(opt)) state.types = typeOptions.filter((n) => n === opt || state.types.includes(n));
-        paintType();
+    // Slice 2 adds #tag, @person and %domain (Capture's rules): a suggestion
+    // strip while typing, green = recognized (a chip in its field), amber =
+    // unknown ("Did you mean…?" first, "Create …" on confirm). %domain only
+    // ever matches one of the six.
+    const poolNames = (dbId) => (pfeLookupPool(dbId) || []).map((e) => e.name);
+    function addRelChip(list, dbId, value, isNew) {
+      if (list.some((x) => x.name.toLowerCase() === value.toLowerCase())) return list;
+      const hit = isNew ? null : (pfeLookupPool(dbId) || []).find((e) => e.name.toLowerCase() === value.toLowerCase());
+      return [...list, hit ? { id: hit.id, name: hit.name, isNew: false } : { id: null, name: value, isNew: true }];
+    }
+    const RG = window.RenitaGrammar;
+    const grammar = isNote && RG
+      ? RG.bind([titleEl, bodyEl], [
+        RG.rules.type(typeOptions.map(typeBaseName)),
+        RG.rules.tag(() => poolNames(CONFIG.DB.TAGS)),
+        RG.rules.person(() => poolNames(CONFIG.DB.PEOPLE)),
+        RG.rules.domain(DOMAIN_META.map((d) => d.code)),
+      ], (tok) => {
+        if (tok.field === 'type') {
+          const opt = typeOptions.find((n) => typeBaseName(n).toLowerCase() === tok.value.toLowerCase());
+          if (opt && !state.types.includes(opt)) state.types = typeOptions.filter((n) => n === opt || state.types.includes(n));
+          paintType();
+        } else if (tok.field === 'tag') {
+          state.noteTags = addRelChip(state.noteTags, CONFIG.DB.TAGS, tok.value, tok.isNew);
+          paintNoteRels();
+        } else if (tok.field === 'person') {
+          state.notePeople = addRelChip(state.notePeople, CONFIG.DB.PEOPLE, tok.value, tok.isNew);
+          paintNoteRels();
+        } else if (tok.field === 'domain') {
+          const meta = DOMAIN_META.find((d) => d.code.toLowerCase() === tok.value.toLowerCase());
+          if (meta) { state.domainId = meta.pageId; paintDomain(); paintFoot(); }
+        }
       })
       : null;
+    if (grammar) {
+      [CONFIG.DB.TAGS, CONFIG.DB.PEOPLE].forEach((dbId) => {
+        ensurePfeLookupLoaded(dbId).then(() => { if (!state.closed) grammar.refresh(); })
+          .catch((err) => console.error('Shortcut names failed to load', err));
+      });
+    }
     titleEl.addEventListener('input', () => { if (!isNote) paintFoot(); });
     if (bodyEl) {
       const grow = () => {
@@ -8442,6 +8554,14 @@
         if (qi) qi.focus({ preventScroll: true });
         return;
       }
+      const relRm = t.closest('[data-qc-rel-remove]');
+      if (relRm) {
+        const [kind, idx] = relRm.dataset.qcRelRemove.split(':');
+        if (kind === 'tag') state.noteTags = state.noteTags.filter((_, i) => i !== Number(idx));
+        else state.notePeople = state.notePeople.filter((_, i) => i !== Number(idx));
+        paintNoteRels();
+        return;
+      }
       const personRm = t.closest('[data-qc-person-remove]');
       if (personRm) { state.people = state.people.filter((p) => p.id !== personRm.dataset.qcPersonRemove); paintPeople(); return; }
       if (t.closest('[data-qcr-none]')) { state.revisit = null; state.rvMode = null; paintRevisit(); paintFoot(); return; }
@@ -8471,7 +8591,10 @@
     let scrim = null;
     let sheet = null;
     function onDocKeyDown(e) {
-      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); close(); }
+      if (e.key !== 'Escape') return;
+      e.stopPropagation(); e.preventDefault();
+      if (grammar && grammar.consumeEscape()) return;
+      close();
     }
     function close() {
       if (state.closed) return;
