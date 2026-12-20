@@ -465,7 +465,7 @@
   .tg-review-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
   /* Review uses the List card's File button (opens the File panel), sized
      to sit beside Delete at the same height. */
-  .tg-review-actions .tg-file-btn { padding: 9px 16px; font-size: 13px; gap: 7px; }
+  .tg-review-actions .tg-file-btn { padding: 8px 15px; font-size: 13px; gap: 7px; }
   .tg-review-actions .pf-pill--danger { padding: 9px 16px; font-size: 13px; line-height: normal; display: inline-flex; align-items: center; }
   .tg-review-hint { font-size: 12px; color: var(--muted-text); }
   .tg-review-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -2705,13 +2705,15 @@
   /* Dec 19 (Nita): every File button shares one look — dark olive fill,
      cream text, square 4px corners, file icon — the List card's File and
      Review's File & Next alike. */
+  /* Batch D3 (Dec 20, Nita) — back to brief F2: outlined, 1px #2A3408,
+     olive text, transparent fill; hover takes the inner-pill tone. */
   .tg-file-btn {
-    display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
-    border-radius: var(--radius-sm); border: none; background: var(--text);
-    color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+    border-radius: var(--radius-sm); border: 1px solid #2A3408; background: transparent;
+    color: #3A4410; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
-  .tg-file-btn:hover { background: #3A4410; }
-  .tg-file-btn.on, .tg-file-btn.on:hover { background: #3A4410; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px var(--text); }
+  .tg-file-btn:hover { background: #F1F0E4; }
+  .tg-file-btn.on, .tg-file-btn.on:hover { background: #F1F0E4; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px #2A3408; }
   .tg-file-btn:disabled { opacity: .5; cursor: default; }
   .tg-file-btn svg { flex-shrink: 0; }
   /* Dec 19 (Nita): the File button IS the readiness signal, everywhere —
@@ -2720,8 +2722,10 @@
      File still works (filing to a project needs neither); Review's
      File & Next stays locked until ready, but keeps this solid light
      green instead of a see-through fade. */
-  .tg-file-btn--unready { background: #8E9979; color: var(--cream); }
-  .tg-file-btn--unready:hover { background: #7E8968; }
+  /* Readiness stays visible in the outlined look: not-yet-ready = a lighter
+     outline and text. */
+  .tg-file-btn--unready { border-color: #8E9979; color: #6F7A58; background: transparent; }
+  .tg-file-btn--unready:hover { background: #F1F0E4; }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
   @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 600px; } }
@@ -2742,6 +2746,12 @@
   .pp--popover { scroll-margin-bottom: 24px; }
   .pp--floating { position: fixed; top: 72px; right: 24px; }
   .pp-search { flex-shrink: 0; }
+  /* Batch D3 — task File: Status row above the project list; "Keep current project" row. */
+  .pp-status { flex-shrink: 0; margin-bottom: 4px; }
+  .pp-status .fp-seg { margin-bottom: 6px; }
+  .pp-status .fp-label, .pp-proj-label { margin: 2px 2px 6px; }
+  .pp-row--keep { border: 1px dashed oklch(0.82 0.02 120); margin-bottom: 4px; }
+  .pp-row--keep .pp-row-name b { font-weight: 600; }
   .pp-input {
     width: 100%; border: none; outline: none; background: oklch(0.97 0.005 75);
     border-radius: var(--radius-sm); padding: 10px 12px; font-size: 14px; color: var(--text);
@@ -2862,7 +2872,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d2b';
+  const BUILD_STAMP = '2026-12-20-d3b';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4264,10 +4274,9 @@
       ${popoverOpenFor(card.id, 'due') ? renderDuePopover(card) : ''}
     </div>`;
 
-    const statusHtml = `<div class="tg-pop-wrap">
-      <div class="tg-status-chip" data-chip-action="status" data-card-id="${card.id}">${escapeHtml(card.status)}</div>
-      ${popoverOpenFor(card.id, 'status') ? renderCardStatusPopover(card, 'tasks') : ''}
-    </div>`;
+    // Batch D3 (revised) — no status control on Inbox task cards: every task
+    // here is at Status Inbox, and the File panel now sets the status it
+    // leaves with. The right column holds only File.
 
     // A task's own title/body/handle: unlike Notes there's no separate
     // page content to snippet — the title (already fetched as `body`,
@@ -4289,7 +4298,7 @@
               ${titleLineHtml}
               <div class="tg-chips">${domainHtml}${projectHtml}</div>
             </div>
-            <div class="tg-row-status">${statusHtml}${renderFileButton(card, qualified)}</div>
+            <div class="tg-row-status">${renderFileButton(card, qualified)}</div>
           </div>
         </div>
       </div>`;
@@ -4856,7 +4865,9 @@
       sourceDomainId: fileSourceDomainId(card, isNote),
       domainId: isNote ? fileSourceDomainId(card, true) : null,
       onFile: (choice) => { applyFileNoteCard(cardId, choice); },
-      onPick: (project) => { applyFileToProject(cardId, project); },
+      onPick: (project, extra) => { applyFileToProject(cardId, project, extra); },
+      taskStatus: !isNote,
+      keepProject: !isNote && card.projectId ? { id: card.projectId, name: card.projectName || 'Current project' } : null,
       onClose: () => {
         triageState.filePicker = null;
         if (triageState.filePickerFor === cardId) {
@@ -4880,7 +4891,7 @@
 
   // Writes one record: relation first, then Status. Returns the snapshot
   // Undo needs. Throws an Error carrying `.stage` ('relation' | 'status').
-  async function fileRecordToProject(card, isNote, project) {
+  async function fileRecordToProject(card, isNote, project, fileOpts = {}) {
     const hostDb = isNote ? CONFIG.DB.NOTES : CONFIG.DB.TASKS;
     const relProp = isNote ? triageState.data.schema.notesProjectsProp : triageState.data.schema.tasksProjectsProp;
     let projectIdsBefore;
@@ -4892,15 +4903,17 @@
       statusPropName = statusSchema.name;
       // Resolve the status first (no write yet), so a schema miss stops
       // the filing before anything changes.
-      resolvedStatus = await resolveOptionValue(hostDb, statusPropName, isNote ? CONFIG.NOTE_STATUS_PROCESSED : CONFIG.TASK_STATUS_PROCESSED);
+      resolvedStatus = await resolveOptionValue(hostDb, statusPropName, isNote ? CONFIG.NOTE_STATUS_PROCESSED : (fileOpts.status || CONFIG.TASK_STATUS_PROCESSED));
       projectIdsBefore = await readRelationIds(card.id, hostDb, relProp);
-      if (isNote) await addRelationMember(card.id, hostDb, relProp, project.id);
+      // Batch D3 — "Keep current project": status-only filing, no relation write.
+      if (fileOpts.keep) { /* relation unchanged */ }
+      else if (isNote) await addRelationMember(card.id, hostDb, relProp, project.id);
       else await setRelationSingle(card.id, relProp, project.id);
     } catch (err) {
       err.stage = 'relation';
       throw err;
     }
-    const snapshot = { id: card.id, isNote, hostDb, relProp, projectIdsBefore, projectId: project.id, statusPropName, status: 'Inbox' };
+    const snapshot = { id: card.id, isNote, hostDb, relProp, projectIdsBefore, projectId: project.id, statusPropName, status: 'Inbox', keep: !!fileOpts.keep };
     try {
       await patchProperties(card.id, statusPropertyPatch(statusPropName, resolvedStatus));
     } catch (err) {
@@ -5023,7 +5036,7 @@
     if (snap.isNote) {
       const wasThere = snap.projectIdsBefore.some((id) => normalizeDbId(id) === normalizeDbId(snap.projectId));
       if (!wasThere) await removeRelationMember(snap.id, snap.hostDb, snap.relProp, snap.projectId);
-    } else {
+    } else if (!snap.keep) {
       await setRelationSingle(snap.id, snap.relProp, snap.projectIdsBefore[0] || null);
     }
     const inbox = await resolveOptionValue(snap.hostDb, snap.statusPropName, snap.status);
@@ -5064,14 +5077,14 @@
     return new Promise((r) => setTimeout(r, 220));
   }
 
-  function applyFileToProject(cardId, project) {
+  function applyFileToProject(cardId, project, extra) {
     return withBusy(async () => {
       const { card, isNote } = fileCardById(cardId);
       if (!card) return;
       const track = isNote ? 'notes' : 'tasks';
       setFilingProgress(`Filing to ${project.name}…`);
       try {
-        const snapshot = await fileRecordToProject(card, isNote, project);
+        const snapshot = await fileRecordToProject(card, isNote, project, extra || {});
         await slideOutCard(cardId);
         const pos = triageState.pinnedIds.indexOf(cardId);
         if (isNote) triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
@@ -5085,7 +5098,9 @@
           triageState.openBinMeta = null;
         }
         triageState.removedBatch = { kind: 'file', track, cards: [card], positions: [pos], binKey, snapshots: [snapshot], verb: 'filed' };
-        showUndoSnackbar(`Filed to ${project.name}`);
+        // Batch D3 — tasks say the status they left with.
+        const stTxt = !isNote && extra && extra.status ? ` · ${extra.status}` : '';
+        showUndoSnackbar(extra && extra.keep ? `Kept in ${project.name}${stTxt}` : `Filed to ${project.name}${stTxt}`);
         refreshInboxCount();
       } catch (err) {
         console.error('File to project failed', err);
@@ -7013,19 +7028,30 @@
 
   let activeProjectPicker = null;
 
+  // Batch D3 — statuses a task can leave the Inbox with, from its File
+  // panel. The first is the default (filing = processed = Not Started).
+  const TASK_FILE_STATUSES = ['Not Started', 'In Progress', 'Paused'];
   function renderProjectPicker(opts = {}) {
     if (activeProjectPicker) activeProjectPicker.close();
     const isDesktop = window.matchMedia('(min-width: 768px)').matches;
     const state = {
       query: '', highlight: 0, list: null, error: null, creating: false, closed: false,
       anchorEl: opts.anchorEl || null, sheet: null,
+      // Batch D3 — task File only: the status the task leaves the Inbox with.
+      status: opts.taskStatus ? TASK_FILE_STATUSES[0] : null,
     };
 
     const root = document.createElement('div');
     root.className = `pp ${isDesktop ? 'pp--popover' : 'pp--sheet'}${isDesktop && !state.anchorEl ? ' pp--floating' : ''}`;
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', 'Choose a project');
-    root.innerHTML = `
+    const statusRowHtml = opts.taskStatus ? `
+      <div class="pp-status">
+        <div class="fp-label">Status</div>
+        <div class="fp-seg" role="group" aria-label="Status">${TASK_FILE_STATUSES.map((st) => `<button type="button" data-pp-status="${escapeHtml(st)}"${st === state.status ? ' class="on" aria-pressed="true"' : ' aria-pressed="false"'}>${escapeHtml(st)}</button>`).join('')}</div>
+        <div class="fp-label pp-proj-label">Project</div>
+      </div>` : '';
+    root.innerHTML = `${statusRowHtml}
       <div class="pp-search"><input type="text" class="pp-input" placeholder="Find or create a project…" autocomplete="off" spellcheck="false" aria-label="Find or create a project"></div>
       <div class="pp-list" role="listbox"></div>`;
     const input = root.querySelector('.pp-input');
@@ -7043,6 +7069,9 @@
       if (row.kind === 'create') {
         return `<div class="pp-row pp-row--create${hl}" role="option" data-pp-idx="${idx}"><span class="pp-row-name">+ Create "${escapeHtml(row.name)}"</span></div>`;
       }
+      if (row.kind === 'keep') {
+        return `<div class="pp-row pp-row--keep${hl}" role="option" data-pp-idx="${idx}" title="Keep ${escapeHtml(row.project.name)}"><span class="pp-row-name"><b>Keep current project</b> · ${escapeHtml(row.project.name)}</span></div>`;
+      }
       const p = row.project;
       const name = row.inGroup && p.isCatchAll ? 'Inbox/Admin' : p.name;
       const status = p.isCatchAll ? '' : p.statusLabel;
@@ -7055,7 +7084,9 @@
       if (state.error) { listEl.innerHTML = `<div class="pp-note pp-note--error">${escapeHtml(state.error)}</div>`; return; }
       if (!state.list) { listEl.innerHTML = '<div class="pp-note">Loading projects…</div>'; return; }
       rows = buildProjectPickerRows(state.list, state.query);
-      pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'create');
+      // Batch D3 — "Keep current project" first, when the task has one.
+      if (opts.keepProject && !state.query.trim()) rows = [{ kind: 'keep', project: opts.keepProject }, ...rows];
+      pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'create' || r.kind === 'keep');
       if (state.highlight >= pickable.length) state.highlight = Math.max(0, pickable.length - 1);
       listEl.innerHTML = rows.map(rowHtml).join('');
     }
@@ -7071,10 +7102,16 @@
     async function activate(idx) {
       const row = pickable[idx];
       if (!row || state.creating) return;
+      const extra = opts.taskStatus ? { status: state.status } : undefined;
+      if (row.kind === 'keep') {
+        close();
+        if (opts.onPick) opts.onPick(row.project, { ...extra, keep: true });
+        return;
+      }
       if (row.kind === 'project') {
         const project = row.project;
         close();
-        if (opts.onPick) opts.onPick(project);
+        if (opts.onPick) opts.onPick(project, extra);
         return;
       }
       state.creating = true;
@@ -7083,7 +7120,7 @@
         const project = await pickerCreateProject(row.name, opts.sourceDomainId || null, state.list);
         state.creating = false;
         close();
-        if (opts.onPick) opts.onPick(project);
+        if (opts.onPick) opts.onPick(project, extra);
       } catch (err) {
         console.error('Project picker create failed', err);
         state.creating = false;
@@ -7154,6 +7191,13 @@
     // outside click (or as a tap on the card underneath).
     root.addEventListener('click', (e) => {
       e.stopPropagation();
+      const stBtn = e.target.closest('[data-pp-status]');
+      if (stBtn) {
+        state.status = stBtn.dataset.ppStatus;
+        root.querySelectorAll('[data-pp-status]').forEach((b) => { const on = b === stBtn; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+        input.focus({ preventScroll: true });
+        return;
+      }
       const rowEl = e.target.closest('[data-pp-idx]');
       if (rowEl) activate(Number(rowEl.dataset.ppIdx));
     });
