@@ -2594,6 +2594,15 @@
     align-items: start; column-gap: 14px; padding: 9px 0; border-bottom: 1px solid #DED8CA;
   }
   .wr-note-row:last-child { border-bottom: none; }
+  /* Revisit R4 — Weekly Review's Revisit rows (borderless, WR's convention) */
+  .wr-rv-sub { font-family: 'Newsreader', serif; font-style: italic; font-size: 14px; color: oklch(0.55 0.012 75); margin: -4px 0 8px; }
+  .wr-rv-week { color: #2A3408; font-weight: 600; }
+  .wr-rv-ago { margin-top: 2px; }
+  .wr-rv-actions { gap: 6px; }
+  .hrv-btn.wr-rv-push { padding: 3px 10px; font-size: 11px; }
+  @media (max-width: 767px) { .wr-note-date.wr-rv-date { white-space: normal; } }
+  .wr-rv-sec .hrv-later { margin-top: 8px; }
+  .wr-rv-row:last-of-type { border-bottom: none; }
   .wr-note-date { font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75); white-space: nowrap; padding-top: 2px; }
   .wr-note-content { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
   .wr-note-title-line { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
@@ -2827,7 +2836,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-r3-delete';
+  const BUILD_STAMP = '2026-12-20-revisit-r4';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -14356,7 +14365,41 @@
       if (dateVal && dateVal.start) wrByWeekEnding.set(tdDateOnly(dateVal.start), p);
     });
 
-    return { schema, tasks, projects, projectById, notes, tagById, wrByWeekEnding };
+    // Revisit R4 — notes with a Revisit date, for the current-week-only
+    // Revisit section (live state, never part of a saved snapshot).
+    let revisit = null;
+    const rvProp = await getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null);
+    if (rvProp) {
+      const [pRel, cRel, cTitle, dIcon, pIcon, cIcon] = await Promise.all([
+        relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null),
+        relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
+        titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
+        getDatabaseIcon(CONFIG.DB.DOMAINS).catch(() => null),
+        getDatabaseIcon(CONFIG.DB.PROJECTS).catch(() => null),
+        getDatabaseIcon(CONFIG.DB.COLLECTIONS).catch(() => null),
+      ]);
+      const metaOf = (code) => (code ? (DOMAIN_META.find((m) => m.code === code) || null) : null);
+      const notesById = new Map(notes.map((n) => [n.id, n]));
+      const rvNotes = notePages.map((p) => {
+        const v = (p.properties[rvProp] || {}).date;
+        if (!v || !v.start) return null;
+        const base = notesById.get(p.id) || {};
+        const relIds = (prop) => (prop ? (((p.properties[prop] || {}).relation || []).map((r) => r.id)) : []);
+        return {
+          id: p.id, title: base.title, handle: base.handle, revisit: tdDateOnly(v.start),
+          projectIds: relIds(pRel), collectionIds: relIds(cRel), domainMeta: metaOf(base.domainCode),
+        };
+      }).filter(Boolean);
+      const collPages = cRel && rvNotes.some((n) => n.collectionIds.length) ? await queryAllPages(CONFIG.DB.COLLECTIONS).catch(() => []) : [];
+      revisit = {
+        propName: rvProp,
+        projectById: new Map(projects.map((p) => [p.id, { id: p.id, title: p.title, domainMeta: metaOf(p.domainCode) }])),
+        collectionNameById: new Map(collPages.map((c) => [c.id, cTitle ? plainTitle(c, cTitle) : 'Untitled'])),
+        icons: { domain: dIcon, project: pIcon, collection: cIcon },
+        notes: rvNotes,
+      };
+    }
+    return { schema, tasks, projects, projectById, notes, tagById, wrByWeekEnding, revisit };
   }
 
   // --- §16 rich-text chunking (ported verbatim from the standalone's rtVal/
@@ -15236,6 +15279,52 @@
     </div>`).join('');
   }
 
+  // Revisit R4 — "came back, still waiting": the safety net for notes
+  // whose Revisit date has come and that weren't handled on Home. Current
+  // week only (past weeks are frozen snapshots; Revisit is live state).
+  // Same rows and actions as Home, minus File (open Home or the profile).
+  function wrRvWeeksAgo(iso, todayIso) {
+    const n = Math.round((revisitDates.parse(revisitDates.weekStartOf(todayIso)) - revisitDates.parse(revisitDates.weekStartOf(iso))) / (7 * 86400000));
+    if (n <= 0) return 'this week';
+    return `${n} wk${n === 1 ? '' : 's'} ago`;
+  }
+  function wrRenderRevisitRow(n, rv, todayIso) {
+    const st = homeRvState;
+    const busy = st.busy.has(n.id);
+    const dis = busy ? ' disabled' : '';
+    const pushOpen = st.pushFor === n.id;
+    const label = revisitDates.isWeekStart(n.revisit) ? `Week of ${formatDate(n.revisit, { year: 'auto' })}` : formatDate(n.revisit, { year: 'auto' });
+    const homes = homeRvHomePills(n, rv);
+    return `<div class="wr-note-row wr-rv-row${busy ? ' hrv-row--busy' : ''}" data-hrv-row="${escapeHtml(n.id)}">
+      <div class="wr-note-date wr-rv-date"><div class="wr-rv-week">${escapeHtml(label)}</div><div class="wr-rv-ago">${escapeHtml(wrRvWeeksAgo(n.revisit, todayIso))}</div></div>
+      <div class="wr-note-content">
+        <div class="wr-note-title-line"><span class="wr-note-title" data-pf-nav="note/${escapeHtml(n.id)}">${escapeHtml(n.title || 'Untitled')}</span><span class="wr-note-handle">${n.handle ? escapeHtml(n.handle) : '—'}</span></div>
+        ${homes.html ? `<div class="wr-note-pills">${homes.html}</div>` : ''}
+      </div>
+      <div class="wr-note-status wr-rv-actions">
+        <button type="button" class="pf-pill pf-pill--danger dmn-card-pill" data-hrv-delete="${escapeHtml(n.id)}" title="Archive this note"${dis}>Delete</button>
+        <span class="tg-pop-wrap"><button type="button" class="hrv-btn wr-rv-push${pushOpen ? ' on' : ''}" data-hrv-push="${escapeHtml(n.id)}" aria-haspopup="dialog" aria-expanded="${pushOpen}"${dis}>Push</button>${pushOpen ? renderRevisitPopover(st, 'hrv').replace('class="tg-popover rv-pop"', 'class="tg-popover rv-pop hrv-pop"') : ''}</span>
+      </div>
+    </div>`;
+  }
+  function wrRenderRevisit(s) {
+    const rv = s.base && s.base.revisit;
+    if (s.weekOffset !== 0 || !rv) return '';
+    const today = todayIsoLocal();
+    const due = homeRvDue(rv, today);
+    const nextStart = revisitDates.nextWeek(today);
+    const nextEnd = tdAddDays(nextStart, 6);
+    const nextCount = rv.notes.filter((n) => n.revisit && n.revisit >= nextStart && n.revisit <= nextEnd).length;
+    if (!due.length && !nextCount) return '';
+    const nextLine = nextCount ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${nextCount} coming back next week</span></div>` : '';
+    return `<div class="wr-sec wr-rv-sec">
+      <div class="wr-sec-hd">Revisit <span class="wr-sec-count">${due.length}</span></div>
+      <div class="wr-rv-sub">came back, still waiting</div>
+      ${due.map((n) => wrRenderRevisitRow(n, rv, today)).join('')}
+      ${nextLine}
+    </div>`;
+  }
+
   function wrRenderActReview(d, s) {
     return `<section class="wr-act">
       ${wrActHeader(1, 'Review', 'Look back over this week')}
@@ -15243,6 +15332,7 @@
       <div class="wr-sec"><div class="wr-sec-hd">Domain load — this week</div>${wrRenderDomainBar(d.domainLoadWeek)}</div>
       <div class="wr-sec"><div class="wr-sec-hd">Calendar — this week</div>${wrRenderDayWeek(s, d.weekStart)}${wrRenderDayPanel(s)}</div>
       ${wrRenderInboxPanel(d, s)}
+      ${wrRenderRevisit(s)}
       ${wrRenderReviewPanel(d, s)}
       <div class="wr-sec">
         <div class="wr-sec-hd">Tag station — look for patterns</div>
@@ -16982,20 +17072,36 @@
     r = pop.getBoundingClientRect();
     if (r.bottom > window.innerHeight - margin && r.height + margin < pop.parentElement.getBoundingClientRect().top) pop.classList.add('tg-popover--up');
   }
+  // Revisit R4 — the same rows and actions (Push · Delete, and File on
+  // Home) also render in the Weekly Review's Revisit section, so the
+  // writes below act on whichever screen is showing.
+  function rvCurrent() {
+    const route = currentRoute();
+    if (route === 'weekly-review') return (weeklyReviewState.base && weeklyReviewState.base.revisit) || null;
+    if (route === 'home') return (homeState.data && homeState.data.revisit) || null;
+    return null;
+  }
   function homeRvRepaint() {
-    if (currentRoute() !== 'home' || homeState.loading || !homeState.data) return;
-    paintHomeDashboard();
+    const route = currentRoute();
+    if (route === 'weekly-review') {
+      const w = weeklyReviewState;
+      if (w.loading || w.error || !w.data) return;
+      paintWeeklyReview();
+    } else if (route === 'home') {
+      if (homeState.loading || !homeState.data) return;
+      paintHomeDashboard();
+    } else return;
     homeRvPositionPop();
   }
   function homeRvNote(id) {
-    const rv = homeState.data && homeState.data.revisit;
+    const rv = rvCurrent();
     return rv ? rv.notes.find((n) => n.id === id) || null : null;
   }
 
   // Keep (iso = null) and Push (iso = the new date) — one date write.
   async function homeRvSetDate(id, iso) {
     const n = homeRvNote(id);
-    const rv = homeState.data && homeState.data.revisit;
+    const rv = rvCurrent();
     if (!n || !rv || homeRvState.busy.has(id)) return;
     const prior = n.revisit;
     const prop = rv.propName;
@@ -17030,7 +17136,7 @@
   // Delete — archives the note (never a hard delete), same as the Inbox's
   // Delete. Undo un-archives it and it returns to the list.
   async function homeRvDelete(id) {
-    const rv = homeState.data && homeState.data.revisit;
+    const rv = rvCurrent();
     const n = homeRvNote(id);
     if (!n || !rv || homeRvState.busy.has(id)) return;
     homeRvState.busy.add(id);
@@ -17039,13 +17145,18 @@
       await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { archived: true } });
       const idx = rv.notes.indexOf(n);
       rv.notes = rv.notes.filter((x) => x !== n);
+      // The Weekly Review's own note lists drop it too.
+      const wb = weeklyReviewState.base;
+      const wbIdx = wb ? wb.notes.findIndex((x) => x.id === id) : -1;
+      const wbNote = wbIdx >= 0 ? wb.notes[wbIdx] : null;
+      if (wbNote) wb.notes = wb.notes.filter((x) => x !== wbNote);
       homeRvState.busy.delete(id);
       homeRvRepaint();
       showAppUndo('Note deleted', async () => {
         try {
           await notionRequest(`/v1/pages/${id}`, { method: 'PATCH', body: { archived: false } });
-          const live = homeState.data && homeState.data.revisit;
-          if (live && !live.notes.some((x) => x.id === id)) live.notes.splice(Math.min(idx, live.notes.length), 0, n);
+          if (!rv.notes.some((x) => x.id === id)) rv.notes.splice(Math.min(idx, rv.notes.length), 0, n);
+          if (wbNote && weeklyReviewState.base === wb && !wb.notes.some((x) => x.id === id)) wb.notes.splice(Math.min(wbIdx, wb.notes.length), 0, wbNote);
           homeRvRepaint();
         } catch (err) {
           console.error('Undo delete failed', err);
@@ -17117,7 +17228,7 @@
   }
 
   framedRoot.addEventListener('click', (e) => {
-    if (currentRoute() !== 'home' || !homeState.data) return;
+    if (!rvCurrent()) return;
     const s = homeRvState;
     const el = e.target.closest('[data-hrv-delete], [data-hrv-push], [data-hrv-file], [data-hrv-pick], [data-hrv-mode], [data-hrv-back], [data-hrv-year], [data-hrv-set]');
     if (el) {
@@ -17145,12 +17256,12 @@
     if (s.pushFor && !e.target.closest('.hrv-pop')) { s.pushFor = null; homeRvRepaint(); }
   });
   framedRoot.addEventListener('change', (e) => {
-    if (currentRoute() !== 'home' || !e.target.matches('[data-hrv-date-input]')) return;
+    if (!rvCurrent() || !e.target.matches('[data-hrv-date-input]')) return;
     homeRvState.rvPending = e.target.value || null;
     homeRvRepaint();
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || currentRoute() !== 'home' || !homeRvState.pushFor) return;
+    if (e.key !== 'Escape' || !rvCurrent() || !homeRvState.pushFor) return;
     homeRvState.pushFor = null;
     homeRvRepaint();
   });
