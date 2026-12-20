@@ -374,6 +374,11 @@
     padding: 14px 0 max(14px, env(safe-area-inset-bottom)); flex-shrink: 0;
   }
   .tg-bulk-cnt { font-size: 12px; color: var(--muted-text); margin-bottom: 10px; }
+  /* Batch D2 — Select all / Deselect all beside "N selected" (open bin only). */
+  .tg-sel-all { border: none; background: none; padding: 0; margin-left: 8px; font: inherit; font-weight: 600; color: #3A4410; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; white-space: nowrap; }
+  .tg-sel-all:hover { color: #2A3408; }
+  .tg-view.selecting .tg-card[data-card-wrap], .tg-view.selecting .tg-swipe-wrap .tg-card { cursor: pointer; }
+  .tg-card.tg-card--selected { outline: 2px solid #3A4410; outline-offset: -2px; }
   .tg-bulk-actions { display: flex; gap: 8px; }
   .tg-bulk-wrap { flex: 1; position: relative; }
   .tg-bulk-btn {
@@ -2857,7 +2862,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d1';
+  const BUILD_STAMP = '2026-12-20-d2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4198,7 +4203,7 @@
           <span class="tg-swipe-trash-icon">${TRASH_SVG}</span>
           <span>Delete</span>
         </div>
-        <div class="tg-card tg-card-swipeable${qualified ? ' qualified' : ''}${isSwipedOpen ? ' swiped' : ''}" style="border-left-color:${edge};">
+        <div class="tg-card tg-card-swipeable${qualified ? ' qualified' : ''}${triageState.selecting && triageState.selected.has(card.id) ? ' tg-card--selected' : ''}${isSwipedOpen ? ' swiped' : ''}" style="border-left-color:${edge};">
           <div class="tg-open-record" data-open-record="${card.id}" title="Open full record">›</div>
           <div class="tg-card-inner">
             ${renderCheckbox(card)}
@@ -4274,7 +4279,7 @@
     </div>`;
 
     return `
-      <div class="tg-card${qualified ? ' qualified' : ''}" data-card-wrap="${card.id}" style="border-left-color:${edge};">
+      <div class="tg-card${qualified ? ' qualified' : ''}${triageState.selecting && triageState.selected.has(card.id) ? ' tg-card--selected' : ''}" data-card-wrap="${card.id}" style="border-left-color:${edge};">
         <div class="tg-open-record" data-open-record="${card.id}" title="Open full record">›</div>
         <div class="tg-card-inner">
           ${renderCheckbox(card)}
@@ -4605,6 +4610,27 @@
     return `<div class="tg-checkbox${checked ? ' checked' : ''}" data-select-card="${card.id}">${checked ? '✓' : ''}</div>`;
   }
 
+  // Batch D2 — selection controls, kept self-contained so the shared
+  // bulkSelect component (Find / WR select, later) can absorb them.
+  //   selectionControls.render({ count, scopeIds, selected, attr }) → the
+  //   "N selected · Select all|Deselect all" label.
+  //   selectionControls.apply(selected, scopeIds, mode) → mode 'all' adds
+  //   every scope id, 'none' removes them.
+  const selectionControls = {
+    allSelected(scopeIds, selected) { return scopeIds.length > 0 && scopeIds.every((id) => selected.has(id)); },
+    render({ count, scopeIds, selected, attr }) {
+      const all = selectionControls.allSelected(scopeIds, selected);
+      const btn = scopeIds.length ? `<button type="button" class="tg-sel-all" data-${attr}="${all ? 'none' : 'all'}">${all ? 'Deselect all' : 'Select all'}</button>` : '';
+      return `<div class="tg-bulk-cnt">${count} selected${btn}</div>`;
+    },
+    apply(selected, scopeIds, mode) {
+      if (mode === 'all') scopeIds.forEach((id) => selected.add(id));
+      else scopeIds.forEach((id) => selected.delete(id));
+    },
+  };
+  // The open bin's cards: the scope for Select all / Deselect all.
+  function openBinCardIds() { return triageState.openBin === null ? [] : triageState.pinnedIds.slice(); }
+
   function renderBulkBar(variant) {
     if (!triageState.selecting) return '';
     const count = triageState.selected.size;
@@ -4621,13 +4647,13 @@
       const open = isFile && triageState.filePickerFor === BULK_FILE_KEY;
       return `
       <div class="tg-pop-wrap tg-bulk-wrap">
-        <button type="button" class="tg-bulk-btn${isFile ? ' tg-bulk-btn--file' : ''}${open ? ' on' : ''}" data-bulk-action="${a.key}"${isFile ? ` aria-haspopup="dialog" aria-expanded="${open}" title="File selected to a project"` : ''}${count === 0 || triageState.busy ? ' disabled' : ''}>${a.label}</button>
+        <button type="button" class="tg-bulk-btn${isFile ? ' tg-bulk-btn--file' : ''}${open ? ' on' : ''}" data-bulk-action="${a.key}"${isFile ? ` aria-haspopup="dialog" aria-expanded="${open}" title="File selected to a project"` : ''}${triageState.busy ? ' disabled' : ''}>${a.label}</button>
         ${triageState.bulkPopover === a.key ? renderBulkPopover(a.key) : ''}
       </div>`;
     }).join('');
     const cls = variant === 'inline' ? 'tg-bulk-bar tg-bulk-bar--inline' : 'tg-bulk-bar';
     return `<div class="${cls}">
-      <div class="tg-bulk-cnt">${count} selected</div>
+      ${selectionControls.render({ count, scopeIds: openBinCardIds(), selected: triageState.selected, attr: 'tg-select-all' })}
       <div class="tg-bulk-actions">${btnsHtml}</div>
     </div>`;
   }
@@ -6321,10 +6347,38 @@
       return;
     }
 
+    // Batch D2 — Select all / Deselect all (open bin only). Select mode stays on.
+    const selAll = e.target.closest('[data-tg-select-all]');
+    if (selAll) {
+      e.stopPropagation();
+      selectionControls.apply(triageState.selected, openBinCardIds(), selAll.dataset.tgSelectAll);
+      triageState.bulkPopover = null;
+      paintTriage();
+      return;
+    }
+
+    // Batch D2 — in Select mode, tapping anywhere on a card toggles it (a
+    // selected card deselects). The open-record caret, chips and their
+    // popovers keep their own behavior.
+    if (triageState.selecting) {
+      const cardWrap = e.target.closest('[data-card-wrap]');
+      if (cardWrap && !e.target.closest('[data-open-record], .tg-pop-wrap, [data-chip-action], button, a, input, select, textarea')) {
+        e.stopPropagation();
+        const id = cardWrap.dataset.cardWrap;
+        if (triageState.selected.has(id)) triageState.selected.delete(id); else triageState.selected.add(id);
+        triageState.bulkPopover = null;
+        paintTriage();
+        return;
+      }
+    }
+
     const bulkTrigger = e.target.closest('[data-bulk-action]');
     if (bulkTrigger) {
       e.stopPropagation();
-      if (triageState.busy || triageState.selected.size === 0) return;
+      if (triageState.busy) return;
+      // Batch D2 — at 0 selected the actions stay enabled (restraint rule:
+      // no disabled buttons) and answer with a hint; nothing is written.
+      if (triageState.selected.size === 0) { showTriageToast('Select at least one'); return; }
       const key = bulkTrigger.dataset.bulkAction;
       if (key === 'file') {
         if (triageState.filePickerFor === BULK_FILE_KEY) closeFilePicker(); else openBulkFilePicker();
