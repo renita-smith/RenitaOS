@@ -2581,9 +2581,11 @@
   .wr-seg { border: none; background: transparent; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; padding: 5px 14px; border-radius: 6px; cursor: pointer; color: #4A5230; }
   .wr-seg.active { background: #F6F2E9; color: #2A3408; font-weight: 600; }
   /* R4 follow-up — Act 1 switcher: Inbox · Review · Revisit */
-  .wr-a1-track { display: flex; width: max-content; gap: 2px; background: #EFE7D6; border: 1px solid #E2D7C0; border-radius: 999px; padding: 2px; margin: -4px 0 12px; }
+  .wr-a1-track { display: flex; width: max-content; gap: 2px; background: #EFE7D6; border: 1px solid #E2D7C0; border-radius: 999px; padding: 2px; margin: 0 0 0 auto; }
   .wr-a1-trk { border: none; background: transparent; font-family: 'IBM Plex Sans', sans-serif; font-size: 11px; font-weight: 500; letter-spacing: .02em; padding: 3px 12px; border-radius: 999px; cursor: pointer; color: #7A6440; }
   .wr-a1-trk.active { background: #8A6A3A; color: #FBF7EE; font-weight: 600; }
+  .wr-a1-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .wr-a1-bar .wr-a1-switch { margin-bottom: 0; }
   .wr-a1-switch { display: inline-flex; gap: 2px; background: #E7ECD6; border-radius: 8px; padding: 3px; margin-bottom: 12px; max-width: 100%; }
   .wr-a1-seg { font-size: 13px; padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px; }
   .wr-a1-seg:disabled { opacity: .45; cursor: default; }
@@ -2851,7 +2853,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-wr-track-below';
+  const BUILD_STAMP = '2026-12-20-wr-track-right';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -15246,8 +15248,8 @@
       </div>
     </div>`;
   }
-  // Act 1: Notes / Tasks is a filter within the chosen list, so it sits below
-  // the Inbox · Review · Revisit switch. Revisit is notes-only: no toggle there.
+  // Act 1: Notes / Tasks is a filter within the chosen list. It shares the
+  // switch's line, pushed to the far right. Revisit is notes-only: no toggle there.
   function wrRenderA1Track(tab, s) {
     if (tab === 'revisit') return '';
     const attr = tab === 'inbox' ? 'wr-inbox-track' : 'wr-review-track';
@@ -15388,11 +15390,14 @@
         const nextCount = rv ? rv.notes.filter((n) => n.revisit && n.revisit >= nextStart && n.revisit <= nextEnd).length : 0;
         extra = nextCount ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${nextCount} coming back next week</span></div>` : '';
       }
-      const toggle = tab === 'revisit' ? '<div class="wr-rv-sub">came back, still waiting</div>' : wrRenderA1Track(tab, s);
+      const toggle = tab === 'revisit' ? '<div class="wr-rv-sub">came back, still waiting</div>' : '';
       body = `${toggle}<div class="wr-a1-rows${tab === 'revisit' ? ' wr-rv-sec' : ''}">${rowsHtml || `<div class="dmn-empty">${escapeHtml(empty)}</div>`}</div>${more}${extra}`;
     }
     return `<div class="wr-sec wr-a1" id="wr-act1-panel" data-wr-a1="${tab}">
-      <div class="wr-a1-switch" role="group" aria-label="Inbox, Review or Revisit">${switchHtml}</div>
+      <div class="wr-a1-bar">
+        <div class="wr-a1-switch" role="group" aria-label="Inbox, Review or Revisit">${switchHtml}</div>
+        ${tab === 'revisit' ? '' : wrRenderA1Track(tab, s)}
+      </div>
       ${body}
     </div>`;
   }
