@@ -2419,6 +2419,39 @@
   .home-otd-badge { flex: none; width: 64px; text-align: center; background: #2A3408; color: #F6F2E9; border-radius: 10px; padding: 10px 0; font-family: 'IBM Plex Sans', sans-serif; font-size: 20px; font-weight: 600; display: flex; flex-direction: column; justify-content: center; }
   .home-otd-badge small { display: block; font-size: 9px; font-weight: 500; letter-spacing: .05em; opacity: .8; margin-top: 2px; }
   .home-otd-cards { flex: 1; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  /* Revisit R3 — Home's Revisit act: sage group cards, rows on #F1F0E4. */
+  .hrv-group { background: #E7ECD6; border-radius: 12px; padding: 12px 14px 14px; margin-bottom: 12px; }
+  .hrv-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; min-width: 0; }
+  .hrv-kind { font-family: 'IBM Plex Sans', sans-serif; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: oklch(0.55 0.012 75); }
+  .hrv-name { font-family: 'Newsreader', serif; font-size: 18px; color: #2A3408; min-width: 0; }
+  .hrv-count { font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75); }
+  .hrv-open { margin-left: auto; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; color: #3A4410; cursor: pointer; white-space: nowrap; }
+  .hrv-open:hover { text-decoration: underline; }
+  .hrv-rows { display: flex; flex-direction: column; gap: 6px; }
+  .hrv-row { display: flex; align-items: center; gap: 14px; background: #F1F0E4; border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  .hrv-row--busy { opacity: .6; }
+  .hrv-spine { flex: none; width: 104px; font-family: 'IBM Plex Sans', sans-serif; }
+  .hrv-spine-k { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: oklch(0.55 0.012 75); }
+  .hrv-spine-v { font-size: 12px; font-weight: 600; color: #2A3408; margin-top: 1px; }
+  .hrv-main { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+  .hrv-title { font-family: 'Newsreader', serif; font-size: 16px; color: #2A3408; cursor: pointer; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hrv-title:hover { text-decoration: underline; }
+  .hrv-main .pf-row-id { flex: none; }
+  .hrv-actions { flex: none; display: flex; align-items: center; gap: 6px; }
+  .hrv-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--text); background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .hrv-btn:hover, .hrv-btn.on { background: #DBE2C1; }
+  .hrv-btn--keep { background: var(--text); color: var(--cream); }
+  .hrv-btn--keep:hover { background: #3A4410; }
+  .hrv-btn:disabled { opacity: .5; cursor: default; }
+  .hrv-pop { z-index: 60; }
+  .hrv-later { display: flex; align-items: center; gap: 8px; margin-top: 4px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: oklch(0.55 0.012 75); }
+  .home-body--filing { padding-bottom: 600px; }
+  @media (max-width: 820px) {
+    .hrv-row { flex-wrap: wrap; gap: 8px 12px; }
+    .hrv-spine { width: auto; }
+    .hrv-main { flex: 1 1 60%; }
+    .hrv-actions { width: 100%; justify-content: flex-end; }
+  }
   @media (max-width: 820px) {
     .home-head { position: static; }
     .home-head-row .dmn-capture { width: auto; }
@@ -2793,7 +2826,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-review-file';
+  const BUILD_STAMP = '2026-12-20-revisit-r3';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4825,10 +4858,18 @@
   async function fileNote(card, choice) {
     const hostDb = CONFIG.DB.NOTES;
     const snap = { id: card.id, isNote: true, kind: 'note-home', hostDb, status: 'Inbox', done: {} };
+    // Revisit R3 — filing from Home's Revisit act: the note is already
+    // filed (Status untouched), and its Revisit is cleared unless a new one
+    // is set.
+    const fromHome = !!choice.fromHome;
     try {
-      const statusSchema = await getStatusSchema(hostDb);
-      snap.statusPropName = statusSchema.name;
-      const active = await resolveOptionValue(hostDb, statusSchema.name, CONFIG.NOTE_STATUS_PROCESSED);
+      let statusSchema = null;
+      let active = null;
+      if (!fromHome) {
+        statusSchema = await getStatusSchema(hostDb);
+        snap.statusPropName = statusSchema.name;
+        active = await resolveOptionValue(hostDb, statusSchema.name, CONFIG.NOTE_STATUS_PROCESSED);
+      }
       const home = choice.home || { kind: 'none' };
       if (home.kind === 'project' || home.kind === 'collection') {
         const prop = home.kind === 'project'
@@ -4855,16 +4896,18 @@
           snap.done.domain = { dp, before: card.domainName || null };
         }
       }
-      if (choice.revisit) {
+      if (choice.revisit || fromHome) {
         const rp = await getDatePropByKeyword(hostDb, 'revisit');
         if (!rp) throw new Error('No Revisit date property found on Notes.');
         const page = await notionRequest(`/v1/pages/${card.id}`);
         const prev = ((page.properties[rp] || {}).date || {}).start || null;
-        await patchProperties(card.id, datePropertyPatch(rp, choice.revisit));
+        await patchProperties(card.id, datePropertyPatch(rp, choice.revisit || null));
         snap.done.revisit = { prop: rp, before: prev ? prev.slice(0, 10) : null };
       }
-      await patchProperties(card.id, statusPropertyPatch(statusSchema.name, active));
-      snap.done.status = true;
+      if (!fromHome) {
+        await patchProperties(card.id, statusPropertyPatch(statusSchema.name, active));
+        snap.done.status = true;
+      }
       return snap;
     } catch (err) {
       try { await undoFiledNote(snap); err.rolledBack = true; } catch (rbErr) { console.error('Filing rollback failed', rbErr); err.rolledBack = false; }
@@ -7873,17 +7916,19 @@
     const value = n.revisit
       ? `<span class="rv-value"><span class="v pfe-date-trigger" data-rv-open title="Change">${escapeHtml(revisitDates.label(n.revisit))}</span><button type="button" class="rv-clear" data-rv-clear title="Clear Revisit" aria-label="Clear Revisit">×</button></span>`
       : `<span class="pf-pill pf-pill--ghost rv-ghost" data-rv-open role="button" tabindex="0">+ Revisit</span>`;
-    return `<div class="dmn-kv rv-row${n.revisit ? '' : ' rv-row--empty'}"><span class="k">Revisit</span><span class="tg-pop-wrap">${value}${open ? renderRevisitPopover(n) : ''}</span></div>`;
+    return `<div class="dmn-kv rv-row${n.revisit ? '' : ' rv-row--empty'}"><span class="k">Revisit</span><span class="tg-pop-wrap">${value}${open ? renderRevisitPopover(pfeState.popover, 'rv') : ''}</span></div>`;
   }
-  function renderRevisitPopover(n) {
-    const pop = pfeState.popover;
+  // Shared by the profile rail (attr 'rv', state pfeState.popover) and
+  // Home's Revisit act (attr 'hrv', state homeRvState) — `attr` prefixes
+  // the data attributes so each host routes its own clicks.
+  function renderRevisitPopover(pop, attr = 'rv') {
     const mode = pop.rvMode || 'presets';
     const pending = pop.rvPending || null;
     const today = todayIsoLocal();
     const confirm = pending ? `
       <div class="rv-confirm">
         <div class="rv-confirm-line">${escapeHtml(revisitDates.confirmLine(pending))}</div>
-        <button type="button" class="rv-set" data-rv-set>Set</button>
+        <button type="button" class="rv-set" data-${attr}-set>Set</button>
       </div>` : '';
     let body;
     if (mode === 'month') {
@@ -7892,28 +7937,28 @@
       const year = pop.rvYear || Number(revisitDates.nextMonth(today).slice(0, 4));
       body = `
         <div class="rv-pop-head">
-          <button type="button" class="rv-nav" data-rv-back aria-label="Back to presets">‹</button>
+          <button type="button" class="rv-nav" data-${attr}-back aria-label="Back to presets">‹</button>
           <span class="rv-pop-title">Pick month</span>
         </div>
-        ${revisitMonthGridHtml(year, pending, 'rv')}`;
+        ${revisitMonthGridHtml(year, pending, attr)}`;
     } else if (mode === 'date') {
       const tomorrow = revisitDates.fromDate(new Date(revisitDates.parse(today).getFullYear(), revisitDates.parse(today).getMonth(), revisitDates.parse(today).getDate() + 1));
       body = `
         <div class="rv-pop-head">
-          <button type="button" class="rv-nav" data-rv-back aria-label="Back to presets">‹</button>
+          <button type="button" class="rv-nav" data-${attr}-back aria-label="Back to presets">‹</button>
           <span class="rv-pop-title">Pick date</span>
         </div>
-        <input type="date" class="tg-pop-date" data-rv-date-input min="${tomorrow}" value="${pending || ''}">`;
+        <input type="date" class="tg-pop-date" data-${attr}-date-input min="${tomorrow}" value="${pending || ''}">`;
     } else {
       const nw = revisitDates.nextWeek(today);
       const nm = revisitDates.nextMonth(today);
       body = `
         <div class="tg-pop-label">Revisit</div>
         <div class="rv-presets">
-          <button type="button" class="rv-preset${pending === nw ? ' on' : ''}" data-rv-pick="${nw}"><span>Next week</span><span class="rv-hint">${escapeHtml(formatDate(nw, { year: 'auto' }))}</span></button>
-          <button type="button" class="rv-preset${pending === nm && nm !== nw ? ' on' : ''}" data-rv-pick="${nm}"><span>Next month</span><span class="rv-hint">${escapeHtml(formatDate(nm, { year: 'auto' }))}</span></button>
-          <button type="button" class="rv-preset" data-rv-mode="month"><span>Pick month</span><span class="rv-hint">›</span></button>
-          <button type="button" class="rv-preset" data-rv-mode="date"><span>Pick date</span><span class="rv-hint">›</span></button>
+          <button type="button" class="rv-preset${pending === nw ? ' on' : ''}" data-${attr}-pick="${nw}"><span>Next week</span><span class="rv-hint">${escapeHtml(formatDate(nw, { year: 'auto' }))}</span></button>
+          <button type="button" class="rv-preset${pending === nm && nm !== nw ? ' on' : ''}" data-${attr}-pick="${nm}"><span>Next month</span><span class="rv-hint">${escapeHtml(formatDate(nm, { year: 'auto' }))}</span></button>
+          <button type="button" class="rv-preset" data-${attr}-mode="month"><span>Pick month</span><span class="rv-hint">›</span></button>
+          <button type="button" class="rv-preset" data-${attr}-mode="date"><span>Pick date</span><span class="rv-hint">›</span></button>
         </div>`;
     }
     return `<div class="tg-popover rv-pop" role="dialog" aria-label="Revisit">${body}${confirm}</div>`;
@@ -16326,6 +16371,7 @@
       tasksTitleProp, tasksUniqueIdProp, tasksProjectsProp, tasksCompletedProp,
       projTitleProp, projUniqueIdProp, projDomainProp, projDoneProp, projTotalProp, projStatusSchema,
       tagsTitleProp, notesTypeOrder,
+      notesRevisitProp, notesProjectsRel, notesCollectionsRel, collTitleProp,
     ] = await Promise.all([
       titlePropertyName(CONFIG.DB.NOTES), uniqueIdPropertyName(CONFIG.DB.NOTES),
       findResolveRelProp(CONFIG.DB.NOTES, CONFIG.DB.TAGS), getNotesDomainProp(CONFIG.DB.NOTES),
@@ -16335,9 +16381,14 @@
       relationPropertyName(CONFIG.DB.PROJECTS, CONFIG.DB.DOMAINS), getRollupPropByKeyword(CONFIG.DB.PROJECTS, 'done'),
       getRollupPropByKeyword(CONFIG.DB.PROJECTS, 'tasks'), getStatusSchema(CONFIG.DB.PROJECTS),
       titlePropertyName(CONFIG.DB.TAGS), getNotesTypeOrder(),
+      // Revisit R3 — the Revisit act's inputs; each is optional.
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null),
+      relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS).catch(() => null),
+      relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
+      titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
     ]);
 
-    const [notePages, taskPages, projectPages, tagPages, inboxNotesCount, inboxTasksCount] = await Promise.all([
+    const [notePages, taskPages, projectPages, tagPages, inboxNotesCount, inboxTasksCount, collectionPages] = await Promise.all([
       queryAllPages(CONFIG.DB.NOTES),
       queryAllPages(CONFIG.DB.TASKS),
       queryAllPages(CONFIG.DB.PROJECTS),
@@ -16346,6 +16397,7 @@
       // (N)," never a re-derived count.
       countInboxRecords(CONFIG.DB.NOTES),
       countInboxRecords(CONFIG.DB.TASKS),
+      (notesRevisitProp && notesCollectionsRel) ? queryAllPages(CONFIG.DB.COLLECTIONS).catch(() => []) : Promise.resolve([]),
     ]);
 
     const tagTitleById = new Map(tagPages.map((p) => [p.id, plainTitle(p, tagsTitleProp)]));
@@ -16399,11 +16451,24 @@
           domainIds = (domainMeta && domainMeta.pageId) ? [domainMeta.pageId] : [];
         }
       }
+      const relIdsOf = (prop) => (prop ? (((p.properties[prop] || {}).relation || []).map((r) => r.id)) : []);
+      const rvVal = notesRevisitProp ? ((p.properties[notesRevisitProp] || {}).date || null) : null;
       return {
         id: p.id, title: plainTitle(p, notesTitleProp), handle: handleOf(p, notesUniqueIdProp),
         dateStr, types, tagIds, domainMeta, domainIds, createdTime: p.created_time,
+        revisit: (rvVal && rvVal.start) ? tdDateOnly(rvVal.start) : null,
+        projectIds: relIdsOf(notesProjectsRel), collectionIds: relIdsOf(notesCollectionsRel),
       };
     });
+
+    // Revisit R3 — every note with a Revisit date. Due / later-this-month
+    // are derived at paint time so Keep / Push / Undo only edit `revisit`.
+    const revisit = notesRevisitProp ? {
+      propName: notesRevisitProp,
+      projectById,
+      collectionNameById: new Map(collectionPages.map((c) => [c.id, collTitleProp ? plainTitle(c, collTitleProp) : 'Untitled'])),
+      notes: notes.filter((n) => n.revisit),
+    } : null;
 
     const needsAttention = {
       driftProjects: homeComputeDriftProjects(projects, tasks, w).map((p) => ({ ...p, evidence: homeProjectEvidence(p, tasks, w) })),
@@ -16414,7 +16479,7 @@
     const trends = homeComputeTrends(tasks, notes, tagTitleById, notesTypeOrder, w);
     const onThisDay = homeComputeOnThisDay(notes);
 
-    return { needsAttention, trends, onThisDay, inboxCount: inboxNotesCount + inboxTasksCount };
+    return { needsAttention, trends, onThisDay, revisit, inboxCount: inboxNotesCount + inboxTasksCount };
   }
 
   // --- §6 Needs attention -----------------------------------------------
@@ -16782,12 +16847,243 @@
   function homeRenderBody(d) {
     let num = 0;
     const sections = [];
+    const rv = homeRenderRevisit(d, num + 1); if (rv) { num += 1; sections.push(rv); }
     const na = homeRenderNeedsAttention(d, num + 1); if (na) { num += 1; sections.push(na); }
     const tr = homeRenderTrends(d.trends, num + 1); if (tr) { num += 1; sections.push(tr); }
     const otd = homeRenderOnThisDay(d.onThisDay, num + 1); if (otd) { num += 1; sections.push(otd); }
     const quiet = sections.length ? '' : `<div class="find-empty">All quiet — nothing needs noticing today.</div>`;
     return `<div class="home-body">${homeRenderTiles(d)}${homeRenderDomainStrip(d)}${sections.join('')}${quiet}</div>`;
   }
+
+
+  // ==========================================================================
+  // Revisit R3 — Home's Revisit act: notes whose Revisit date has come
+  // (Revisit ≤ today, local), grouped by home — Projects, then Collections,
+  // then Domain-only, each A–Z; rows oldest-due first. A note in a project
+  // and a collection groups under its (first) project.
+  // Named exception to Addendum 8: Home writes nothing EXCEPT inside this
+  // act (Keep · Push · File), each with an Undo toast.
+  // ==========================================================================
+  const homeRvState = { pushFor: null, rvMode: 'presets', rvPending: null, rvYear: null, busy: new Set(), filingFor: null, panel: null };
+
+  function homeRvEndOfMonth(todayIso) {
+    const t = revisitDates.parse(todayIso);
+    return revisitDates.fromDate(new Date(t.getFullYear(), t.getMonth() + 1, 0));
+  }
+  function homeRvGroups(rv, todayIso) {
+    const groups = new Map();
+    const due = rv.notes.filter((n) => n.revisit && n.revisit <= todayIso);
+    due.forEach((n) => {
+      let g;
+      const project = n.projectIds.map((id) => rv.projectById.get(id)).find(Boolean);
+      const collId = n.collectionIds.find((id) => rv.collectionNameById.has(id));
+      if (project) g = { key: `p:${project.id}`, kind: 'project', order: 0, name: project.title || 'Untitled', domainMeta: project.domainMeta, route: `project/${project.id}` };
+      else if (collId) g = { key: `c:${collId}`, kind: 'collection', order: 1, name: rv.collectionNameById.get(collId) || 'Untitled', domainMeta: null, route: `collection/${collId}` };
+      else if (n.domainMeta) g = { key: `d:${n.domainMeta.code}`, kind: 'domain', order: 2, name: n.domainMeta.code, domainMeta: n.domainMeta, route: `domain/${n.domainMeta.pageId}` };
+      else g = { key: 'd:none', kind: 'domain', order: 3, name: 'No domain', domainMeta: null, route: null };
+      if (!groups.has(g.key)) groups.set(g.key, { ...g, notes: [] });
+      groups.get(g.key).notes.push(n);
+    });
+    const list = [...groups.values()];
+    list.forEach((g) => g.notes.sort((a, b) => (a.revisit < b.revisit ? -1 : a.revisit > b.revisit ? 1 : (a.title || '').localeCompare(b.title || ''))));
+    list.sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+    return list;
+  }
+  const HRV_KIND_LABEL = { project: 'Project', collection: 'Collection', domain: 'Domain only' };
+  const HRV_CAL_SVG = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>';
+
+  function homeRenderRevisitRow(n, g) {
+    const s = homeRvState;
+    const busy = s.busy.has(n.id);
+    const dis = busy ? ' disabled' : '';
+    const pushOpen = s.pushFor === n.id;
+    const label = revisitDates.isWeekStart(n.revisit) ? `Week of ${formatDate(n.revisit, { year: 'auto' })}` : formatDate(n.revisit, { year: 'auto' });
+    const file = g.kind === 'domain'
+      ? `<span class="tg-pop-wrap"><button type="button" class="hrv-btn${s.filingFor === n.id ? ' on' : ''}" data-hrv-file="${escapeHtml(n.id)}" aria-haspopup="dialog"${dis}>${FILE_SVG}<span>File</span></button></span>`
+      : '';
+    return `<div class="hrv-row${busy ? ' hrv-row--busy' : ''}" data-hrv-row="${escapeHtml(n.id)}">
+      <div class="hrv-spine"><div class="hrv-spine-k">Back</div><div class="hrv-spine-v">${escapeHtml(label)}</div></div>
+      <div class="hrv-main"><span class="hrv-title pf-row--nav" data-pf-nav="note/${escapeHtml(n.id)}">${escapeHtml(n.title || 'Untitled')}</span>${n.handle ? `<span class="pf-row-id">${escapeHtml(n.handle)}</span>` : ''}</div>
+      <div class="hrv-actions">
+        <span class="tg-pop-wrap"><button type="button" class="hrv-btn${pushOpen ? ' on' : ''}" data-hrv-push="${escapeHtml(n.id)}" aria-haspopup="dialog" aria-expanded="${pushOpen}"${dis}>Push</button>${pushOpen ? renderRevisitPopover(s, 'hrv').replace('class="tg-popover rv-pop"', 'class="tg-popover rv-pop hrv-pop"') : ''}</span>
+        ${file}
+        <button type="button" class="hrv-btn hrv-btn--keep" data-hrv-keep="${escapeHtml(n.id)}"${dis}>Keep</button>
+      </div>
+    </div>`;
+  }
+  function homeRenderRevisit(d, num) {
+    const rv = d.revisit;
+    if (!rv) return '';
+    const today = todayIsoLocal();
+    const groups = homeRvGroups(rv, today);
+    const eom = homeRvEndOfMonth(today);
+    const later = rv.notes.filter((n) => n.revisit && n.revisit > today && n.revisit <= eom).length;
+    if (!groups.length) return '';
+    const cards = groups.map((g) => {
+      const kind = HRV_KIND_LABEL[g.kind];
+      const chip = g.kind === 'domain' ? '' : homeDomainChip(g.domainMeta);
+      const count = `${g.notes.length} note${g.notes.length === 1 ? '' : 's'}`;
+      const open = g.route ? `<span class="hrv-open pf-row--nav" data-pf-nav="${escapeHtml(g.route)}">Open ${g.kind === 'domain' ? 'domain' : g.kind} →</span>` : '';
+      return `<div class="hrv-group" style="--home-edge:${g.domainMeta ? g.domainMeta.text : '#9AAB6E'}">
+        <div class="hrv-head"><span class="hrv-kind">${escapeHtml(kind)}</span><span class="hrv-name">${escapeHtml(g.name)}</span>${chip}<span class="hrv-count">${count}</span>${open}</div>
+        <div class="hrv-rows">${g.notes.map((n) => homeRenderRevisitRow(n, g)).join('')}</div>
+      </div>`;
+    }).join('');
+    const laterLine = later ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${later} more coming back later this month</span></div>` : '';
+    return `<section class="home-sec hrv-sec">${homeRenderAct(num, 'Revisit', 'notes you set aside for now')}${cards}${laterLine}</section>`;
+  }
+
+  // The Push popover hangs from the Push button's right edge, clamped to
+  // the viewport, and flips up when there's no room below.
+  function homeRvPositionPop() {
+    const pop = dmnMain.querySelector('.hrv-pop');
+    if (!pop || !pop.parentElement) return;
+    const margin = 8;
+    pop.classList.remove('tg-popover--up');
+    pop.style.left = `${pop.parentElement.getBoundingClientRect().width - pop.getBoundingClientRect().width}px`;
+    let r = pop.getBoundingClientRect();
+    if (r.left < margin) pop.style.left = `${parseFloat(pop.style.left) + (margin - r.left)}px`;
+    r = pop.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - margin && r.height + margin < pop.parentElement.getBoundingClientRect().top) pop.classList.add('tg-popover--up');
+  }
+  function homeRvRepaint() {
+    if (currentRoute() !== 'home' || homeState.loading || !homeState.data) return;
+    paintHomeDashboard();
+    homeRvPositionPop();
+  }
+  function homeRvNote(id) {
+    const rv = homeState.data && homeState.data.revisit;
+    return rv ? rv.notes.find((n) => n.id === id) || null : null;
+  }
+
+  // Keep (iso = null) and Push (iso = the new date) — one date write.
+  async function homeRvSetDate(id, iso) {
+    const n = homeRvNote(id);
+    const rv = homeState.data && homeState.data.revisit;
+    if (!n || !rv || homeRvState.busy.has(id)) return;
+    const prior = n.revisit;
+    const prop = rv.propName;
+    homeRvState.busy.add(id);
+    homeRvRepaint();
+    try {
+      await patchProperties(id, datePropertyPatch(prop, iso));
+      n.revisit = iso;
+      homeRvState.busy.delete(id);
+      homeRvRepaint();
+      const message = iso ? `Pushed · ${revisitBackLabel(iso)}` : 'Kept · Revisit cleared';
+      showAppUndo(message, () => homeRvUndoDate(id, prop, prior));
+    } catch (err) {
+      console.error('Revisit write failed', err);
+      homeRvState.busy.delete(id);
+      homeRvRepaint();
+      showAppUndo(iso ? 'Could not push this note. Nothing changed.' : 'Could not keep this note. Nothing changed.', null, 4000);
+    }
+  }
+  async function homeRvUndoDate(id, prop, prior) {
+    try {
+      await patchProperties(id, datePropertyPatch(prop, prior));
+      const n = homeRvNote(id);
+      if (n) n.revisit = prior;
+      homeRvRepaint();
+    } catch (err) {
+      console.error('Revisit undo failed', err);
+      showAppUndo('Could not undo — try again.', null, 4000);
+    }
+  }
+
+  // File (Domain-only rows) — the R2 File panel, Revisit starting at None.
+  function homeRvOpenFile(id, btn) {
+    const n = homeRvNote(id);
+    if (!n) return;
+    if (homeRvState.panel) homeRvState.panel.close();
+    homeRvState.pushFor = null;
+    homeRvState.filingFor = id;
+    btn.classList.add('on');
+    dmnMain.querySelector('.home-body')?.classList.add('home-body--filing');
+    const domainId = n.domainMeta ? n.domainMeta.pageId : null;
+    homeRvState.panel = renderFilePanel({
+      anchorEl: btn,
+      domainId,
+      sourceDomainId: domainId,
+      onFile: (choice) => { homeRvFile(id, choice); },
+      onClose: () => {
+        homeRvState.panel = null;
+        if (homeRvState.filingFor === id) homeRvState.filingFor = null;
+        dmnMain.querySelectorAll('.hrv-btn.on').forEach((b) => b.classList.remove('on'));
+        dmnMain.querySelector('.home-body--filing')?.classList.remove('home-body--filing');
+      },
+    });
+  }
+  async function homeRvFile(id, choice) {
+    const n = homeRvNote(id);
+    if (!n || homeRvState.busy.has(id)) return;
+    const card = { id, domainId: n.domainMeta ? n.domainMeta.pageId : null, domainName: n.domainMeta ? n.domainMeta.code : null };
+    const target = fileChoiceTarget(choice, card);
+    const prior = n.revisit;
+    homeRvState.busy.add(id);
+    homeRvRepaint();
+    try {
+      const snap = await fileNote(card, { ...choice, fromHome: true });
+      n.revisit = choice.revisit || null;
+      homeRvState.busy.delete(id);
+      homeRvRepaint();
+      showAppUndo(`Filed to ${target}${fileChoiceSuffix(choice)}`, async () => {
+        try {
+          await undoFiledNote(snap);
+          const m = homeRvNote(id);
+          if (m) m.revisit = prior;
+          homeRvRepaint();
+        } catch (err) {
+          console.error('Undo filing failed', err);
+          showAppUndo('Could not undo — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('Home file failed', err);
+      homeRvState.busy.delete(id);
+      homeRvRepaint();
+      showAppUndo(err.rolledBack === false ? `Filing to ${target} stopped part-way. Check the note.` : `Could not file to ${target}. Nothing changed.`, null, 4000);
+    }
+  }
+
+  framedRoot.addEventListener('click', (e) => {
+    if (currentRoute() !== 'home' || !homeState.data) return;
+    const s = homeRvState;
+    const el = e.target.closest('[data-hrv-keep], [data-hrv-push], [data-hrv-file], [data-hrv-pick], [data-hrv-mode], [data-hrv-back], [data-hrv-year], [data-hrv-set]');
+    if (el) {
+      e.stopPropagation();
+      if (el.disabled) return;
+      if (el.matches('[data-hrv-keep]')) { s.pushFor = null; homeRvSetDate(el.dataset.hrvKeep, null); return; }
+      if (el.matches('[data-hrv-file]')) { homeRvOpenFile(el.dataset.hrvFile, el); return; }
+      if (el.matches('[data-hrv-push]')) {
+        const id = el.dataset.hrvPush;
+        s.pushFor = s.pushFor === id ? null : id;
+        s.rvMode = 'presets'; s.rvPending = null; s.rvYear = null;
+      } else if (el.matches('[data-hrv-pick]')) s.rvPending = el.dataset.hrvPick;
+      else if (el.matches('[data-hrv-mode]')) { s.rvMode = el.dataset.hrvMode; s.rvPending = null; }
+      else if (el.matches('[data-hrv-back]')) { s.rvMode = 'presets'; s.rvPending = null; }
+      else if (el.matches('[data-hrv-year]')) s.rvYear = Number(el.dataset.hrvYear);
+      else if (el.matches('[data-hrv-set]')) {
+        const id = s.pushFor;
+        const iso = s.rvPending;
+        if (id && iso) { s.pushFor = null; homeRvSetDate(id, iso); }
+        return;
+      }
+      homeRvRepaint();
+      return;
+    }
+    if (s.pushFor && !e.target.closest('.hrv-pop')) { s.pushFor = null; homeRvRepaint(); }
+  });
+  framedRoot.addEventListener('change', (e) => {
+    if (currentRoute() !== 'home' || !e.target.matches('[data-hrv-date-input]')) return;
+    homeRvState.rvPending = e.target.value || null;
+    homeRvRepaint();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || currentRoute() !== 'home' || !homeRvState.pushFor) return;
+    homeRvState.pushFor = null;
+    homeRvRepaint();
+  });
 
   function homeRenderHeader() {
     return `<div class="dmn-head home-head">
@@ -16819,6 +17115,8 @@
     const s = homeState;
     s.loading = true;
     s.error = null;
+    homeRvState.pushFor = null;
+    if (homeRvState.panel) homeRvState.panel.close();
     paintHomeDashboard();
     try {
       s.data = await loadHomeDashboard();
