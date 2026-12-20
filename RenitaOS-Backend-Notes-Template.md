@@ -48,6 +48,9 @@ The database ID is the 32-character string in each database's URL.
 | Tags | Relation → Tags | From `#value` |
 | Collections | Relation → Collections | No (triage) |
 | Resources | Relation → Resources | No |
+| Revisit | Date | No — set when filing (File panel) or on the Note profile; presets land on a Sunday. **Added Dec 2026** (Conventions Addendum 17). Found by type + keyword "revisit". |
+
+*Projects' **Target Deadline** (Date, keyword "deadline") is also written by the app since Dec 2026: Home's Revisit File panel can set it on the project a note is filed to.*
 
 ### Tasks (created when the capture leads with `+`)
 
@@ -113,6 +116,8 @@ Each Domain has one **catch-all project** that holds loose tasks — a `%`-tagge
 **Unprocessed = Status is Inbox**, for both Notes *and* Tasks. (The old Tasks "Processed" checkbox is retired — Status = Inbox is the single unprocessed marker.)
 
 **Filed = processed (Dec 2026).** The Inbox's File / bulk Project action writes the "filed" state: a **Note → Active** (its project appended), a **Task → Not Started** (its project replaced). These are the same values Refresh writes (`CONFIG.NOTE_STATUS_PROCESSED` / `TASK_STATUS_PROCESSED`). See Conventions Addendum 16.
+
+**Revisit: handled = cleared (Dec 2026).** A note is "due" when `Revisit ≤ today` (local date). It counts as handled when its Revisit date moves to a new date (Push), is cleared by filing it from Home, or the note is archived (Delete). There is no extra flag or status. Revisit never affects Inbox status. See Conventions Addendum 17.
 
 ---
 

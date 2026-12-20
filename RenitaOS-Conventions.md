@@ -442,6 +442,8 @@ Two panels replace the standalone's separate "Completed/Needing attention" split
 
 The Tag Station stays a separate section below both panels, unchanged.
 
+**Revisit (Dec 2026, Addendum 17):** between the Inbox and Review panels, the **current week only** shows "Revisit N — came back, still waiting": notes whose Revisit date has come, with Delete · Push and Undo. Live state, never frozen into a saved review; re-read on every visit.
+
 ## Freeze-on-save + week-over-week
 
 The metric window for a review week is Sunday 00:00 → **min(now, Saturday 23:59:59)** of that week. On Save, the window's stats are written into the record's frozen columns (`Completions`, `Notes Captured`, `Overdue %`, `Top Tags`, `Top Types`); re-saving refreshes them. **Live vs frozen:** the current in-progress week always renders live "so far" numbers; a past week with a saved record reads its frozen snapshot instead of recomputing. Text (reflection answers, outlook intention, 1% goals) is exempt from the freeze — always editable/savable regardless of the displayed week. Week-over-week top-line totals read **last week's frozen `Completions`** directly (no recompute; no delta shown if last week's record is missing); per-domain deltas recompute both weeks live off task data, since only one aggregate total is frozen.
@@ -621,7 +623,7 @@ Debounced (~1.5s idle) + save-on-blur + save-on-route-away, diffed against a `la
 *Written from the code on `main` during the Oct 3 2026 reconciliation. **Live-verified Nov 12 2026** — Nita confirmed the drift flags match reality. **Visual refresh Nov 2026** (see "Visual refresh" below) — computation unchanged except the catch-all exclusion.*
 
 ## Role — noticing, not seeking
-Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing.
+Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026).
 
 ## Frame
 Shared chrome (rail + wordmark + Capture), **no `.shell` grid**, rail-less single column per Addendum 6 — same trade as Find and Weekly Review. Header: long date (ID-line position) · serif **HOME** title · Pulse line; header actions = **New** (Compose) + **Capture**. Every row reuses the shipped dense row (`.pf-row`); the only Home-specific piece is the right-zone reason/evidence text.
@@ -651,7 +653,7 @@ Approved from a rendered mock. Presentation only; every rule above stands except
 - **Header:** long date · serif HOME · italic sub "What's shifted in the last 14 days". The Pulse *line* is retired.
 - **Metric tiles** (sage, `.wr-metric` treatment): Inbox · Projects drifting · Domains drifting · Shifts — **always shown, zero included** (a tile row reads zero as information). A non-zero drift count renders in amber `#8a5a1f`, Home's single "look here" accent.
 - **Domain strip:** all six domains in their own colors, each tile linking to its Domain. **Drifting** = outlined + dot; **Dormant** = faded; otherwise **Active**. This *replaces* the "Domains drifting" and "Dormant" row lists.
-- **Sections** are numbered serif acts (`.wr-act` treatment), numbered only among those that render: Needs attention ("what's gone quiet") → Trends ("what's rising") → On this day ("from past years").
+- **Sections** are numbered serif acts (`.wr-act` treatment), numbered only among those that render: **Revisit** ("notes you set aside for now", Addendum 17) → Needs attention ("what's gone quiet") → Trends ("what's rising") → On this day ("from past years").
 - **Project cards** (Projects drifting, Worth closing): sage card, 4px left edge in the domain's text color, title + handle, domain chip + evidence, and a **4-week completion sparkline** (weekly buckets ending today). Evidence = "last done N days ago" (most recent completion *ever*, not just in-window) or "no completions yet"; Worth closing = "all N tasks done · quiet 14d".
 - **Trend cards:** kind label (Emerging theme / Rising tag / Rising domain / Mode shift / Showing up together), a plain-language name, and two bars — last 14d vs prior — scaled to the larger.
 - **On this day:** a dark years-ago badge beside that year's note cards.
@@ -805,9 +807,10 @@ Filing a record links it to a project **and** takes it out of the Inbox, in one 
 - Every List card (Notes and Tasks) has a **File** button at the **right end of the card**, in the status column, lined up on the same right edge on every card. Hidden in Select mode. On mobile it sits in the card's pill flow.
 - **Look:** square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
 - Filing slides the card out; the bin count and rail count drop; an emptied bin falls back to the bins view, and Undo reopens it with the card back in its place.
-- **Review mode** keeps **File & Next** (the Refresh status write, not a project filing — Addendum 15) in the same square dark-olive style, light when the note isn't ready; Delete beside it is the same height.
+- **Review mode** keeps **File & Next** (the Refresh status write, not a project filing — Addendum 15) in the same square dark-olive style, light when the note isn't ready; Delete beside it is the same height. *(Superseded Dec 20 2026: Review uses the List card's File button and the File panel — Addendum 17.)*
 
 ## The project picker (one picker, every File entry point)
+- *(Notes now file through the File panel — Home · Domain · Revisit — Addendum 17; tasks keep this picker.)*
 - `renderProjectPicker({ anchorEl, sourceDomainId, onPick, onClose })`. **Desktop (≥ 768px):** a popover anchored under the button; it always opens downward and scrolls itself into view (the view adds bottom room while it's open). **Mobile:** a bottom sheet via `openSheet` (below).
 - Lists open projects only — **Status ≠ Done and not Archived** — grouped by Domain with domain chips and status; typing filters with the same match ranking as Find.
 - **Recent** (top, up to 3): the last projects written through the shared relation helpers anywhere in the app (`localStorage` `renitaos.recentProjects`, 10 kept, newest first); with no history, the most recently edited projects. Capture-time links don't feed it (Capture is sealed).
@@ -827,3 +830,53 @@ The app's one bottom-sheet pattern: a dimmed scrim (not black) + a sheet that sl
 
 ## Square buttons
 Nita prefers square buttons: the File buttons, File & Next and the **Delete pill** now use `--radius-sm` (amends Addendum 14's "pill radius" — the brick fill and tokens are unchanged).
+
+# Addendum 17 — Revisit (Dec 2026)
+
+*From the Revisit build brief (Dec 19 2026). Built one slice per PR, each merged and verified live before the next (R4 pending its live check): **R1** Note profile Revisit row (#120), **R2** File panel (#121, follow-up #122), Review-mode File (#123), **R3** Home Revisit act (#124–#126), **R4** Weekly Review safety net (#127, fix #128). One schema addition: Notes `Revisit` (Date) — Backend Notes §2. Where this addendum and the brief disagree, this addendum wins (Nita's live changes are marked).*
+
+## The model — two questions when filing
+Filing a note answers two separate questions: **where it belongs** (its home: a Project, a Collection, or a Domain alone) and **when it should come back** (an optional Revisit date). A filed note leaves the Inbox right away (Status → Active), dated or not.
+- **The Inbox never shows Revisit.** The Inbox stays unprocessed-only and organized by Type; a filed note is organized by its home. Permanently out of scope.
+- When its date comes, the note shows up in **Revisit on Home** (and, if not handled there, in the **Weekly Review**). It stays until handled.
+- **Handled** = its Revisit date is pushed to a new date or cleared by filing it on Home, or the note is deleted (archived). There's no extra flag or status (Backend Notes §5).
+- Notes only. Tasks have no Revisit; Capture can't set it (sealed).
+
+## Dates — the Sunday rule
+- Presets land on a **week start (Sunday)**, so a returning note opens a full Sun–Sat week that week's Weekly Review catches: **Next week** = the next Sunday (today a Sunday → +7); **Next month** / **Pick month** = the **first Sunday** of that month. **Pick date** may store any day.
+- Display: "**Week of Nov 7, 2027**" for a Sunday, a plain date otherwise (`revisitDates.label`); the confirm line reads "Comes back the week of …" (a non-Sunday adds "(week of …)").
+- Local `YYYY-MM-DD` throughout via the `revisitDates` module; week start is the shared `WEEK_START_DAY = 0`. Never `toISOString`. Pick month opens on the first year with a month still ahead; past months are disabled.
+
+## Note profile — Revisit row (R1)
+In the Dates section, after Date. Empty: the dashed "**+ Revisit**" ghost. Set: "Week of …" (tap to change) and a clear ×. The popover: Next week · Next month (each with its date) · Pick month › · Pick date ›, then a confirm line and **Set**. Writes one date with an Undo toast ("Revisit set · week of …" / "Revisit cleared"). The row hides when Notes has no Revisit property.
+
+## The File panel (R2) — notes
+Notes file through one panel (tasks keep the project-only picker, Addendum 16): `renderFilePanel(opts)`, a popover on desktop and a bottom sheet on mobile.
+- **Home:** a segmented switch **Project · Collection · Domain**. Project and Collection each list with Recent, search and Create (Collections Recent: `localStorage` `renitaos.recentCollections`). **Domain** files to a domain only, no project or collection (renamed from the brief's "None" — Nita, Dec 20).
+- **Domain:** the six chips, pre-filled from the note. Required for Domain; optional for Collection; for Project it's a read-only hint from the project.
+- **Revisit** (optional): None · Next week · Next month · Pick month · Pick date, with the confirm line.
+- **Write order:** home relation (append) → Domain if changed → Revisit if set → **Status Active last**. A failure part-way rolls back what landed ("Could not file to X. Nothing changed."). Undo reverses only what landed, last first.
+- Toast: "Filed to X · back week of Nov 7, 2027".
+- **Inbox note cards drop "Set Domain"** (the panel sets it); a domain the note already has still shows and stays tappable.
+- **Review mode** uses the same **File** button as the List card (amends Addendum 15/16's File & Next — Nita, Dec 20): it opens the File panel; filing shows the next note; Undo returns to the same note at its position. File stays enabled with the light fill when the note isn't ready.
+
+## Home — the Revisit act (R3)
+**Named exception to Addendum 8's read-only rule (approved Dec 19):** Home writes nothing *except inside the Revisit act*. Every other Home band stays read-only.
+- **Query:** notes with `Revisit ≤ today` (local). Placement: act **1**, before Needs attention; subtitle "notes you set aside for now". Hides when nothing is due. No new metric tile.
+- **One flat list, oldest-due first — no group headers** (Nita, Dec 20; replaces the brief's grouping by home). Each card (sage `#E7ECD6`): a date spine "Back / Week of …", the serif title (opens the Note profile) + handle, and the note's **homes as pills** in the Inbox card style: project(s) with the Projects icon, collection(s), then the domain (the note's own, else its project's) in its colors. **Each pill opens that profile.**
+- Footer: "{N} more coming back later this month" with a calendar icon (`today < Revisit ≤ end of month`); hides at zero.
+- **Actions — Delete · Push · File, on every card** (Nita, Dec 20; replaces the brief's Keep · Push · File-on-Domain-only rows). Each has Undo:
+  - **Delete** (brick fill, like the Inbox's) **archives** the note — never a hard delete. For a reminder that needed no action, or a note that's no longer relevant. Undo un-archives.
+  - **Push** — the R1 preset popover; writes the new Revisit date.
+  - **File** (dark fill) — the File panel **without Revisit options** (Push owns that). In their place, **Target deadline**: on the Project tab it shows the project's current deadline ("Currently …" / "No deadline yet"); a date picked there **sets that project's Target Deadline** ("Sets X's deadline to …"). Hidden for Collection and Domain. Filing from Home leaves Status as is and **clears Revisit**. Undo restores the note's home, its Revisit date and the project's prior deadline. Toast: "Filed to X · deadline Feb 15, 2027".
+- **Keep is gone.** Clearing the date without a next step let a returned note fall through the cracks; every returned note now gets a new date, a home (with a project deadline if needed), or is archived.
+- Mobile: actions wrap under the title.
+
+## Weekly Review — Revisit · N (R4)
+Amends Addendum 4. In Act 1, **right after the Inbox panel**: "Revisit N", subtitle "came back, still waiting".
+- **Current week only.** Past and future week views omit it, because saved reviews are frozen snapshots and Revisit is live state.
+- Rows: notes with `Revisit ≤ today`, oldest first, borderless (WR's row style). Date column = week of return + a muted "N wks ago" / "this week". Content = title (opens the profile) + handle + the same home pills as Home.
+- Actions: **Delete · Push**, the same writes and Undo as Home, sized like WR's small Delete pill. No File; the pills and title link out. (The brief's Push · Keep follows R3's change.) Delete here also drops the note from WR's Inbox/Review lists.
+- Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. The section hides when nothing is due and nothing is coming next week.
+- **Revisit data is re-read on every visit** (`wrLoadRevisit`), while the rest of WR's data still loads once per session. Typed reflection drafts survive the repaint.
+
