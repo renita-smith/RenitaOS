@@ -615,6 +615,10 @@
     border-radius: var(--radius-sm); background: #F1F0E4; border: 1px solid oklch(0.82 0.02 120);
     font-size: 12px; font-weight: 600; color: var(--text);
   }
+  /* Batch D3 — a task still at Status Inbox shows a dashed "+ Status" ghost
+     instead of a redundant "Inbox" pill. Same ghost vocabulary, lightened
+     for the sage card like the other inner pills. */
+  .tg-status-ghost { display: inline-flex; align-items: center; white-space: nowrap; background: color-mix(in oklch, var(--tg-ghost) 6%, #F1F0E4); }
 
   /* Interactive chips/ghosts (writes slice) — Type is always tappable;
      Tag/Project/Due are tappable only in their ghost (missing) state, per
@@ -2862,7 +2866,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d2b';
+  const BUILD_STAMP = '2026-12-20-d3';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4264,8 +4268,12 @@
       ${popoverOpenFor(card.id, 'due') ? renderDuePopover(card) : ''}
     </div>`;
 
+    // Status resolved by keyword, like getInboxStatusFilter (stored casing may vary).
+    const atInbox = /inbox/i.test(card.status || '');
     const statusHtml = `<div class="tg-pop-wrap">
-      <div class="tg-status-chip" data-chip-action="status" data-card-id="${card.id}">${escapeHtml(card.status)}</div>
+      ${atInbox
+        ? `<div class="tg-ghost tg-status-ghost" data-chip-action="status" data-card-id="${card.id}" title="Set Status">+ Status</div>`
+        : `<div class="tg-status-chip" data-chip-action="status" data-card-id="${card.id}">${escapeHtml(card.status)}</div>`}
       ${popoverOpenFor(card.id, 'status') ? renderCardStatusPopover(card, 'tasks') : ''}
     </div>`;
 
@@ -5460,8 +5468,18 @@
         const { name: statusPropertyName, value: inboxValue } = await getInboxStatusFilter(CONFIG.DB.TASKS);
         await notionRequest(`/v1/pages/${cardId}`, { method: 'PATCH', body: { properties: { [statusPropertyName]: { status: { name: statusName } } } } });
         if (statusName !== inboxValue) {
+          // Batch D3 — the card leaves the Inbox with Undo (puts it back at
+          // Status Inbox, in its old spot), same plumbing as Refresh.
+          const card = triageState.data.tasksCards.find((c) => c.id === cardId);
+          const pos = triageState.pinnedIds.indexOf(cardId);
+          const binKey = triageState.openBin;
           triageState.data.tasksCards = triageState.data.tasksCards.filter((c) => c.id !== cardId);
           triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
+          if (card) {
+            triageState.removedBatch = { kind: 'status', track: 'tasks', cards: [card], positions: [pos], binKey, statusPropertyName, verb: `set to ${statusName}` };
+            showUndoSnackbar(`Task set to ${statusName}`);
+          }
+          refreshInboxCount();
         } else {
           const card = triageState.data.tasksCards.find((c) => c.id === cardId);
           if (card) card.status = statusName;
