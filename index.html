@@ -281,6 +281,11 @@
     padding: 10px 2px; border-bottom: 1px solid var(--hairline);
   }
   .tg-domainless-name { font-family: 'Newsreader', serif; font-size: 15px; color: var(--text); }
+  /* Batch D1 — the whole row opens the project; "+ Domain" keeps its own hit area. */
+  .tg-domainless-card[data-domainless-open] { cursor: pointer; padding-left: 8px; padding-right: 8px; border-radius: 6px; }
+  .tg-domainless-card[data-domainless-open]:hover { background: oklch(0.97 0.005 75); }
+  .tg-domainless-card[data-domainless-open]:focus-visible { outline: 2px solid #3A4410; outline-offset: -2px; background: oklch(0.97 0.005 75); }
+  .tg-domainless-card .tg-pop-wrap { cursor: default; }
 
   /* Bins — shared shape for both Note-type and Task/domain bins. Mobile
      gets its own dedicated pane (see .tg-layout below, mirroring the
@@ -2852,7 +2857,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-wr-track-above';
+  const BUILD_STAMP = '2026-12-20-d1';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3997,7 +4002,7 @@
       const pop = popoverOpenFor(p.id, 'domainless')
         ? `<div class="tg-popover"><div class="tg-pop-label">Assign a Domain</div><div class="tg-type-strip">${opts}</div></div>`
         : '';
-      return `<div class="tg-domainless-card">
+      return `<div class="tg-domainless-card" data-domainless-open="${escapeHtml(p.id)}" role="link" tabindex="0" title="Open ${escapeHtml(p.name)}">
         <span class="tg-domainless-name">${escapeHtml(p.name)}</span>
         <div class="tg-pop-wrap">
           <div class="tg-ghost" data-chip-action="domainless" data-card-id="${escapeHtml(p.id)}">+ Domain</div>
@@ -5771,7 +5776,7 @@
   // the next mountTriage, cleared by an Inbox rail/pill click (fresh view).
   let triageReturnState = null;
   function stashTriageReturnState() {
-    if (!triageContainer || !triageState.data || triageState.openBin === null) { triageReturnState = null; return; }
+    if (!triageContainer || !triageState.data) { triageReturnState = null; return; }
     const stack = triageContainer.querySelector('.tg-stack');
     triageReturnState = {
       track: triageState.track,
@@ -5788,6 +5793,12 @@
   // keep the stashed order for cards still in the bin, append any new
   // ones, and fall back to the bins view if nothing is left.
   function applyTriageReturnState(r) {
+    // Batch D1 — left from the bins view (e.g. a domainless project row):
+    // same track and scroll, no bin to reopen.
+    if (r.openBin === null) {
+      triageState.restoreScroll = { container: r.containerScrollTop, stack: r.stackScrollTop };
+      return true;
+    }
     const bins = r.track === 'notes' ? groupNotes(triageState.data.notesCards) : groupTasks(triageState.data.tasksCards);
     const bin = bins.find((b) => b.key === r.openBin);
     const liveIds = bin ? bin.cards.map((c) => c.id) : [];
@@ -6129,6 +6140,16 @@
     wheelSwipe.timer = setTimeout(endWheelSwipe, WHEEL_GESTURE_END_MS);
   }, { passive: false });
 
+  // Batch D1 — keyboard: Enter/Space on a focused domainless project row opens it.
+  content.addEventListener('keydown', (e) => {
+    if (currentRoute() !== 'inbox') return;
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const row = e.target.closest && e.target.closest('[data-domainless-open]');
+    if (!row || row !== e.target) return;
+    e.preventDefault();
+    location.hash = `#/project/${row.dataset.domainlessOpen}`;
+  });
+
   // Event delegation for Triage interactions — attached once to #content.
   content.addEventListener('click', (e) => {
     if (currentRoute() !== 'inbox') return;
@@ -6172,6 +6193,17 @@
     }
     const stepBtn = e.target.closest('[data-review-step]');
     if (stepBtn) { if (!stepBtn.disabled) stepReview(Number(stepBtn.dataset.reviewStep)); return; }
+
+    // Batch D1 — a "Projects needing a Domain" row opens the project. The
+    // "+ Domain" ghost and its popover are excluded (own hit area), same as
+    // the card checkbox and File button.
+    const domainlessRow = e.target.closest('[data-domainless-open]');
+    if (domainlessRow && !e.target.closest('.tg-pop-wrap')) {
+      e.stopPropagation();
+      triageState.popover = null;
+      location.hash = `#/project/${domainlessRow.dataset.domainlessOpen}`;
+      return;
+    }
 
     const openRecordBtn = e.target.closest('[data-open-record]');
     if (openRecordBtn) {
