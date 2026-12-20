@@ -2705,15 +2705,17 @@
   /* Dec 19 (Nita): every File button shares one look — dark olive fill,
      cream text, square 4px corners, file icon — the List card's File and
      Review's File & Next alike. */
-  /* Batch D3 (Dec 20, Nita) — back to brief F2: outlined, 1px #2A3408,
-     olive text, transparent fill; hover takes the inner-pill tone. */
+  /* Dec 20 (Nita) — the File button is the readiness signal at a glance:
+     READY = filled dark olive, cream text; NOT READY = outlined (brief F2
+     style, lighter olive; see .tg-file-btn--unready). Both carry a 1px
+     border so the two states are the same size. */
   .tg-file-btn {
     display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
-    border-radius: var(--radius-sm); border: 1px solid #2A3408; background: transparent;
-    color: #3A4410; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
+    border-radius: var(--radius-sm); border: 1px solid #2A3408; background: #2A3408;
+    color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
-  .tg-file-btn:hover { background: #F1F0E4; }
-  .tg-file-btn.on, .tg-file-btn.on:hover { background: #F1F0E4; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px #2A3408; }
+  .tg-file-btn:hover { background: #3A4410; border-color: #3A4410; }
+  .tg-file-btn.on, .tg-file-btn.on:hover { background: #3A4410; border-color: #3A4410; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px #2A3408; }
   .tg-file-btn:disabled { opacity: .5; cursor: default; }
   .tg-file-btn svg { flex-shrink: 0; }
   /* Dec 19 (Nita): the File button IS the readiness signal, everywhere —
@@ -2722,10 +2724,11 @@
      File still works (filing to a project needs neither); Review's
      File & Next stays locked until ready, but keeps this solid light
      green instead of a see-through fade. */
-  /* Readiness stays visible in the outlined look: not-yet-ready = a lighter
-     outline and text. */
-  .tg-file-btn--unready { border-color: #8E9979; color: #6F7A58; background: transparent; }
-  .tg-file-btn--unready:hover { background: #F1F0E4; }
+  /* Not ready yet: outlined, lighter olive, transparent; hover takes the
+     inner-pill tone. */
+  .tg-file-btn--unready { border-color: #8E9979; color: #5F6A48; background: transparent; }
+  .tg-file-btn--unready:hover { background: #F1F0E4; border-color: #8E9979; }
+  .tg-file-btn--unready.on, .tg-file-btn--unready.on:hover { background: #F1F0E4; border-color: #8E9979; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px #8E9979; }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
   @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 600px; } }
@@ -2872,7 +2875,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d3b';
+  const BUILD_STAMP = '2026-12-20-file-ready';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
