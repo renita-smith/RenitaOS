@@ -2660,7 +2660,7 @@
   .tg-review-file:disabled { opacity: 1; }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
-  @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 460px; } }
+  @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 600px; } }
   .tg-card--leaving { transform: translateX(24px); opacity: 0; pointer-events: none; }
   @media (max-width: 767px) {
     .tg-card-row--status .tg-row-status { flex-direction: row; align-items: center; flex-wrap: wrap; }
@@ -2697,6 +2697,43 @@
   .pp-note { padding: 10px 9px; font-size: 13px; color: var(--muted-text); }
   .pp-note--error { color: oklch(0.5 0.15 25); }
   .pp--sheet { flex: 1; min-height: 0; padding: 0 14px 14px; }
+  /* Revisit R2 — File panel */
+  .fp.pp--popover { width: 380px; max-height: min(640px, 86vh); padding: 0; overflow: hidden; }
+  .fp-scroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 10px 10px 4px; }
+  .fp-seg { display: flex; background: oklch(0.96 0.006 75); border-radius: var(--radius-sm); padding: 3px; gap: 2px; margin-bottom: 8px; }
+  .fp-seg button { flex: 1; border: none; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--muted-text); padding: 7px 0; border-radius: calc(var(--radius-sm) - 2px); cursor: pointer; }
+  .fp-seg button.on { background: #fff; color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .fp-list { max-height: 230px; flex: none; }
+  .pp--sheet .fp-list { max-height: 34vh; }
+  .fp-home[data-home="none"] .pp-search, .fp-home[data-home="none"] .fp-list { display: none; }
+  .fp-none-note { display: none; font-size: 12.5px; color: var(--muted-text); padding: 6px 4px 2px; }
+  .fp-home[data-home="none"] .fp-none-note { display: block; }
+  .fp-check { width: 12px; flex: none; font-size: 12px; font-weight: 700; color: var(--text); }
+  .pp-row.on { background: oklch(0.95 0.02 115); }
+  .fp-sec { border-top: 1px solid var(--hairline); margin-top: 10px; padding-top: 10px; }
+  .fp-label { font-size: 10px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted-text); margin: 0 2px 8px; }
+  .fp-req, .fp-opt { text-transform: none; letter-spacing: 0; font-weight: 500; margin-left: 4px; }
+  .fp-req { color: oklch(0.5 0.15 25); }
+  .fp-hint { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted-text); margin: 0 2px; }
+  .fp-dchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fp-dchip { border: none; font: inherit; font-size: 11px; font-weight: 700; letter-spacing: .02em; padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; opacity: .55; }
+  .fp-dchip:hover { opacity: .85; }
+  .fp-dchip.on { opacity: 1; box-shadow: 0 0 0 2px #fff, 0 0 0 3.5px var(--text); }
+  .fp-rchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fp-rchip { border: 1px solid var(--hairline); background: #fff; font: inherit; font-size: 12px; font-weight: 600; color: var(--text); padding: 6px 10px; border-radius: var(--radius-sm); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; }
+  .fp-rchip:hover { background: oklch(0.96 0.006 75); }
+  .fp-rchip.on { background: var(--text); color: var(--cream); border-color: var(--text); }
+  .fp-rchip.on .rv-hint { color: inherit; opacity: .75; }
+  .fp-rv-extra { margin-top: 8px; }
+  .fp-rv-line { margin: 8px 2px 0; }
+  .fp-foot { flex-shrink: 0; padding: 10px; border-top: 1px solid var(--hairline); background: #fff; }
+  .fp-file { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: none; background: var(--text); color: var(--cream); font: inherit; font-size: 13px; font-weight: 600; padding: 10px 14px; border-radius: var(--radius-sm); cursor: pointer; }
+  .fp-file:hover:not(:disabled) { background: #3A4410; }
+  .fp-file:disabled { background: #8E9979; cursor: default; }
+  .fp-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .fp.pp--sheet { padding: 0; display: flex; flex-direction: column; }
+  .fp.pp--sheet .fp-scroll { padding: 0 14px 6px; }
+  .fp.pp--sheet .fp-foot { padding: 10px 14px 14px; }
   .pp--sheet .pp-row { padding: 11px 10px; font-size: 14px; }
   /* No keyboard on the sheet, so no resting highlight; touch feedback only. */
   .pp--sheet .pp-row.hl { background: transparent; }
@@ -2761,7 +2798,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-19-revisit-r1';
+  const BUILD_STAMP = '2026-12-20-revisit-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4742,9 +4779,14 @@
     triageState.filePickerFor = cardId;
     paintTriage();
     const anchor = triageContainer.querySelector(`[data-file-card="${CSS.escape(cardId)}"]`);
-    triageState.filePicker = renderProjectPicker({
+    // Revisit R2 — notes get the File panel (Home · Domain · Revisit);
+    // tasks keep F2's project-only picker.
+    const render = isNote ? renderFilePanel : renderProjectPicker;
+    triageState.filePicker = render({
       anchorEl: anchor,
       sourceDomainId: fileSourceDomainId(card, isNote),
+      domainId: isNote ? fileSourceDomainId(card, true) : null,
+      onFile: (choice) => { applyFileNoteCard(cardId, choice); },
       onPick: (project) => { applyFileToProject(cardId, project); },
       onClose: () => {
         triageState.filePicker = null;
@@ -4800,7 +4842,91 @@
     return snapshot;
   }
 
+  // Revisit R2 — filing a note: Home (Projects or Collections append, or
+  // none) → Domain if it changes → Revisit if set → Status Active last.
+  // Writes run in that order; a failure part-way rolls back what landed
+  // (best effort) so a failed filing changes nothing. Returns the snapshot
+  // Undo restores from.
+  async function fileNote(card, choice) {
+    const hostDb = CONFIG.DB.NOTES;
+    const snap = { id: card.id, isNote: true, kind: 'note-home', hostDb, status: 'Inbox', done: {} };
+    try {
+      const statusSchema = await getStatusSchema(hostDb);
+      snap.statusPropName = statusSchema.name;
+      const active = await resolveOptionValue(hostDb, statusSchema.name, CONFIG.NOTE_STATUS_PROCESSED);
+      const home = choice.home || { kind: 'none' };
+      if (home.kind === 'project' || home.kind === 'collection') {
+        const prop = home.kind === 'project'
+          ? (triageState.data && triageState.data.schema.notesProjectsProp) || await relationPropertyName(hostDb, CONFIG.DB.PROJECTS)
+          : await relationPropertyName(hostDb, CONFIG.DB.COLLECTIONS);
+        if (!prop) throw new Error(`No ${home.kind === 'project' ? 'Projects' : 'Collections'} relation found on Notes.`);
+        const before = await readRelationIds(card.id, hostDb, prop);
+        await addRelationMember(card.id, hostDb, prop, home.item.id);
+        const wasThere = before.some((id) => normalizeDbId(id) === normalizeDbId(home.item.id));
+        snap.done.home = { prop, memberId: home.item.id, added: !wasThere };
+        if (home.kind === 'collection') recordRecentCollection(home.item.id);
+      }
+      if (choice.domain && choice.domain.id) {
+        const dp = (triageState.data && triageState.data.notesDomainProp) || await getNotesDomainProp(hostDb);
+        if (!dp) throw new Error('No Domain property found on Notes.');
+        if (dp.type === 'relation') {
+          const before = await readRelationIds(card.id, hostDb, dp.name);
+          await setRelationSingle(card.id, dp.name, choice.domain.id);
+          snap.done.domain = { dp, before };
+        } else {
+          const meta = domainMetaById(choice.domain.id);
+          const value = await resolveOptionValue(hostDb, dp.name, meta ? meta.code : '');
+          await patchProperties(card.id, selectPropertyPatch(dp.name, value));
+          snap.done.domain = { dp, before: card.domainName || null };
+        }
+      }
+      if (choice.revisit) {
+        const rp = await getDatePropByKeyword(hostDb, 'revisit');
+        if (!rp) throw new Error('No Revisit date property found on Notes.');
+        const page = await notionRequest(`/v1/pages/${card.id}`);
+        const prev = ((page.properties[rp] || {}).date || {}).start || null;
+        await patchProperties(card.id, datePropertyPatch(rp, choice.revisit));
+        snap.done.revisit = { prop: rp, before: prev ? prev.slice(0, 10) : null };
+      }
+      await patchProperties(card.id, statusPropertyPatch(statusSchema.name, active));
+      snap.done.status = true;
+      return snap;
+    } catch (err) {
+      try { await undoFiledNote(snap); err.rolledBack = true; } catch (rbErr) { console.error('Filing rollback failed', rbErr); err.rolledBack = false; }
+      throw err;
+    }
+  }
+  // Undo (and rollback) for fileNote: reverses only what landed, last first.
+  async function undoFiledNote(snap) {
+    const d = snap.done || {};
+    if (d.status) {
+      const inbox = await resolveOptionValue(snap.hostDb, snap.statusPropName, snap.status);
+      await patchProperties(snap.id, statusPropertyPatch(snap.statusPropName, inbox));
+    }
+    if (d.revisit) await patchProperties(snap.id, datePropertyPatch(d.revisit.prop, d.revisit.before));
+    if (d.domain) {
+      if (d.domain.dp.type === 'relation') await writeRelationIds(snap.id, d.domain.dp.name, d.domain.before);
+      else {
+        const value = d.domain.before ? await resolveOptionValue(snap.hostDb, d.domain.dp.name, d.domain.before) : null;
+        await patchProperties(snap.id, selectPropertyPatch(d.domain.dp.name, value));
+      }
+    }
+    if (d.home && d.home.added) await removeRelationMember(snap.id, snap.hostDb, d.home.prop, d.home.memberId);
+  }
+  // "Filed to dWELL 2027 · back week of Nov 7" — the home is the project,
+  // the collection, or (None) the domain.
+  function fileChoiceTarget(choice, card) {
+    const home = choice.home || { kind: 'none' };
+    if (home.kind !== 'none') return home.item.name;
+    const meta = domainMetaById(choice.domain ? choice.domain.id : fileSourceDomainId(card || {}, true));
+    return meta ? meta.code : 'its domain';
+  }
+  function fileChoiceSuffix(choice) {
+    return choice.revisit ? ` · ${revisitBackLabel(choice.revisit)}` : '';
+  }
+
   async function undoFiledRecord(snap) {
+    if (snap.kind === 'note-home') return undoFiledNote(snap);
     if (snap.isNote) {
       const wasThere = snap.projectIdsBefore.some((id) => normalizeDbId(id) === normalizeDbId(snap.projectId));
       if (!wasThere) await removeRelationMember(snap.id, snap.hostDb, snap.relProp, snap.projectId);
@@ -4895,6 +5021,44 @@
   // ==========================================================================
   const BULK_FILE_KEY = '__bulk__';
 
+  function applyFileNoteCard(cardId, choice) {
+    return withBusy(async () => {
+      const { card } = fileCardById(cardId);
+      if (!card) return;
+      const target = fileChoiceTarget(choice, card);
+      setFilingProgress(`Filing to ${target}…`);
+      try {
+        const snapshot = await fileNote(card, choice);
+        await slideOutCard(cardId);
+        const pos = triageState.pinnedIds.indexOf(cardId);
+        triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
+        triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
+        triageState.popover = null;
+        const binKey = triageState.openBin;
+        if (triageState.openBin !== null && triageState.track === 'notes' && !triageState.pinnedIds.length) {
+          triageState.openBin = null;
+          triageState.openBinMeta = null;
+        }
+        triageState.removedBatch = { kind: 'file', track: 'notes', cards: [card], positions: [pos], binKey, snapshots: [snapshot], verb: 'filed' };
+        showUndoSnackbar(`Filed to ${target}${fileChoiceSuffix(choice)}`);
+        refreshInboxCount();
+      } catch (err) {
+        console.error('File note failed', err);
+        showTriageToast(err.rolledBack === false
+          ? `Filing to ${target} stopped part-way. Check the note.`
+          : `Could not file to ${target}. Nothing changed.`);
+      }
+    });
+  }
+  function applyBulkFileNotes(choice) {
+    return bulkAction(async () => {
+      const cards = selectedCards('notes');
+      if (!cards.length) return null;
+      const target = fileChoiceTarget(choice, cards[0]);
+      const res = await writeEach(cards, (i, n) => `Filing ${i} of ${n} to ${target}…`, (card) => fileNote(card, choice));
+      return finishBulk({ kind: 'file', track: 'notes', cards, ...res, removes: true, message: `filed to ${target}${fileChoiceSuffix(choice)}`, verb: 'filed', failMessage: `Could not file to ${target}. Nothing changed.` });
+    });
+  }
   function openBulkFilePicker() {
     const track = triageState.track;
     const isNote = track === 'notes';
@@ -4910,9 +5074,13 @@
     triageState.filePickerFor = BULK_FILE_KEY;
     paintTriage();
     const anchor = triageContainer.querySelector('[data-bulk-action="file"]');
-    triageState.filePicker = renderProjectPicker({
+    const render = isNote ? renderFilePanel : renderProjectPicker;
+    triageState.filePicker = render({
       anchorEl: anchor,
       sourceDomainId: shared,
+      domainId: shared,
+      bulkCount: cards.length,
+      onFile: (choice) => { applyBulkFileNotes(choice); },
       onPick: (project) => { applyBulkFileToProject(project); },
       onClose: () => {
         triageState.filePicker = null;
@@ -6887,6 +7055,422 @@
     return controller;
   }
 
+
+  // ==========================================================================
+  // Revisit R2 — the File panel (notes). F1's picker grows into one surface
+  // that answers three questions, top to bottom:
+  //   1. Home — Project · Collection · None (a segmented switch). Project
+  //      is F1's list as built; Collection is the same shape over
+  //      Collections (Recent → alphabetical, Create allowed); None files the
+  //      note to its domain only.
+  //   2. Domain — the six chips, pre-filled from the note. Required for
+  //      None, optional for Collection; for Project it's a read-only hint of
+  //      the project's domain.
+  //   3. Revisit — optional, R1's presets.
+  // Picking a row selects it; the File button at the foot commits. Returns
+  // { el, close, reattach } like renderProjectPicker; opts.onFile(choice)
+  // gets { home: { kind, item }, domain: { id } | undefined, revisit }.
+  // Tasks keep renderProjectPicker (project only).
+  // ==========================================================================
+  const RECENT_COLLECTIONS_KEY = 'renitaos.recentCollections';
+  function readRecentCollectionIds() {
+    try { const v = JSON.parse(localStorage.getItem(RECENT_COLLECTIONS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (_) { return []; }
+  }
+  function recordRecentCollection(id) {
+    if (!id) return;
+    try {
+      const next = [id, ...readRecentCollectionIds().filter((x) => normalizeDbId(x) !== normalizeDbId(id))].slice(0, 10);
+      localStorage.setItem(RECENT_COLLECTIONS_KEY, JSON.stringify(next));
+    } catch (_) { /* private mode */ }
+  }
+  let collectionPickerCache = null;
+  async function loadCollectionPickerList() {
+    const dbId = CONFIG.DB.COLLECTIONS;
+    const [titleProp, archivedProp] = await Promise.all([
+      titlePropertyName(dbId),
+      getCheckboxPropByKeyword(dbId, 'archived').catch(() => null),
+    ]);
+    const pages = await queryAllPages(dbId, archivedProp ? { property: archivedProp, checkbox: { equals: false } } : undefined);
+    return pages.map((page) => ({ id: page.id, name: plainTitle(page, titleProp), lastEditedTime: page.last_edited_time })).filter((c) => c.name);
+  }
+  function getCollectionPickerList() {
+    if (!collectionPickerCache) {
+      collectionPickerCache = loadCollectionPickerList().catch((err) => { collectionPickerCache = null; throw err; });
+    }
+    return collectionPickerCache;
+  }
+  function buildCollectionPickerRows(list, query) {
+    const q = (query || '').trim();
+    const ql = q.toLowerCase();
+    const rows = [];
+    if (!q) {
+      const byId = new Map(list.map((c) => [normalizeDbId(c.id), c]));
+      let recent = readRecentCollectionIds().map((id) => byId.get(normalizeDbId(id))).filter(Boolean).slice(0, 3);
+      if (!recent.length) recent = list.slice().sort((a, b) => new Date(b.lastEditedTime || 0) - new Date(a.lastEditedTime || 0)).slice(0, 3);
+      if (recent.length) {
+        rows.push({ kind: 'eyebrow', text: 'Recent' });
+        recent.forEach((c) => rows.push({ kind: 'item', item: c }));
+        rows.push({ kind: 'divider' });
+      }
+      list.slice().sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
+        .forEach((c) => rows.push({ kind: 'item', item: c }));
+      if (!list.length) rows.push({ kind: 'note', text: 'No collections yet. Type a name to create one.' });
+      return rows;
+    }
+    const matches = list
+      .map((c) => findMatchRecord({ title: c.name, lastEditedTime: c.lastEditedTime, item: c }, ql))
+      .filter(Boolean)
+      .sort(findCompareMatches);
+    matches.forEach((m) => rows.push({ kind: 'item', item: m.record.item }));
+    if (!matches.length) rows.push({ kind: 'note', text: 'No matching collections.' });
+    if (!list.some((c) => c.name.trim().toLowerCase() === ql)) rows.push({ kind: 'create', name: q });
+    return rows;
+  }
+  // Shared with R1's popover: a 12-month grid of first Sundays, past months
+  // disabled. `attr` prefixes the data attributes so each host routes its
+  // own clicks.
+  function revisitMonthGridHtml(year, pending, attr) {
+    const today = todayIsoLocal();
+    const minYear = Number(revisitDates.nextMonth(today).slice(0, 4));
+    const cells = MONTHS_SHORT.map((label, i) => {
+      const iso = revisitDates.firstWeekStartOfMonth(year, i + 1);
+      return `<button type="button" class="rv-month${pending === iso ? ' on' : ''}" data-${attr}-pick="${iso}"${iso <= today ? ' disabled' : ''}>${label}</button>`;
+    }).join('');
+    return `
+      <div class="rv-year">
+        <button type="button" class="rv-nav" data-${attr}-year="${year - 1}"${year <= minYear ? ' disabled' : ''} aria-label="Previous year">‹</button>
+        <span>${year}</span>
+        <button type="button" class="rv-nav" data-${attr}-year="${year + 1}" aria-label="Next year">›</button>
+      </div>
+      <div class="rv-months">${cells}</div>`;
+  }
+  function revisitBackLabel(iso) {
+    return revisitDates.isWeekStart(iso) ? `back week of ${formatDate(iso, { year: 'auto' })}` : `back ${formatDate(iso, { year: 'auto' })}`;
+  }
+
+  function renderFilePanel(opts = {}) {
+    if (activeProjectPicker) activeProjectPicker.close();
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+    const bulkCount = opts.bulkCount || 0;
+    const state = {
+      home: 'project', query: '', highlight: 0, lists: { project: null, collection: null }, error: null, creating: false, closed: false,
+      selected: { project: null, collection: null },
+      domainId: opts.domainId || null, domainTouched: false,
+      revisit: null, rvMode: null, rvYear: null,
+      anchorEl: opts.anchorEl || null, sheet: null,
+    };
+    const root = document.createElement('div');
+    root.className = `pp fp ${isDesktop ? 'pp--popover' : 'pp--sheet'}${isDesktop && !state.anchorEl ? ' pp--floating' : ''}`;
+    root.setAttribute('role', 'dialog');
+    root.setAttribute('aria-label', bulkCount ? `File ${bulkCount} notes` : 'File note');
+    root.innerHTML = `
+      <div class="fp-scroll">
+        <div class="fp-seg" role="group" aria-label="Home">
+          <button type="button" data-fp-home="project">Project</button>
+          <button type="button" data-fp-home="collection">Collection</button>
+          <button type="button" data-fp-home="none">None</button>
+        </div>
+        <div class="fp-home">
+          <div class="pp-search"><input type="text" class="pp-input" autocomplete="off" spellcheck="false"></div>
+          <div class="pp-list fp-list" role="listbox"></div>
+          <div class="fp-none-note">Filed to its domain only — no project or collection.</div>
+        </div>
+        <div class="fp-sec fp-domain"></div>
+        <div class="fp-sec fp-revisit"></div>
+      </div>
+      <div class="fp-foot"><button type="button" class="fp-file" data-fp-file></button></div>`;
+    const input = root.querySelector('.pp-input');
+    const listEl = root.querySelector('.fp-list');
+    const domainEl = root.querySelector('.fp-domain');
+    const revisitEl = root.querySelector('.fp-revisit');
+    const fileBtn = root.querySelector('[data-fp-file]');
+    let rows = [];
+    let pickable = [];
+
+    const itemOf = (row) => (row.kind === 'project' ? row.project : row.item);
+    function rowHtml(row) {
+      if (row.kind === 'eyebrow') return `<div class="pp-eyebrow">${escapeHtml(row.text)}</div>`;
+      if (row.kind === 'divider') return '<div class="pp-divider"></div>';
+      if (row.kind === 'group') return `<div class="pp-group-head">${pickerDomainChipHtml(row.code)}</div>`;
+      if (row.kind === 'note') return `<div class="pp-note">${escapeHtml(row.text)}</div>`;
+      const idx = pickable.indexOf(row);
+      const hl = idx === state.highlight ? ' hl' : '';
+      if (row.kind === 'create') {
+        return `<div class="pp-row pp-row--create${hl}" role="option" data-pp-idx="${idx}"><span class="pp-row-name">+ Create "${escapeHtml(row.name)}"</span></div>`;
+      }
+      const it = itemOf(row);
+      const sel = state.selected[state.home];
+      const on = sel && normalizeDbId(sel.id) === normalizeDbId(it.id);
+      const check = `<span class="fp-check" aria-hidden="true">${on ? '✓' : ''}</span>`;
+      if (row.kind === 'item') {
+        return `<div class="pp-row${hl}${on ? ' on' : ''}" role="option" aria-selected="${on}" data-pp-idx="${idx}" title="${escapeHtml(it.name)}">${check}<span class="pp-row-name">${escapeHtml(it.name)}</span></div>`;
+      }
+      const p = it;
+      const name = row.inGroup && p.isCatchAll ? 'Inbox/Admin' : p.name;
+      const status = p.isCatchAll ? '' : p.statusLabel;
+      const chip = row.showDomain ? pickerDomainChipHtml(p.domainCode) : '';
+      return `<div class="pp-row${hl}${on ? ' on' : ''}" role="option" aria-selected="${on}" data-pp-idx="${idx}" title="${escapeHtml(p.name)}">${check}<span class="pp-row-name">${escapeHtml(name)}</span>${chip}<span class="pp-row-status">${escapeHtml(status)}</span></div>`;
+    }
+    function paintList() {
+      if (state.home === 'none') { listEl.innerHTML = ''; return; }
+      const list = state.lists[state.home];
+      const noun = state.home === 'project' ? 'projects' : 'collections';
+      if (state.creating) { listEl.innerHTML = '<div class="pp-note">Creating…</div>'; return; }
+      if (state.error) { listEl.innerHTML = `<div class="pp-note pp-note--error">${escapeHtml(state.error)}</div>`; return; }
+      if (!list) { listEl.innerHTML = `<div class="pp-note">Loading ${noun}…</div>`; return; }
+      rows = state.home === 'project' ? buildProjectPickerRows(list, state.query) : buildCollectionPickerRows(list, state.query);
+      pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'item' || r.kind === 'create');
+      if (state.highlight >= pickable.length) state.highlight = Math.max(0, pickable.length - 1);
+      listEl.innerHTML = rows.map(rowHtml).join('');
+    }
+    function paintSeg() {
+      root.querySelectorAll('[data-fp-home]').forEach((b) => b.classList.toggle('on', b.dataset.fpHome === state.home));
+      root.querySelector('.fp-home').dataset.home = state.home;
+      const ph = state.home === 'project' ? 'Find or create a project…' : 'Find or create a collection…';
+      input.placeholder = ph;
+      input.setAttribute('aria-label', ph);
+    }
+    function paintDomain() {
+      if (state.home === 'project') {
+        const p = state.selected.project;
+        const meta = p ? domainMetaById(p.domainId) : null;
+        domainEl.innerHTML = `<div class="fp-label">Domain</div><div class="fp-hint">${p
+          ? (meta ? `${pickerDomainChipHtml(meta.code)} <span>from the project</span>` : '<span>The project has no domain.</span>')
+          : '<span>Follows the project you pick.</span>'}</div>`;
+        return;
+      }
+      const required = state.home === 'none';
+      const chips = DOMAIN_META.map((d) => {
+        const on = state.domainId && normalizeDbId(state.domainId) === normalizeDbId(d.pageId);
+        return `<button type="button" class="fp-dchip${on ? ' on' : ''}" data-fp-domain="${d.pageId}" style="background:${d.fill};color:${d.text};" aria-pressed="${!!on}">${escapeHtml(d.code)}</button>`;
+      }).join('');
+      domainEl.innerHTML = `<div class="fp-label">Domain${required ? ' <span class="fp-req">required</span>' : ' <span class="fp-opt">optional</span>'}</div><div class="fp-dchips">${chips}</div>`;
+    }
+    function paintRevisit() {
+      const today = todayIsoLocal();
+      const nw = revisitDates.nextWeek(today);
+      const nm = revisitDates.nextMonth(today);
+      const v = state.revisit;
+      const chip = (label, attrs, on) => `<button type="button" class="fp-rchip${on ? ' on' : ''}" ${attrs}>${label}</button>`;
+      let extra = '';
+      if (state.rvMode === 'month') extra = `<div class="fp-rv-extra">${revisitMonthGridHtml(state.rvYear || Number(nm.slice(0, 4)), v, 'fpr')}</div>`;
+      else if (state.rvMode === 'date') {
+        const t = revisitDates.parse(today);
+        const tomorrow = revisitDates.fromDate(new Date(t.getFullYear(), t.getMonth(), t.getDate() + 1));
+        extra = `<div class="fp-rv-extra"><input type="date" class="tg-pop-date" data-fpr-date min="${tomorrow}" value="${v || ''}"></div>`;
+      }
+      revisitEl.innerHTML = `
+        <div class="fp-label">Revisit <span class="fp-opt">optional</span></div>
+        <div class="fp-rchips">
+          ${chip('None', 'data-fpr-none', !v && !state.rvMode)}
+          ${chip(`Next week <span class="rv-hint">${escapeHtml(formatDate(nw, { year: 'auto' }))}</span>`, `data-fpr-pick="${nw}"`, v === nw && !state.rvMode)}
+          ${chip(`Next month <span class="rv-hint">${escapeHtml(formatDate(nm, { year: 'auto' }))}</span>`, `data-fpr-pick="${nm}"`, v === nm && v !== nw && !state.rvMode)}
+          ${chip('Pick month', 'data-fpr-mode="month"', state.rvMode === 'month')}
+          ${chip('Pick date', 'data-fpr-mode="date"', state.rvMode === 'date')}
+        </div>
+        ${extra}
+        ${v ? `<div class="rv-confirm-line fp-rv-line">${escapeHtml(revisitDates.confirmLine(v))}</div>` : ''}`;
+    }
+    function homeTarget() {
+      if (state.home === 'none') {
+        const meta = domainMetaById(state.domainId);
+        return meta ? { label: meta.code } : null;
+      }
+      const sel = state.selected[state.home];
+      return sel ? { label: sel.name } : null;
+    }
+    function paintFoot() {
+      const t = homeTarget();
+      const n = bulkCount ? `${bulkCount} ` : '';
+      fileBtn.disabled = !t || state.creating;
+      fileBtn.innerHTML = `${FILE_SVG}<span>${t ? `File ${n}to ${escapeHtml(t.label)}` : (state.home === 'none' ? 'Choose a domain' : `Choose a ${state.home}`)}</span>`;
+    }
+    function paintAll() { paintSeg(); paintList(); paintDomain(); paintRevisit(); paintFoot(); position(); }
+
+    function moveHighlight(delta) {
+      if (!pickable.length) return;
+      state.highlight = (state.highlight + delta + pickable.length) % pickable.length;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      const el = listEl.querySelector(`[data-pp-idx="${state.highlight}"]`);
+      if (el) { el.classList.add('hl'); el.scrollIntoView({ block: 'nearest' }); }
+    }
+    async function activate(idx) {
+      const row = pickable[idx];
+      if (!row || state.creating) return;
+      if (row.kind !== 'create') {
+        const it = itemOf(row);
+        const cur = state.selected[state.home];
+        // Enter (or a tap) on the row that's already selected files it.
+        if (cur && normalizeDbId(cur.id) === normalizeDbId(it.id)) { commit(); return; }
+        state.selected[state.home] = it;
+        paintList(); paintDomain(); paintFoot();
+        return;
+      }
+      state.creating = true;
+      paintList(); paintFoot();
+      try {
+        let created;
+        if (state.home === 'project') {
+          created = await pickerCreateProject(row.name, state.domainId || null, state.lists.project);
+          state.lists.project = projectPickerCache ? projectPickerCache.list : [...state.lists.project, created];
+        } else {
+          const entry = await pfeCreateAndLink(CONFIG.DB.COLLECTIONS, row.name);
+          created = { id: entry.id, name: entry.name, lastEditedTime: new Date().toISOString(), created: true };
+          state.lists.collection = [...(state.lists.collection || []), created];
+          collectionPickerCache = Promise.resolve(state.lists.collection);
+        }
+        state.creating = false;
+        state.selected[state.home] = created;
+        state.query = '';
+        input.value = '';
+        paintList(); paintDomain(); paintFoot();
+      } catch (err) {
+        console.error('File panel create failed', err);
+        state.creating = false;
+        state.error = err.message || `Could not create the ${state.home}. Try again.`;
+        paintList(); paintFoot();
+        setTimeout(() => { if (!state.closed) { state.error = null; paintList(); } }, 3500);
+      }
+    }
+    function commit() {
+      if (!homeTarget() || state.creating) return;
+      const choice = { revisit: state.revisit || null };
+      if (state.home === 'none') choice.home = { kind: 'none' };
+      else choice.home = { kind: state.home, item: state.selected[state.home] };
+      if (state.home !== 'project') {
+        // Single note: write the Domain when it differs from the note's.
+        // Bulk: only when it was set explicitly here.
+        const changed = bulkCount ? state.domainTouched : normalizeDbId(state.domainId || '') !== normalizeDbId(opts.domainId || '');
+        if (changed && state.domainId) choice.domain = { id: state.domainId };
+      }
+      close();
+      if (opts.onFile) opts.onFile(choice);
+    }
+
+    function position() {
+      if (!isDesktop || state.closed) return;
+      root.style.left = '';
+      if (!state.anchorEl) return;
+      const margin = 8;
+      const rect = root.getBoundingClientRect();
+      if (rect.left < margin) root.style.left = '0px';
+      root.scrollIntoView({ block: 'nearest' });
+    }
+    function mountInto(anchorEl) {
+      state.anchorEl = anchorEl || null;
+      if (state.anchorEl) state.anchorEl.insertAdjacentElement('afterend', root);
+      else document.body.appendChild(root);
+      position();
+    }
+    function onDocPointerDown(e) {
+      if (root.contains(e.target)) return;
+      if (state.anchorEl && state.anchorEl.contains(e.target)) return;
+      close();
+    }
+    function onDocKeyDown(e) { if (e.key === 'Escape') { e.stopPropagation(); close(); } }
+    function close() {
+      if (state.closed) return;
+      state.closed = true;
+      document.removeEventListener('pointerdown', onDocPointerDown, true);
+      document.removeEventListener('keydown', onDocKeyDown, true);
+      window.removeEventListener('resize', position);
+      if (state.sheet) state.sheet.close();
+      else root.remove();
+      if (activeProjectPicker === controller) activeProjectPicker = null;
+      if (opts.onClose) opts.onClose();
+    }
+    function loadHome(kind) {
+      if (kind === 'none' || state.lists[kind]) return;
+      const p = kind === 'project' ? getProjectPickerProjects() : getCollectionPickerList();
+      p.then((list) => { if (state.closed) return; state.lists[kind] = list; if (state.home === kind) { paintList(); position(); } })
+        .catch((err) => {
+          console.error('File panel load failed', err);
+          if (state.closed) return;
+          state.error = err.message || `Could not load ${kind === 'project' ? 'projects' : 'collections'}.`;
+          if (state.home === kind) paintList();
+        });
+    }
+
+    input.addEventListener('input', () => { state.query = input.value; state.highlight = 0; paintList(); listEl.scrollTop = 0; });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveHighlight(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveHighlight(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); activate(state.highlight); }
+    });
+    root.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const t = e.target;
+      const rowEl = t.closest('[data-pp-idx]');
+      if (rowEl) { activate(Number(rowEl.dataset.ppIdx)); return; }
+      const homeBtn = t.closest('[data-fp-home]');
+      if (homeBtn) {
+        state.home = homeBtn.dataset.fpHome;
+        state.query = ''; input.value = ''; state.highlight = 0; state.error = null;
+        loadHome(state.home);
+        paintAll();
+        if (isDesktop && state.home !== 'none') input.focus({ preventScroll: true });
+        return;
+      }
+      const dBtn = t.closest('[data-fp-domain]');
+      if (dBtn) {
+        const id = dBtn.dataset.fpDomain;
+        state.domainId = state.domainId && normalizeDbId(state.domainId) === normalizeDbId(id) ? null : id;
+        state.domainTouched = true;
+        paintDomain(); paintFoot();
+        return;
+      }
+      if (t.closest('[data-fpr-none]')) { state.revisit = null; state.rvMode = null; paintRevisit(); return; }
+      const rvPick = t.closest('[data-fpr-pick]');
+      if (rvPick && !rvPick.disabled) {
+        state.revisit = rvPick.dataset.fprPick;
+        if (!rvPick.classList.contains('rv-month')) state.rvMode = null;
+        paintRevisit(); position();
+        return;
+      }
+      const rvMode = t.closest('[data-fpr-mode]');
+      if (rvMode) { state.rvMode = state.rvMode === rvMode.dataset.fprMode ? null : rvMode.dataset.fprMode; state.revisit = null; paintRevisit(); position(); return; }
+      const rvYear = t.closest('[data-fpr-year]');
+      if (rvYear && !rvYear.disabled) { state.rvYear = Number(rvYear.dataset.fprYear); paintRevisit(); return; }
+      if (t.closest('[data-fp-file]')) commit();
+    });
+    root.addEventListener('change', (e) => {
+      if (e.target.matches('[data-fpr-date]')) { state.revisit = e.target.value || null; paintRevisit(); }
+    });
+    root.addEventListener('pointerdown', (e) => e.stopPropagation());
+    listEl.addEventListener('mousemove', (e) => {
+      const rowEl = e.target.closest('[data-pp-idx]');
+      if (!rowEl) return;
+      const idx = Number(rowEl.dataset.ppIdx);
+      if (idx === state.highlight) return;
+      state.highlight = idx;
+      listEl.querySelectorAll('.pp-row.hl').forEach((el) => el.classList.remove('hl'));
+      rowEl.classList.add('hl');
+    });
+
+    const controller = {
+      el: root,
+      close,
+      reattach(anchorEl) {
+        if (state.closed || !isDesktop || !anchorEl) return;
+        mountInto(anchorEl);
+        if (state.home !== 'none') input.focus({ preventScroll: true });
+      },
+    };
+    activeProjectPicker = controller;
+    if (isDesktop) {
+      mountInto(state.anchorEl);
+      document.addEventListener('pointerdown', onDocPointerDown, true);
+      window.addEventListener('resize', position);
+    } else {
+      state.sheet = openSheet(root, { onDismiss: close });
+    }
+    document.addEventListener('keydown', onDocKeyDown, true);
+    paintAll();
+    if (isDesktop) input.focus({ preventScroll: true });
+    loadHome('project');
+    return controller;
+  }
+
   // --- openSheet(contentEl, { onDismiss }) — a small reusable mobile bottom
   // sheet: dimmed scrim, grab handle, slide-up panel. Tapping the scrim or
   // dragging the handle down dismisses it; page scroll is locked behind it
@@ -7325,26 +7909,15 @@
       </div>` : '';
     let body;
     if (mode === 'month') {
-      // Opens on the first year with a month still ahead (in December,
-      // next year), and pages no earlier than that.
-      const minYear = Number(revisitDates.nextMonth(today).slice(0, 4));
-      const year = pop.rvYear || minYear;
-      const cells = MONTHS_SHORT.map((label, i) => {
-        const iso = revisitDates.firstWeekStartOfMonth(year, i + 1);
-        const past = iso <= today;
-        return `<button type="button" class="rv-month${pending === iso ? ' on' : ''}" data-rv-pick="${iso}"${past ? ' disabled' : ''}>${label}</button>`;
-      }).join('');
+      // Opens on the first year with a month still ahead (in December, next
+      // year), and pages no earlier than that.
+      const year = pop.rvYear || Number(revisitDates.nextMonth(today).slice(0, 4));
       body = `
         <div class="rv-pop-head">
           <button type="button" class="rv-nav" data-rv-back aria-label="Back to presets">‹</button>
           <span class="rv-pop-title">Pick month</span>
         </div>
-        <div class="rv-year">
-          <button type="button" class="rv-nav" data-rv-year="${year - 1}"${year <= minYear ? ' disabled' : ''} aria-label="Previous year">‹</button>
-          <span>${year}</span>
-          <button type="button" class="rv-nav" data-rv-year="${year + 1}" aria-label="Next year">›</button>
-        </div>
-        <div class="rv-months">${cells}</div>`;
+        ${revisitMonthGridHtml(year, pending, 'rv')}`;
     } else if (mode === 'date') {
       const tomorrow = revisitDates.fromDate(new Date(revisitDates.parse(today).getFullYear(), revisitDates.parse(today).getMonth(), revisitDates.parse(today).getDate() + 1));
       body = `
