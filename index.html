@@ -453,13 +453,9 @@
   .tg-review-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .tg-review-foot .tg-chips { margin-top: 0; flex: 1 1 260px; }
   .tg-review-actions { display: flex; align-items: center; gap: 10px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-  .tg-review-file {
-    display: inline-flex; align-items: center; gap: 7px;
-    border: none; font-family: inherit; cursor: pointer; font-size: 13px; font-weight: 600;
-    padding: 9px 16px; border-radius: var(--radius-sm); background: var(--text); color: var(--cream);
-  }
-  .tg-review-file:disabled { opacity: .45; cursor: not-allowed; }
-  /* Delete beside File & Next matches its height and type size. */
+  /* Review uses the List card's File button (opens the File panel), sized
+     to sit beside Delete at the same height. */
+  .tg-review-actions .tg-file-btn { padding: 9px 16px; font-size: 13px; gap: 7px; }
   .tg-review-actions .pf-pill--danger { padding: 9px 16px; font-size: 13px; line-height: normal; display: inline-flex; align-items: center; }
   .tg-review-hint { font-size: 12px; color: var(--muted-text); }
   .tg-review-nav { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -2645,19 +2641,18 @@
     border-radius: var(--radius-sm); border: none; background: var(--text);
     color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
   }
-  .tg-file-btn:hover, .tg-review-file:hover:not(:disabled) { background: #3A4410; }
+  .tg-file-btn:hover { background: #3A4410; }
   .tg-file-btn.on, .tg-file-btn.on:hover { background: #3A4410; box-shadow: 0 0 0 2px #E7ECD6, 0 0 0 3px var(--text); }
   .tg-file-btn:disabled { opacity: .5; cursor: default; }
-  .tg-file-btn svg, .tg-review-file svg { flex-shrink: 0; }
+  .tg-file-btn svg { flex-shrink: 0; }
   /* Dec 19 (Nita): the File button IS the readiness signal, everywhere —
      dark olive = ready to clear (note: Type + Tag; task: Project + Due),
      light green = not yet. Replaces the old green check. A light List
      File still works (filing to a project needs neither); Review's
      File & Next stays locked until ready, but keeps this solid light
      green instead of a see-through fade. */
-  .tg-file-btn--unready, .tg-review-file:disabled { background: #8E9979; color: var(--cream); }
+  .tg-file-btn--unready { background: #8E9979; color: var(--cream); }
   .tg-file-btn--unready:hover { background: #7E8968; }
-  .tg-review-file:disabled { opacity: 1; }
   [data-card-wrap] { transition: transform .2s ease, opacity .2s ease; }
   /* Room under the last card so its File picker can open downward in full. */
   @media (min-width: 768px) { .tg-view--filing .tg-stack { padding-bottom: 600px; } }
@@ -2798,7 +2793,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-r2-domain';
+  const BUILD_STAMP = '2026-12-20-review-file';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -4515,10 +4510,9 @@
             <div class="tg-chips">${typeHtml}${peopleChips}${domainHtml}${tagHtml}</div>
             <div class="tg-review-actions">
               <button type="button" class="pf-pill pf-pill--danger" data-delete-card="${escapeHtml(card.id)}"${busy ? ' disabled' : ''}>Delete</button>
-              <button type="button" class="tg-review-file" data-review-file="${escapeHtml(card.id)}"${!qualified || busy ? ' disabled' : ''}>${FILE_SVG}<span>${busy ? 'Filing…' : 'File &amp; Next'}</span></button>
+              ${renderFileButton(card, qualified)}
             </div>
           </div>
-          ${qualified ? '' : '<div class="tg-review-hint">Add a Type and a Tag to file this note.</div>'}
           </div>
           <button type="button" class="tg-review-edge" data-open-record="${escapeHtml(card.id)}" title="Open note page" aria-label="Open note page">›</button>
         </div>
@@ -4540,28 +4534,6 @@
     paintTriage();
   }
 
-  function applyReviewFile(cardId) {
-    return withBusy(async () => {
-      const card = triageState.data.notesCards.find((c) => c.id === cardId);
-      if (!card || !noteQualified(card)) return;
-      try {
-        const { name: statusPropertyName, value: processedValue } = await getStatusTarget(CONFIG.DB.NOTES, CONFIG.NOTE_STATUS_PROCESSED);
-        await notionRequest(`/v1/pages/${cardId}`, { method: 'PATCH', body: { properties: { [statusPropertyName]: { status: { name: processedValue } } } } });
-        const pos = triageState.pinnedIds.indexOf(cardId);
-        triageState.data.notesCards = triageState.data.notesCards.filter((c) => c.id !== cardId);
-        triageState.pinnedIds = triageState.pinnedIds.filter((id) => id !== cardId);
-        triageState.popover = null;
-        // reviewIndex now points at the note that followed this one.
-        triageState.removedBatch = { kind: 'refresh', track: 'notes', cards: [card], statusPropertyName, pos };
-        triageState.justClearedCount = (triageState.justClearedCount || 0) + 1;
-        showUndoSnackbar('Filed · next note');
-        refreshInboxCount();
-      } catch (err) {
-        console.error('Failed to file note', err);
-        showTriageToast(err.message || 'Could not file — try again.');
-      }
-    });
-  }
 
   function renderCheckbox(card) {
     if (!triageState.selecting) return '';
@@ -5183,6 +5155,10 @@
               batch.cards.map((c, i) => ({ id: c.id, pos: batch.positions[i] }))
                 .sort((a, b) => (a.pos ?? Infinity) - (b.pos ?? Infinity))
                 .forEach(({ id, pos }) => { if (pos == null || pos < 0) ids.push(id); else ids.splice(Math.min(pos, ids.length), 0, id); });
+              // Filed from Review: Undo shows that note again.
+              if (batch.track === 'notes' && triageState.view === 'review' && batch.cards.length === 1 && batch.positions[0] >= 0) {
+                triageState.reviewIndex = Math.min(batch.positions[0], ids.length - 1);
+              }
             } else if (batch.pos != null && batch.pos >= 0) {
               // Batch C1 — a note filed or deleted in Review comes back to
               // the same place in the queue, and on screen.
@@ -6113,8 +6089,6 @@
     }
     const stepBtn = e.target.closest('[data-review-step]');
     if (stepBtn) { if (!stepBtn.disabled) stepReview(Number(stepBtn.dataset.reviewStep)); return; }
-    const fileBtn = e.target.closest('[data-review-file]');
-    if (fileBtn) { if (!fileBtn.disabled && !triageState.busy) applyReviewFile(fileBtn.dataset.reviewFile); return; }
 
     const openRecordBtn = e.target.closest('[data-open-record]');
     if (openRecordBtn) {
