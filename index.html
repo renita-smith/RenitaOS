@@ -2580,6 +2580,18 @@
   .wr-inbox-filter, .wr-tag-filter { display: inline-flex; gap: 2px; background: #E7ECD6; border-radius: 8px; padding: 2px; margin-bottom: 12px; }
   .wr-seg { border: none; background: transparent; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; padding: 5px 14px; border-radius: 6px; cursor: pointer; color: #4A5230; }
   .wr-seg.active { background: #F6F2E9; color: #2A3408; font-weight: 600; }
+  /* R4 follow-up — Act 1 switcher: Inbox · Review · Revisit */
+  .wr-a1-switch { display: inline-flex; gap: 2px; background: #E7ECD6; border-radius: 8px; padding: 3px; margin-bottom: 12px; max-width: 100%; }
+  .wr-a1-seg { font-size: 13px; padding: 7px 16px; display: inline-flex; align-items: center; gap: 6px; }
+  .wr-a1-seg:disabled { opacity: .45; cursor: default; }
+  .wr-a1-count { font-size: 11px; font-weight: 600; color: oklch(0.55 0.012 75); }
+  .wr-a1-seg.active .wr-a1-count { color: #2A3408; }
+  .wr-a1-more { margin-top: 10px; border: 1px solid #DED8CA; background: transparent; border-radius: 6px; padding: 6px 14px; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; color: #2A3408; cursor: pointer; }
+  .wr-a1-more:hover { background: #E7ECD6; }
+  .wr-a1-jump { border: none; background: none; padding: 0; margin-left: 6px; font: inherit; font-style: normal; font-weight: 600; color: #3A4410; text-decoration: underline; cursor: pointer; }
+  .wr-a1 .wr-rv-sub { margin: 0 0 6px; }
+  .wr-metric--link { cursor: pointer; transition: background .12s ease; }
+  .wr-metric--link:hover, .wr-metric--link:focus-visible { background: #DBE2C1; }
 
   /* §3/§4 retrofit (Inbox/Weekly Review Retrofit brief) — un-barbelled:
      date-left spine (shared --railless-date-col) + content cluster
@@ -2836,7 +2848,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-r4-fresh';
+  const BUILD_STAMP = '2026-12-20-wr-switcher';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -14656,7 +14668,7 @@
 
   const weeklyReviewState = {
     loading: false, error: null, base: null, data: null, record: null, weekOffset: 0, _loadToken: null,
-    planWindow: 'nextweek', inboxTrack: 'notes', reviewTrack: 'notes', tagWindow: 'thisweek', activeDomainFilter: null,
+    planWindow: 'nextweek', inboxTrack: 'notes', reviewTrack: 'notes', act1Tab: null, act1Expanded: {}, tagWindow: 'thisweek', activeDomainFilter: null,
     calendar: null, calendarFailed: false, undo: null,
     // Batch C2 — the day open in this week's calendar panel (YYYY-MM-DD).
     selectedDay: null,
@@ -15016,7 +15028,7 @@
       <div class="wr-metric"><div class="wr-metric-label">Completed this week</div><div class="wr-metric-value">${d.completedCountDisplay}</div>${deltaHtml}</div>
       <div class="wr-metric"><div class="wr-metric-label">Completion rate</div><div class="wr-metric-value">${d.completionRate == null ? '—' : d.completionRate + '%'}</div></div>
       <div class="wr-metric"><div class="wr-metric-label">Overdue</div><div class="wr-metric-value wr-metric-value--danger">${d.overdue.length}</div></div>
-      <div class="wr-metric"><div class="wr-metric-label">Notes to file</div><div class="wr-metric-value">${d.notesToFile.length}</div></div>
+      <div class="wr-metric wr-metric--link" data-wr-goto-inbox-notes role="link" tabindex="0" title="Show the notes to file"><div class="wr-metric-label">Notes to file</div><div class="wr-metric-value">${d.notesToFile.length}</div></div>
     </div>`;
   }
 
@@ -15193,16 +15205,6 @@
       </div>
     </div>`;
   }
-  function wrRenderCompletedList(d) {
-    if (!d.completedInWindow.length) return `<div class="dmn-empty">Nothing marked complete this week yet.</div>`;
-    return d.completedInWindow.map((t) => wrTaskRowHtml(t, { done: true })).join('');
-  }
-  function wrRenderAttentionList(d) {
-    const dueHtml = d.dueThisWeek.length ? `<div class="wr-attn-group">Due this week</div>${d.dueThisWeek.map((t) => wrTaskRowHtml(t)).join('')}` : '';
-    const overdueHtml = d.overdue.length ? `<div class="wr-attn-group">Overdue</div>${d.overdue.map((t) => wrTaskRowHtml(t, { overdue: true })).join('')}` : '';
-    return (dueHtml + overdueHtml) || `<div class="dmn-empty">Nothing needs attention — nice work.</div>`;
-  }
-
   function wrNoteAgeLabel(n) {
     const when = n.date || n.createdDate;
     const diffDays = Math.round((tdParseDateStr(todayIsoLocal()) - tdParseDateStr(when)) / 86400000);
@@ -15247,42 +15249,6 @@
       <button type="button" class="wr-seg${current === 'tasks' ? ' active' : ''}" data-${dataAttr}="tasks">Tasks</button>
     </div>`;
   }
-  // Inbox panel — unprocessed items needing a first pass: notes with
-  // Status = Inbox (the same "unprocessed" marker Backend Notes §5
-  // defines), tasks that are overdue or due this week (the old "Needing
-  // attention" content, just re-homed under this panel's Tasks track).
-  function wrRenderInboxNotes(s) {
-    const list = s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'INBOX');
-    if (!list.length) return `<div class="dmn-empty">Inbox zero — all notes are processed.</div>`;
-    return list.map(wrNoteRowHtml).join('');
-  }
-  function wrRenderInboxPanel(d, s) {
-    const track = s.inboxTrack;
-    const count = track === 'notes' ? d.notesToFile.length : (d.overdue.length + d.dueThisWeek.length);
-    const body = track === 'notes' ? wrRenderInboxNotes(s) : wrRenderAttentionList(d);
-    return `<div class="wr-sec">
-      <div class="wr-sec-hd">Inbox <span class="wr-sec-count">${count}</span></div>
-      ${wrRenderTrackToggle(track, 'wr-inbox-track')}
-      ${body}
-    </div>`;
-  }
-  // Review panel — the retrospective look-back: active notes (already
-  // processed, still live) and tasks completed this week.
-  function wrRenderActiveNotes(s) {
-    const list = s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE');
-    if (!list.length) return `<div class="dmn-empty">No active notes.</div>`;
-    return list.map(wrNoteRowHtml).join('');
-  }
-  function wrRenderReviewPanel(d, s) {
-    const track = s.reviewTrack;
-    const body = track === 'notes' ? wrRenderActiveNotes(s) : wrRenderCompletedList(d);
-    return `<div class="wr-sec">
-      <div class="wr-sec-hd">Review</div>
-      ${wrRenderTrackToggle(track, 'wr-review-track')}
-      ${body}
-    </div>`;
-  }
-
   function wrRenderTagFilter(s) {
     const opts = [['thisweek', 'This week'], ['lastweek', 'Last week'], ['thismonth', 'This month']];
     return `<div class="wr-tag-filter">${opts.map(([v, label]) => `<button type="button" class="wr-seg${s.tagWindow === v ? ' active' : ''}" data-wr-tag-window="${v}">${label}</button>`).join('')}</div>`;
@@ -15338,22 +15304,103 @@
       </div>
     </div>`;
   }
-  function wrRenderRevisit(s) {
-    const rv = s.base && s.base.revisit;
-    if (s.weekOffset !== 0 || !rv) return '';
+  // R4 follow-up (brief revised Dec 19) — Act 1's Inbox, Review and
+  // Revisit share ONE panel behind a segmented switch with live counts.
+  // Inbox/Review keep their Notes/Tasks toggle (Addendum 4 tracks);
+  // Revisit is notes-only and live, so on a past week its tab is
+  // disabled. Each tab shows 10 rows, then "Show all N" expands in place.
+  const WR_A1_LIMIT = 10;
+  function wrA1Items(d, s, tab) {
+    // -> { rows: [{ html, group? }], empty: html }
+    if (tab === 'inbox') {
+      if (s.inboxTrack === 'notes') {
+        const list = s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'INBOX');
+        return { rows: list.map((n) => ({ html: wrNoteRowHtml(n) })), empty: 'Inbox zero — all notes are processed.' };
+      }
+      const rows = d.dueThisWeek.map((t) => ({ group: 'Due this week', html: wrTaskRowHtml(t) }))
+        .concat(d.overdue.map((t) => ({ group: 'Overdue', html: wrTaskRowHtml(t, { overdue: true }) })));
+      return { rows, empty: 'Nothing needs attention — nice work.' };
+    }
+    if (tab === 'review') {
+      if (s.reviewTrack === 'notes') {
+        const list = s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE');
+        return { rows: list.map((n) => ({ html: wrNoteRowHtml(n) })), empty: 'No active notes.' };
+      }
+      return { rows: d.completedInWindow.map((t) => ({ html: wrTaskRowHtml(t, { done: true }) })), empty: 'Nothing marked complete this week yet.' };
+    }
+    const rv = s.base.revisit;
+    if (!rv) return { rows: [], empty: 'Nothing waiting.' };
     const today = todayIsoLocal();
-    const due = homeRvDue(rv, today);
-    const nextStart = revisitDates.nextWeek(today);
-    const nextEnd = tdAddDays(nextStart, 6);
-    const nextCount = rv.notes.filter((n) => n.revisit && n.revisit >= nextStart && n.revisit <= nextEnd).length;
-    if (!due.length && !nextCount) return '';
-    const nextLine = nextCount ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${nextCount} coming back next week</span></div>` : '';
-    return `<div class="wr-sec wr-rv-sec">
-      <div class="wr-sec-hd">Revisit <span class="wr-sec-count">${due.length}</span></div>
-      <div class="wr-rv-sub">came back, still waiting</div>
-      ${due.map((n) => wrRenderRevisitRow(n, rv, today)).join('')}
-      ${nextLine}
+    return { rows: homeRvDue(rv, today).map((n) => ({ html: wrRenderRevisitRow(n, rv, today) })), empty: 'Nothing waiting.' };
+  }
+  function wrA1Count(d, s, tab) {
+    if (tab === 'inbox') return s.inboxTrack === 'notes' ? d.notesToFile.length : d.overdue.length + d.dueThisWeek.length;
+    if (tab === 'review') return s.reviewTrack === 'notes'
+      ? s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE').length
+      : d.completedInWindow.length;
+    const rv = s.base.revisit;
+    return rv ? homeRvDue(rv, todayIsoLocal()).length : 0;
+  }
+  // The tab showing: the one picked (kept across week navigation), else
+  // the first non-empty of Inbox → Review → Revisit.
+  function wrA1Tab(d, s) {
+    if (s.act1Tab) return s.act1Tab;
+    const live = s.weekOffset === 0;
+    return ['inbox', 'review', 'revisit'].find((t) => (t !== 'revisit' || live) && wrA1Count(d, s, t) > 0) || 'inbox';
+  }
+  function wrRenderAct1Panel(d, s) {
+    const live = s.weekOffset === 0;
+    const tab = wrA1Tab(d, s);
+    const labels = { inbox: 'Inbox', review: 'Review', revisit: 'Revisit' };
+    const switchHtml = ['inbox', 'review', 'revisit'].map((t) => {
+      const off = t === 'revisit' && !live;
+      return `<button type="button" class="wr-seg wr-a1-seg${t === tab ? ' active' : ''}" data-wr-a1-tab="${t}" aria-pressed="${t === tab}"${off ? ' disabled title="Live — view the current week"' : ''}>${labels[t]} <span class="wr-a1-count">${wrA1Count(d, s, t)}</span></button>`;
+    }).join('');
+    let body;
+    if (tab === 'revisit' && !live) {
+      body = `<div class="dmn-empty wr-a1-live">Live — view the current week. <button type="button" class="wr-a1-jump" data-wr-nav="today">Jump to this week</button></div>`;
+    } else {
+      const track = tab === 'inbox' ? s.inboxTrack : tab === 'review' ? s.reviewTrack : 'notes';
+      const key = `${tab}:${track}`;
+      const { rows, empty } = wrA1Items(d, s, tab);
+      const shown = s.act1Expanded[key] ? rows : rows.slice(0, WR_A1_LIMIT);
+      let lastGroup = null;
+      const rowsHtml = shown.map((r) => {
+        const head = r.group && r.group !== lastGroup ? `<div class="wr-attn-group">${escapeHtml(r.group)}</div>` : '';
+        lastGroup = r.group || lastGroup;
+        return head + r.html;
+      }).join('');
+      const more = rows.length > shown.length ? `<button type="button" class="wr-a1-more" data-wr-a1-more="${key}">Show all ${rows.length}</button>` : '';
+      let extra = '';
+      if (tab === 'revisit') {
+        const rv = s.base.revisit;
+        const today = todayIsoLocal();
+        const nextStart = revisitDates.nextWeek(today);
+        const nextEnd = tdAddDays(nextStart, 6);
+        const nextCount = rv ? rv.notes.filter((n) => n.revisit && n.revisit >= nextStart && n.revisit <= nextEnd).length : 0;
+        extra = nextCount ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${nextCount} coming back next week</span></div>` : '';
+      }
+      const toggle = tab === 'inbox' ? wrRenderTrackToggle(s.inboxTrack, 'wr-inbox-track')
+        : tab === 'review' ? wrRenderTrackToggle(s.reviewTrack, 'wr-review-track')
+        : '<div class="wr-rv-sub">came back, still waiting</div>';
+      body = `${toggle}<div class="wr-a1-rows${tab === 'revisit' ? ' wr-rv-sec' : ''}">${rowsHtml || `<div class="dmn-empty">${escapeHtml(empty)}</div>`}</div>${more}${extra}`;
+    }
+    return `<div class="wr-sec wr-a1" id="wr-act1-panel" data-wr-a1="${tab}">
+      <div class="wr-a1-switch" role="group" aria-label="Inbox, Review or Revisit">${switchHtml}</div>
+      ${body}
     </div>`;
+  }
+  function wrGotoInboxNotes() {
+    const s = weeklyReviewState;
+    s.act1Tab = 'inbox';
+    s.inboxTrack = 'notes';
+    paintWeeklyReview();
+    const el = document.getElementById('wr-act1-panel');
+    if (!el) return;
+    const head = framedRoot.querySelector('.wr-head');
+    const offset = (head ? head.getBoundingClientRect().height : 0) + 12;
+    const top = framedRoot.scrollTop + el.getBoundingClientRect().top - framedRoot.getBoundingClientRect().top - offset;
+    framedRoot.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   }
 
   function wrRenderActReview(d, s) {
@@ -15362,9 +15409,7 @@
       <div class="wr-sec"><div class="wr-sec-hd">This week's goals &amp; intentions</div>${wrRenderLastWeekGoals(s)}</div>
       <div class="wr-sec"><div class="wr-sec-hd">Domain load — this week</div>${wrRenderDomainBar(d.domainLoadWeek)}</div>
       <div class="wr-sec"><div class="wr-sec-hd">Calendar — this week</div>${wrRenderDayWeek(s, d.weekStart)}${wrRenderDayPanel(s)}</div>
-      ${wrRenderInboxPanel(d, s)}
-      ${wrRenderRevisit(s)}
-      ${wrRenderReviewPanel(d, s)}
+      ${wrRenderAct1Panel(d, s)}
       <div class="wr-sec">
         <div class="wr-sec-hd">Tag station — look for patterns</div>
         ${wrRenderTagFilter(s)}
@@ -15510,6 +15555,11 @@
     if (toggleEl) { if (!pfeState.busy) applyWeeklyTaskComplete(toggleEl.dataset.wrTaskToggle); return; }
     const starEl = e.target.closest('[data-wr-priority]');
     if (starEl) { if (!pfeState.busy) applyWeeklyProjectPriority(starEl.dataset.wrPriority, Number(starEl.dataset.wrStars)); return; }
+    const a1TabEl = e.target.closest('[data-wr-a1-tab]');
+    if (a1TabEl) { if (!a1TabEl.disabled) { s.act1Tab = a1TabEl.dataset.wrA1Tab; homeRvState.pushFor = null; paintWeeklyReview(); } return; }
+    const a1MoreEl = e.target.closest('[data-wr-a1-more]');
+    if (a1MoreEl) { s.act1Expanded[a1MoreEl.dataset.wrA1More] = true; paintWeeklyReview(); return; }
+    if (e.target.closest('[data-wr-goto-inbox-notes]')) { wrGotoInboxNotes(); return; }
     const inboxTrackEl = e.target.closest('[data-wr-inbox-track]');
     if (inboxTrackEl) { s.inboxTrack = inboxTrackEl.dataset.wrInboxTrack; paintWeeklyReview(); return; }
     const reviewTrackEl = e.target.closest('[data-wr-review-track]');
@@ -15529,6 +15579,10 @@
     if (currentRoute() !== 'weekly-review') return;
     const sel = e.target.closest('[data-wr-note-status]');
     if (sel) { if (!pfeState.busy) applyWeeklyNoteStatus(sel.dataset.wrNoteId, sel.value, sel.dataset.wrNotePrev); return; }
+  });
+  framedRoot.addEventListener('keydown', (e) => {
+    if (currentRoute() !== 'weekly-review' || (e.key !== 'Enter' && e.key !== ' ')) return;
+    if (e.target.closest && e.target.closest('[data-wr-goto-inbox-notes]')) { e.preventDefault(); wrGotoInboxNotes(); }
   });
   // Draft persistence for the Reflect + Plan textareas (see state.draft).
   framedRoot.addEventListener('input', (e) => {
