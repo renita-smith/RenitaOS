@@ -138,6 +138,8 @@ Each Domain has one **catch-all project** that holds loose tasks — a `%`-tagge
 | date phrase (Tasks only) | Due Date, via **local** parse |
 | everything else | Note body / Task title |
 
+*Dec 2026:* the app's Inbox quick-create panel (+ New Note / + New Task) reads the same five symbols through its own `js/grammar.js` (Capture's parser stays sealed). There, `!project` sets the note's single Home (or the task's Project), and `%domain` sets the Domain chip; see Conventions Addendum 19.
+
 ---
 
 ## 7. The Cloudflare Worker (proxy)
@@ -200,7 +202,7 @@ On save, set each Note's title by this **cascade** — stop at the first match:
 
 1. **Task** → the task's own text (no prefix). *(A task is not a note; listed for contrast.)*
 2. **First Type = Dream** → `DRM | MMDDYY` (MMDDYY from the **Date field**). Dreams **never** take a typed title — the title names the day the record merges into. Regenerates on **Date change** only.
-3. **Explicit title present** (Capture title field or a `[bracket]` in the body) → **`{PREFIX} | {title}`** when the first Type has a prefix (Nov 2026, Nita: typed titles keep the prefix — e.g. `/teaching [Walking in Authority]` → `TCH | Walking in Authority`); untyped → verbatim. Never doubled if the typed title already starts with its prefix. An **inline profile edit** is still saved exactly as typed. Persists forever.
+3. **Explicit title present** (Capture title field, a `[bracket]` in the body, or the Inbox quick-create panel's Title) → **`{PREFIX} | {title}`** when the first Type has a prefix (Nov 2026, Nita: typed titles keep the prefix — e.g. `/teaching [Walking in Authority]` → `TCH | Walking in Authority`); untyped → verbatim. Never doubled if the typed title already starts with its prefix. An **inline profile edit** is still saved exactly as typed. Persists forever.
 4. **First Type has a prefix** → `{PREFIX} | {body snippet}` (first ~5 words). **No date.**
 5. **Untyped, body present** → plain body snippet, no prefix.
 6. **Empty body** → `Untitled`.
@@ -258,4 +260,5 @@ Dreams **upsert by date**; all other Types always create individual records.
 - Merge key is the **Date field** (a backdated dream lands on the correct day).
 - **Relations accumulate**: all `@people` and `#tags` from every dream that day are added to the one record.
 - Counts **dream-days**, not individual dreams.
+- *Dec 2026:* the app's **New Note panel** applies the same rule for today's Date (Conventions Addendum 19). Its Undo removes only what the merge added: the appended blocks and relations, and any Revisit or Status it set. It never removes the day's note.
 - The old two-column DREAM / NOTES template is **retired** — dreams stack in one column; the user italicizes their own notes inline.
