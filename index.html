@@ -2780,8 +2780,45 @@
   .ov-lede { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.3; color: #2A3408; margin: 0 0 8px; }
   .ov-totals { font: 12px 'IBM Plex Sans', sans-serif; color: #4A5230; margin-bottom: 22px; }
   .ov-totals-vs { color: oklch(0.55 0.012 75); margin-left: 6px; }
+  /* O2 hero visual. Text stays in olive ink; color marks carry identity. */
+  .ov-hero-wrap { margin-bottom: 22px; }
+  .ov-hero { position: relative; width: 100%; }
+  .ov-river { display: block; overflow: visible; }
+  .ov-band { stroke: #F6F2E9; stroke-width: 1.5; stroke-linejoin: round; cursor: pointer; transition: opacity .15s ease; }
+  .ov-band:hover { filter: brightness(1.04); }
+  .ov-bar-seg { cursor: pointer; transition: opacity .15s ease; }
+  .ov-faded { opacity: .25; }
+  .ov-band-label { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; pointer-events: none; transition: opacity .15s ease; }
+  .ov-tick { stroke: #2A3408; stroke-opacity: .08; stroke-width: 1; }
+  .ov-baseline { stroke: #DED8CA; stroke-width: 1; }
+  .ov-axis { font: 11px 'IBM Plex Sans', sans-serif; fill: oklch(0.55 0.012 75); }
+  .ov-axis--sub { font-size: 10px; }
+  .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .ov-cmp-bar { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .ov-pin-line { stroke: #2A3408; stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+  .ov-pin-dot { fill: #2A3408; stroke: #F6F2E9; stroke-width: 2; }
+  .ov-hit { fill: transparent; cursor: pointer; }
+  .ov-pin-label { font: 500 11px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
+  .ov-pin-tip { fill: #2A3408; }
+  .ov-pin-tip-text { font: 500 11px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; pointer-events: none; }
+  .ov-season { cursor: pointer; }
+  .ov-season:hover rect:first-of-type, .ov-season:focus rect:first-of-type { fill-opacity: .45; }
+  .ov-season:focus { outline: none; }
+  .ov-season--off { cursor: default; }
+  .ov-season-text { font: 600 11px 'IBM Plex Sans', sans-serif; fill: #2A3408; pointer-events: none; }
+  .ov-day-total { font: 600 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
+  .ov-badge { fill: #3A4410; }
+  .ov-badge-text { font: 600 10px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; letter-spacing: .03em; }
+  .ov-chip--btn { cursor: pointer; transition: opacity .15s ease; }
+  .ov-chip--btn:hover { background: #E7ECD6; }
+  .ov-chip--btn.active { background: #E7ECD6; border-color: #3A4410; }
+  .ov-pop { position: absolute; transform: translateX(-50%); z-index: 12; min-width: 160px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.14); padding: 10px 12px; font-family: 'IBM Plex Sans', sans-serif; }
+  .ov-pop-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #2A3408; }
+  .ov-pop-n { font-size: 12px; color: #4A5230; margin: 2px 0 8px; }
+  .ov-pop-see { font: 500 12px 'IBM Plex Sans', sans-serif; border: 1px solid #3A4410; background: #F6F2E9; color: #3A4410; border-radius: 6px; padding: 4px 10px; }
+  .ov-pop-see:disabled { opacity: .55; cursor: default; }
+  .ov-chips { margin-top: 12px; }
   .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
-  .ov-placeholder--hero { min-height: 160px; display: flex; flex-direction: column; justify-content: space-between; }
   .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
   .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
   .ov-placeholder-list { margin: 0; padding-left: 18px; font: 13px/1.7 'IBM Plex Sans', sans-serif; color: #4A5230; }
@@ -2792,6 +2829,8 @@
   .ov-chip-n { color: oklch(0.55 0.012 75); }
   .ov-chip--else { color: oklch(0.55 0.012 75); }
   @media (max-width: 820px) {
+    /* The header is tall on a phone; sticky, it would hide the river. */
+    .ov-head { position: static; }
     .ov-lede { font-size: 20px; }
     .ov-controls { gap: 10px; }
     .ov-head-row .dmn-capture { width: auto; }
@@ -3040,7 +3079,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o1-overview';
+  const BUILD_STAMP = '2026-12-21-o2-hero';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19528,18 +19567,6 @@
     });
     return themes.map((t) => ({ ...t, color: out.get(t.id) }));
   }
-  // Per sub-period: each theme's note count, plus "everything else" = notes
-  // carrying none of the top themes (the river's neutral band in O2).
-  function ovThemeSeries(agg, themes) {
-    const ids = new Set(themes.map((t) => t.id));
-    return agg.subs.map((sp) => {
-      const row = { start: sp.start, end: sp.end, total: sp.notes, themes: {} };
-      themes.forEach((t) => { row.themes[t.id] = sp.tags.get(t.id) || 0; });
-      row.else = agg.notes.filter((n) => n.dateStr >= sp.start && n.dateStr <= sp.end && !(n.tagIds || []).some((id) => ids.has(id))).length;
-      return row;
-    });
-  }
-
   // --- Noticers (pure). Each takes ctx = { kind, cur, cmp, index, lk,
   // themes } and returns findings: { id, noticer, chapter, subject, c, p,
   // strength, text, noteIds }. Strengths share Home's units (homeStrength:
@@ -19973,7 +20000,8 @@
     const noticed = ovRunNoticers(ctx);
     const tone = ovTone(cur, cmp);
     const lede = ovBuildLede(range, tone, cur);
-    const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, thresholds: ovThresholds(kind) };
+    const seasons = kind === 'year' ? ovSeasons(index, Number(period.start.slice(0, 4)), today) : null;
+    const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, seasons, thresholds: ovThresholds(kind) };
     memo.set(key, result);
     return result;
   }
@@ -20029,8 +20057,399 @@
     window.__overviewDebug = { result: res, text };
   }
 
+  // --- O2 hero visual ---------------------------------------------------
+  // Month / Quarter / Year: a centered theme river (streamgraph) across the
+  // sub-periods. Week: seven stacked day bars. Vanilla SVG, no library.
+  // Each note is drawn once, in its highest-ranked top theme (else in
+  // "everything else"), so a band's or bar's height is a note count and a
+  // day total matches its bar.
+  const OV_PIN_MAX = { month: 3, quarter: 5, year: 6 };
+  const OV_SURFACE = '#F6F2E9';
+  const OV_INK = '#2A3408';
+
+  function ovPrimarySeries(agg, themes) {
+    const rank = new Map(themes.map((t, i) => [t.id, i]));
+    const rows = agg.subs.map((sp) => {
+      const row = { start: sp.start, end: sp.end, total: 0, themes: {}, else: 0 };
+      themes.forEach((t) => { row.themes[t.id] = 0; });
+      return row;
+    });
+    const rowOf = (d) => rows.find((r) => d >= r.start && d <= r.end) || null;
+    agg.notes.forEach((n) => {
+      const row = rowOf(n.dateStr);
+      if (!row) return;
+      row.total += 1;
+      let best = null;
+      (n.tagIds || []).forEach((id) => { if (rank.has(id) && (best == null || rank.get(id) < rank.get(best))) best = id; });
+      if (best == null) row.else += 1; else row.themes[best] += 1;
+    });
+    return rows;
+  }
+  // Top tag of each quarter of the shown year (for the seasons band).
+  function ovSeasons(index, year, today) {
+    const lk = ovLookups(index);
+    return [1, 4, 7, 10].map((m) => {
+      const q = ovPeriodFor('quarter', revisitDates.iso(year, m, 1));
+      const label = `Q${(m + 2) / 3}`;
+      if (q.start > today) return { ...q, label, future: true, top: null };
+      const agg = ovAggregate(index, ovRange(q, today, null));
+      const top = ovSelectThemes(agg, lk, 1)[0] || null;
+      return { ...q, label, future: false, top };
+    });
+  }
+
+  // Monotone cubic (Fritsch–Carlson) through (xs, ys), sampled `per` times
+  // per interval; never overshoots, so a band never dips below zero.
+  function ovMonotone(xs, ys, per) {
+    const n = xs.length;
+    if (n === 1) return [{ x: xs[0], y: ys[0] }];
+    const d = [];
+    const m = new Array(n).fill(0);
+    for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
+    m[0] = d[0];
+    m[n - 1] = d[n - 2];
+    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+      const a = m[i] / d[i];
+      const b = m[i + 1] / d[i];
+      const h = a * a + b * b;
+      if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
+    }
+    const out = [];
+    for (let i = 0; i < n - 1; i++) {
+      const hx = xs[i + 1] - xs[i];
+      for (let k = 0; k < per; k++) {
+        const t = k / per;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        const y = (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hx * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hx * m[i + 1];
+        out.push({ x: xs[i] + t * hx, y: Math.max(0, y) });
+      }
+    }
+    out.push({ x: xs[n - 1], y: ys[n - 1] });
+    return out;
+  }
+  function ovSmooth3(arr) {
+    return arr.map((v, i) => {
+      const w = arr.slice(Math.max(0, i - 1), i + 2);
+      return w.reduce((a, b) => a + b, 0) / w.length;
+    });
+  }
+  // Fractional sub-period position of a date (0 … number of subs).
+  function ovPosOf(fullSubs, date) {
+    for (let i = 0; i < fullSubs.length; i++) {
+      const sp = fullSubs[i];
+      if (date >= sp.start && date <= sp.end) {
+        const len = ovDaysBetween(sp.start, sp.end) + 1;
+        return i + (ovDaysBetween(sp.start, date) + 0.5) / len;
+      }
+    }
+    return date < fullSubs[0].start ? 0 : fullSubs.length;
+  }
+  function ovShortTitle(title, words) {
+    const plain = (title || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+    const parts = plain.split(' ');
+    return parts.slice(0, words).join(' ') + (parts.length > words ? '…' : '');
+  }
+  // Turning-point pins: ≤ 3 words each, max 3 / 5 / 6 (Month / Quarter /
+  // Year), picked by kind (busiest and quiet first, then finishes, first
+  // appearances of top themes, starts), then strength; shown by date.
+  function ovPins(res) {
+    const max = OV_PIN_MAX[res.kind] || 0;
+    const prio = { busiest: 0, quiet: 1, projectFinish: 2, themeFirst: 3, projectStart: 4, collectionCreated: 5 };
+    const unit = res.kind === 'month' ? 'day' : 'week';
+    const label = (m) => {
+      const k = m.subject.kind;
+      if (k === 'busiest') return `Busiest ${unit}`;
+      if (k === 'quiet') return 'Quiet stretch';
+      if (k === 'projectFinish') return `${ovShortTitle(m.subject.name, 2)} done`;
+      if (k === 'projectStart') return `${ovShortTitle(m.subject.name, 2)} starts`;
+      if (k === 'collectionCreated') return `${ovShortTitle(m.subject.name, 2)} begins`;
+      if (k === 'themeFirst') return `${m.subject.name} appears`;
+      return ovShortTitle(m.subject.name, 3);
+    };
+    return res.noticed.moments.slice()
+      .sort((a, b) => (prio[a.subject.kind] ?? 9) - (prio[b.subject.kind] ?? 9) || b.strength - a.strength)
+      .slice(0, max)
+      .map((m) => ({ date: m.date, label: label(m), text: m.text }))
+      .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
+  function ovHeroThemes(res, isMobile) { return isMobile ? res.themes.slice(0, 3) : res.themes; }
+
+  // Builds the SVG for the shown period at the measured width. Returns the
+  // markup plus a model the click handler uses to map a tap to a segment.
+  function ovRenderRiver(res, width, isMobile) {
+    const s = ovState;
+    const themes = ovHeroThemes(res, isMobile);
+    const fullSubs = ovSubPeriods(res.range);
+    const nFull = fullSubs.length;
+    const rows = ovPrimarySeries(res.cur, themes);
+    const n = rows.length;
+    const cmpRows = res.cmp ? ovPrimarySeries(res.cmp, themes).slice(0, nFull) : null;
+    const isYear = res.kind === 'year';
+    const padL = 8;
+    const padR = 8;
+    const seasonsH = isYear ? 34 : 0;
+    const pins = ovPins(res);
+    const pinRows = isMobile ? 0 : 3;
+    const pinRowH = 16;
+    const pinsH = pins.length ? (isMobile ? 12 : pinRows * pinRowH + 6) : 0;
+    const riverH = isMobile ? 190 : 280;
+    const axisH = 22;
+    const top = seasonsH + (seasonsH ? 8 : 0) + pinsH;
+    const H = top + riverH + axisH;
+    const mid = top + riverH / 2;
+    const xOf = (u) => padL + (u / nFull) * (width - padL - padR);
+
+    // Layer order, bottom → top, inside-out: biggest theme in the middle,
+    // then alternating above / below; "everything else" at the bottom.
+    const order = [];
+    themes.forEach((t, i) => { if (i % 2 === 0) order.push(t.id); else order.unshift(t.id); });
+    // i=0 center; i=1 below; i=2 above … — flip so #2 sits above #1.
+    order.reverse();
+    order.unshift('else');
+    const valsOf = (rs, id) => rs.map((r) => (id === 'else' ? r.else : r.themes[id] || 0));
+    const smooth = res.kind === 'month' ? ovSmooth3 : (a) => a;
+    const knotsX = (len) => [0, ...Array.from({ length: len }, (_, i) => i + 0.5), len];
+    const withEnds = (a) => [a[0], ...a, a[a.length - 1]];
+    const per = n > 40 ? 4 : 8;
+    const layerSamples = order.map((id) => ovMonotone(knotsX(n), withEnds(smooth(valsOf(rows, id))), per));
+    const S = layerSamples[0].length;
+    const totals = Array.from({ length: S }, (_, j) => layerSamples.reduce((a, l) => a + l[j].y, 0));
+    let cmpSamples = null;
+    if (cmpRows && cmpRows.length) {
+      const ct = smooth(cmpRows.map((r) => r.total));
+      cmpSamples = ovMonotone(knotsX(cmpRows.length), withEnds(ct), per);
+    }
+    const maxTotal = Math.max(1, ...totals, ...(cmpSamples ? cmpSamples.map((p) => p.y) : []));
+    const k = (riverH - 10) / maxTotal;
+    const colorOf = (id) => (id === 'else' ? OV_ELSE_COLOR : (themes.find((t) => t.id === id) || {}).color);
+    const fade = (id) => (s.highlight && s.highlight !== id ? ' ov-faded' : '');
+
+    const parts = [];
+    // Axis: month labels (Quarter / Year), week ticks (Month).
+    const axisY = top + riverH + 14;
+    if (res.kind === 'month') {
+      fullSubs.forEach((sp, i) => {
+        if (tdParseDateStr(sp.start).getDay() !== WEEK_START_DAY) return;
+        const x = xOf(i);
+        parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
+        parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${escapeHtml(formatDate(sp.start, { year: 'never' }))}</text>`);
+      });
+    } else {
+      const [y0, m0] = ovYmd(res.range.start);
+      const months = res.kind === 'year' ? 12 : 3;
+      for (let i = 0; i < months; i++) {
+        const ms = isoOf(new Date(y0, m0 - 1 + i, 1));
+        const x = xOf(ovPosOf(fullSubs, ms) - 0.5 / 7);
+        if (i > 0) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
+        const lbl = OV_MONTHS_SHORT[Number(ms.slice(5, 7)) - 1];
+        if (!(isMobile && isYear && i % 3 !== 0)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${lbl}</text>`);
+      }
+    }
+    // Compare outline: the comparison's total volume, faint, behind.
+    if (cmpSamples) {
+      const upper = cmpSamples.map((p) => `${xOf(p.x).toFixed(1)},${(mid - (p.y * k) / 2).toFixed(1)}`);
+      const lower = cmpSamples.slice().reverse().map((p) => `${xOf(p.x).toFixed(1)},${(mid + (p.y * k) / 2).toFixed(1)}`);
+      parts.push(`<path d="M${upper.join('L')}L${lower.join('L')}Z" class="ov-cmp-outline"/>`);
+    }
+    // Bands.
+    const cum = new Array(S).fill(0);
+    const bandGeo = [];
+    order.forEach((id, li) => {
+      const L = layerSamples[li];
+      const topPts = [];
+      const botPts = [];
+      let best = { j: 0, th: 0 };
+      for (let j = 0; j < S; j++) {
+        const base = mid + (totals[j] * k) / 2;
+        const yb = base - cum[j] * k;
+        const yt = yb - L[j].y * k;
+        topPts.push(`${xOf(L[j].x).toFixed(1)},${yt.toFixed(1)}`);
+        botPts.push(`${xOf(L[j].x).toFixed(1)},${yb.toFixed(1)}`);
+        if (yb - yt > best.th) best = { j, th: yb - yt, y: (yt + yb) / 2 };
+        cum[j] += L[j].y;
+      }
+      bandGeo.push({ id, best });
+      parts.push(`<path d="M${topPts.join('L')}L${botPts.reverse().join('L')}Z" fill="${colorOf(id)}" class="ov-band${fade(id)}" data-ov-layer="${escapeHtml(id)}"/>`);
+    });
+    // Labels in place, at each band's widest point; skipped when too thin.
+    bandGeo.forEach(({ id, best }) => {
+      if (id === 'else') return;
+      const t = themes.find((x) => x.id === id);
+      const txt = `#${t.name}`;
+      const w = txt.length * 6.6;
+      if (best.th < (isMobile ? 13 : 15)) return;
+      const x = Math.min(Math.max(xOf(layerSamples[0][best.j].x), padL + w / 2 + 2), width - padR - w / 2 - 2);
+      parts.push(`<text x="${x.toFixed(1)}" y="${(best.y + 4).toFixed(1)}" text-anchor="middle" class="ov-band-label${fade(id)}">${escapeHtml(txt)}</text>`);
+    });
+    // Turning-point pins: dashed line, dot on the river's top edge, label
+    // in a staggered row above (desktop); dots only on mobile, label on tap.
+    const pinTop = top - pinsH;
+    const rowsEnd = Array.from({ length: Math.max(pinRows, 1) }, () => -Infinity);
+    pins.forEach((p, i) => {
+      const u = ovPosOf(fullSubs, p.date);
+      const x = xOf(u);
+      let j = 0;
+      layerSamples[0].forEach((pt, jj) => { if (Math.abs(pt.x - u) < Math.abs(layerSamples[0][j].x - u)) j = jj; });
+      const yTop = mid - (totals[j] * k) / 2;
+      const yBot = mid + (totals[j] * k) / 2;
+      let labelY = pinTop + 12;
+      let labelHtml = '';
+      if (!isMobile) {
+        const w = p.label.length * 6.2 + 8;
+        let row = rowsEnd.findIndex((end) => x - w / 2 > end);
+        if (row === -1) row = rowsEnd.indexOf(Math.min(...rowsEnd));
+        rowsEnd[row] = x + w / 2;
+        labelY = pinTop + 12 + row * pinRowH;
+        const lx = Math.min(Math.max(x, padL + w / 2), width - padR - w / 2);
+        labelHtml = `<text x="${lx.toFixed(1)}" y="${labelY}" text-anchor="middle" class="ov-pin-label"><title>${escapeHtml(p.text)}</title>${escapeHtml(p.label)}</text>`;
+      } else if (s.pinOpen === i) {
+        const w = p.label.length * 6.2 + 12;
+        const lx = Math.min(Math.max(x, padL + w / 2), width - padR - w / 2);
+        labelHtml = `<rect x="${(lx - w / 2).toFixed(1)}" y="${(yTop - 30).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" class="ov-pin-tip"/><text x="${lx.toFixed(1)}" y="${(yTop - 17).toFixed(1)}" text-anchor="middle" class="ov-pin-tip-text">${escapeHtml(p.label)}</text>`;
+      }
+      parts.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${isMobile ? yTop : labelY + 4}" y2="${yBot.toFixed(1)}" class="ov-pin-line"/>`);
+      parts.push(`<circle cx="${x.toFixed(1)}" cy="${yTop.toFixed(1)}" r="${isMobile ? 5 : 4}" class="ov-pin-dot" data-ov-pin="${i}"/>`);
+      if (isMobile) parts.push(`<circle cx="${x.toFixed(1)}" cy="${yTop.toFixed(1)}" r="14" class="ov-hit" data-ov-pin="${i}"/>`);
+      parts.push(labelHtml);
+    });
+    // Year: the seasons band — each quarter named by its strongest theme.
+    if (isYear && res.seasons) {
+      res.seasons.forEach((q) => {
+        const x0 = xOf(ovPosOf(fullSubs, q.start) - 0.5 / 7) + 2;
+        const x1 = xOf(Math.min(nFull, ovPosOf(fullSubs, q.end) + 0.5 / 7)) - 2;
+        const tag = q.top ? res.themes.find((t) => t.id === q.top.id) : null;
+        const color = q.top ? ((tag && tag.color) || ovThemeColorState.map.get(q.top.id) || OV_ELSE_COLOR) : OV_ELSE_COLOR;
+        const name = q.top ? `#${q.top.name}` : '';
+        const full = name ? `${q.label} · ${name}` : q.label;
+        const fits = full.length * 6.4 + 22 < x1 - x0;
+        const txt = fits ? full : q.label;
+        const attrs = q.future || !q.top ? ' class="ov-season ov-season--off"' : ` class="ov-season" data-ov-season="${q.start}" role="button" tabindex="0"`;
+        parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, x1 - x0).toFixed(1)}" height="${seasonsH}" rx="6" fill="${color}" fill-opacity="${q.future ? 0.12 : 0.28}"/><rect x="${x0.toFixed(1)}" y="0" width="4" height="${seasonsH}" rx="2" fill="${color}"/><text x="${(x0 + 12).toFixed(1)}" y="${seasonsH / 2 + 4}" class="ov-season-text">${escapeHtml(txt)}</text></g>`);
+      });
+    }
+    const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Theme river for ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
+    return { svg, model: { kind: 'river', nData: n, nFull, rows, padL, padR, width, top, riverH, themes } };
+  }
+
+  function ovRenderWeekBars(res, width, isMobile) {
+    const s = ovState;
+    const themes = ovHeroThemes(res, isMobile);
+    const fullSubs = ovSubPeriods(res.range);
+    const rows = ovPrimarySeries(res.cur, themes);
+    const cmpRows = res.cmp ? ovPrimarySeries(res.cmp, themes) : null;
+    const chartH = isMobile ? 170 : 230;
+    const topPad = 40;
+    const axisH = 34;
+    const H = topPad + chartH + axisH;
+    const slot = width / 7;
+    const barW = Math.min(64, slot * 0.58);
+    const maxTotal = Math.max(1, ...rows.map((r) => r.total), ...(cmpRows ? cmpRows.map((r) => r.total) : []));
+    const k = (chartH - 4) / maxTotal;
+    const base = topPad + chartH;
+    const busiest = rows.reduce((b, r, i) => (r.total > (b ? rows[b.i].total : 0) ? { i } : b), null);
+    const order = [...themes.map((t) => t.id), 'else'];
+    const colorOf = (id) => (id === 'else' ? OV_ELSE_COLOR : themes.find((t) => t.id === id).color);
+    const parts = [`<line x1="0" x2="${width}" y1="${base + 0.5}" y2="${base + 0.5}" class="ov-baseline"/>`];
+    fullSubs.forEach((sp, i) => {
+      const cx = slot * i + slot / 2;
+      const x = cx - barW / 2;
+      const dt = tdParseDateStr(sp.start);
+      parts.push(`<text x="${cx}" y="${base + 16}" text-anchor="middle" class="ov-axis">${TD_WEEKDAY_NAMES[dt.getDay()].slice(0, 3)}</text>`);
+      parts.push(`<text x="${cx}" y="${base + 29}" text-anchor="middle" class="ov-axis ov-axis--sub">${dt.getDate()}</text>`);
+      if (cmpRows && cmpRows[i] && cmpRows[i].total) {
+        const h = cmpRows[i].total * k;
+        parts.push(`<rect x="${(x - 3).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(barW + 6).toFixed(1)}" height="${h.toFixed(1)}" rx="5" class="ov-cmp-bar"/>`);
+      }
+      const r = rows[i];
+      if (!r) return; // a day still ahead
+      let y = base;
+      const segs = order.map((id) => ({ id, v: id === 'else' ? r.else : r.themes[id] })).filter((g) => g.v > 0);
+      segs.forEach((g, gi) => {
+        const h = g.v * k;
+        const last = gi === segs.length - 1;
+        const fade = s.highlight && s.highlight !== g.id ? ' ov-faded' : '';
+        const yTop = y - h;
+        const gap = gi === 0 ? 0 : 2;
+        parts.push(`<path d="${ovBarSeg(x, yTop, barW, h - gap, last)}" fill="${colorOf(g.id)}" class="ov-bar-seg${fade}" data-ov-layer="${escapeHtml(g.id)}" data-ov-sub="${i}"/>`);
+        y = yTop;
+      });
+      const ty = base - r.total * k - 8;
+      parts.push(`<text x="${cx}" y="${ty.toFixed(1)}" text-anchor="middle" class="ov-day-total">${r.total}</text>`);
+      if (busiest && busiest.i === i && r.total > 0) {
+        parts.push(`<rect x="${(cx - 26).toFixed(1)}" y="${(ty - 30).toFixed(1)}" width="52" height="16" rx="8" class="ov-badge"/><text x="${cx}" y="${(ty - 19).toFixed(1)}" text-anchor="middle" class="ov-badge-text">busiest</text>`);
+      }
+    });
+    const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Notes per day, ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
+    return { svg, model: { kind: 'week', rows, themes } };
+  }
+  // A bar segment; only the top one gets the 4px rounded data-end.
+  function ovBarSeg(x, y, w, h, roundTop) {
+    if (h <= 0) return '';
+    const r = roundTop ? Math.min(4, h, w / 2) : 0;
+    return `M${x},${y + h}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ''}H${x + w - r}${r ? `Q${x + w},${y} ${x + w},${y + r}` : ''}V${y + h}Z`;
+  }
+
+  function ovRenderChips(res, isMobile) {
+    const themes = ovHeroThemes(res, isMobile);
+    if (!themes.length) return '<div class="ov-chips"><span class="ov-placeholder-note">No tagged notes in this period.</span></div>';
+    const hl = ovState.highlight;
+    return `<div class="ov-chips">${themes.map((t) => `<button type="button" class="ov-chip ov-chip--btn${hl === t.id ? ' active' : ''}${hl && hl !== t.id ? ' ov-faded' : ''}" data-ov-chip="${escapeHtml(t.id)}" aria-pressed="${hl === t.id}"><span class="ov-chip-dot" style="background:${t.color}"></span>#${escapeHtml(t.name)}</button>`).join('')}<span class="ov-chip ov-chip--else"><span class="ov-chip-dot" style="background:${OV_ELSE_COLOR}"></span>everything else</span></div>`;
+  }
+
+  function ovRenderPopover() {
+    const p = ovState.pop;
+    if (!p) return '';
+    return `<div class="ov-pop" style="left:${p.x}px;top:${p.y}px">
+      <div class="ov-pop-title">${p.color ? `<span class="ov-chip-dot" style="background:${p.color}"></span>` : ''}${escapeHtml(p.name)}</div>
+      <div class="ov-pop-n">${p.count} note${p.count === 1 ? '' : 's'} · ${escapeHtml(p.when)}</div>
+      <button type="button" class="ov-pop-see" disabled title="The drill-down list arrives with the chapter cards (O3)">See notes</button>
+    </div>`;
+  }
+
+  // Paints the hero into its slot at the slot's real width (so text never
+  // stretches), keeping the model for tap → segment lookups.
+  function ovPaintHero() {
+    const s = ovState;
+    const slot = dmnMain.querySelector('[data-ov-hero]');
+    if (!slot || !s.result) return;
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+    const width = Math.max(260, Math.floor(slot.clientWidth));
+    const out = s.result.kind === 'week' ? ovRenderWeekBars(s.result, width, isMobile) : ovRenderRiver(s.result, width, isMobile);
+    s.heroModel = { ...out.model, isMobile };
+    slot.innerHTML = `${out.svg}${ovRenderPopover()}`;
+    const chips = dmnMain.querySelector('[data-ov-chips]');
+    if (chips) chips.innerHTML = ovRenderChips(s.result, isMobile);
+  }
+
+  // A tap on a band / bar segment → { name, count, when } for the popover.
+  function ovSegmentAt(e, layerId, subAttr) {
+    const s = ovState;
+    const m = s.heroModel;
+    const res = s.result;
+    if (!m || !res) return null;
+    let i;
+    if (subAttr != null) i = Number(subAttr);
+    else {
+      const svg = dmnMain.querySelector('.ov-river');
+      const rect = svg.getBoundingClientRect();
+      const u = ((e.clientX - rect.left - m.padL) / (m.width - m.padL - m.padR)) * m.nFull;
+      i = Math.min(m.nData - 1, Math.max(0, Math.floor(u)));
+    }
+    const row = m.rows[i];
+    if (!row) return null;
+    const theme = m.themes.find((t) => t.id === layerId);
+    const count = layerId === 'else' ? row.else : (row.themes[layerId] || 0);
+    const day = res.kind === 'week' || res.kind === 'month';
+    const when = day ? formatDate(row.start, { year: 'auto' }) : `week of ${formatDate(row.start, { year: 'auto' })}`;
+    return { name: theme ? `#${theme.name}` : 'everything else', color: theme ? theme.color : OV_ELSE_COLOR, count, when };
+  }
+
   // --- Screen state + render. ------------------------------------------
-  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null };
+  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null };
 
   function ovSyncUrl() {
     const s = ovState;
@@ -20091,24 +20510,18 @@
   }
 
   function ovRenderBody(res) {
-    const isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
-    const themes = isMobile ? res.themes.slice(0, 3) : res.themes;
     const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
     const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
     const totals = res.cmp
       ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}</span>`
       : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
-    const chips = themes.length
-      ? themes.map((t) => `<span class="ov-chip"><span class="ov-chip-dot" style="background:${t.color}"></span>#${escapeHtml(t.name)} <span class="ov-chip-n">${t.count}</span></span>`).join('')
-        + `<span class="ov-chip ov-chip--else"><span class="ov-chip-dot" style="background:${OV_ELSE_COLOR}"></span>everything else</span>`
-      : '<span class="ov-placeholder-note">No tagged notes in this period.</span>';
     const fired = OV_CHAPTERS.filter((ch) => res.noticed.byChapter[ch].length);
     return `<div class="ov-body">
       <p class="ov-lede">${escapeHtml(res.lede.text)}</p>
       <div class="ov-totals">${totals}</div>
-      <div class="ov-placeholder ov-placeholder--hero">
-        <div class="ov-placeholder-label">Theme river · coming in O2</div>
-        <div class="ov-chips">${chips}</div>
+      <div class="ov-hero-wrap">
+        <div class="ov-hero" data-ov-hero></div>
+        <div data-ov-chips></div>
       </div>
       <div class="ov-placeholder">
         <div class="ov-placeholder-label">Chapter cards · coming in O3</div>
@@ -20138,6 +20551,7 @@
     else if (s.error) body = `<div class="dmn-status dmn-status--error">${escapeHtml(s.error)}</div>`;
     else body = s.result ? ovRenderBody(s.result) : '';
     dmnMain.innerHTML = `${ovRenderHeader(s)}${body}`;
+    if (!s.loading && !s.error && s.result) ovPaintHero();
   }
 
   function ovApplyQuery(queryParams) {
@@ -20180,8 +20594,12 @@
 
   function ovUpdate(mutator) {
     const s = ovState;
+    s.pop = null;
+    s.pinOpen = null;
     mutator(s);
     ovRecompute();
+    // Keep a highlight only while that tag is still one of the themes.
+    if (s.highlight && !(s.result && s.result.themes.some((t) => t.id === s.highlight))) s.highlight = null;
     ovSyncUrl();
     paintOverview();
   }
@@ -20189,6 +20607,48 @@
   framedRoot.addEventListener('click', (e) => {
     if (currentRoute() !== 'overview') return;
     const s = ovState;
+    // O2 hero: chips, seasons, pins, segments, popover.
+    const chip = e.target.closest('[data-ov-chip]');
+    if (chip) {
+      s.highlight = s.highlight === chip.dataset.ovChip ? null : chip.dataset.ovChip;
+      s.pop = null;
+      ovPaintHero();
+      return;
+    }
+    const season = e.target.closest('[data-ov-season]');
+    if (season) {
+      const q = ovPeriodFor('quarter', season.dataset.ovSeason);
+      const today = todayIsoLocal();
+      ovUpdate((st) => { st.kind = 'quarter'; st.anchor = (q.start <= today && today <= q.end) ? today : q.start; st.menu = null; if (st.cmpMode === 'pick') { st.cmpMode = 'prev'; st.cmpPick = null; } });
+      return;
+    }
+    const pin = e.target.closest('[data-ov-pin]');
+    if (pin && s.heroModel && s.heroModel.isMobile) {
+      const i = Number(pin.dataset.ovPin);
+      s.pinOpen = s.pinOpen === i ? null : i;
+      s.pop = null;
+      ovPaintHero();
+      return;
+    }
+    if (e.target.closest('.ov-pop')) return;
+    const seg = e.target.closest('[data-ov-layer]');
+    if (seg) {
+      const info = ovSegmentAt(e, seg.dataset.ovLayer, seg.dataset.ovSub);
+      const hero = dmnMain.querySelector('[data-ov-hero]');
+      if (info && hero) {
+        const r = hero.getBoundingClientRect();
+        const x = Math.min(Math.max(e.clientX - r.left, 90), r.width - 90);
+        s.pop = { ...info, x: Math.round(x), y: Math.round(e.clientY - r.top + 12) };
+        s.pinOpen = null;
+        ovPaintHero();
+      }
+      return;
+    }
+    if (s.pop || s.pinOpen != null) {
+      s.pop = null;
+      s.pinOpen = null;
+      ovPaintHero();
+    }
     const kindBtn = e.target.closest('[data-ov-kind]');
     if (kindBtn) {
       const kind = kindBtn.dataset.ovKind;
@@ -20237,9 +20697,21 @@
     if (s.menu && !e.target.closest('.ov-cmp-menu')) { s.menu = null; paintOverview(); }
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape' || currentRoute() !== 'overview' || !ovState.menu) return;
+    if (currentRoute() !== 'overview') return;
+    const season = e.target.closest && e.target.closest('[data-ov-season]');
+    if (season && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); season.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
+    if (e.key !== 'Escape') return;
+    if (ovState.pop || ovState.pinOpen != null) { ovState.pop = null; ovState.pinOpen = null; ovPaintHero(); return; }
+    if (!ovState.menu) return;
     ovState.menu = null;
     paintOverview();
+  });
+  // The hero is drawn at its slot's real width — redraw on resize.
+  let ovResizeTimer = null;
+  window.addEventListener('resize', () => {
+    if (currentRoute() !== 'overview') return;
+    clearTimeout(ovResizeTimer);
+    ovResizeTimer = setTimeout(() => { ovState.pop = null; ovPaintHero(); }, 120);
   });
 
   // --- Hash router ------------------------------------------------------
