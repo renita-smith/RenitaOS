@@ -49,6 +49,10 @@ The database ID is the 32-character string in each database's URL.
 | Collections | Relation → Collections | No (triage) |
 | Resources | Relation → Resources | No |
 | Revisit | Date | No — set when filing (File panel) or on the Note profile; presets land on a Sunday. **Added Dec 2026** (Conventions Addendum 17). Found by type + keyword "revisit". |
+| Pinned | Checkbox | No — set by **Pin** on the Note profile or a Weekly Review row. **Added Dec 2026** (Conventions Addendum 18). Found by type + keyword "pinned". Independent of Status. |
+| Pinned On | Date | No — set to today when pinned, cleared when unpinned; drives the age label. **Added Dec 2026**. Found by type (date) + keyword "pinned". |
+
+*Collections also carry **`Pinned`** (Checkbox) and **`Pinned On`** (Date), same rules as Notes (Conventions Addendum 18). Pinning a Collection can unpin its pinned notes ("Replace").*
 
 *Projects' **Target Deadline** (Date, keyword "deadline") is also written by the app since Dec 2026: Home's Revisit File panel can set it on the project a note is filed to.*
 
