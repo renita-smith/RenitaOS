@@ -391,7 +391,7 @@ Shipped as a **hybrid single screen**, not three tabs:
 
 ## Shared app chrome — one implementation, every screen
 
-The **nav rail**, the **RenitaOS wordmark + version stamp**, and the **Capture affordance** are a **single shared component** rendered by both the dashboards and the `.shell` screens — never duplicated per layout. (Duplication caused drift: mismatched rail height, differing Capture buttons.) Capture's simplified nav is the **same rail component fed a reduced item set**. The Capture button is **one treatment app-wide** — the filled dark-olive **"+ Capture"** pill. *Amended Dec 2026 (Addendum 18):* on the **Inbox only**, that header slot reads **+ New Note / + New Task** (quick-create), and Capture is also a nav item in the rail and bottom bar on every screen. This shared *chrome* is distinct from the profile `.shell` **grid** that dashboards are exempt from (Addendum 2 Scope): dashboards skip the grid but still use the chrome.
+The **nav rail**, the **RenitaOS wordmark + version stamp**, and the **Capture affordance** are a **single shared component** rendered by both the dashboards and the `.shell` screens — never duplicated per layout. (Duplication caused drift: mismatched rail height, differing Capture buttons.) Capture's simplified nav is the **same rail component fed a reduced item set**. The Capture button is **one treatment app-wide** — the filled dark-olive **"+ Capture"** pill. *Amended Dec 2026 (Addendum 19):* on the **Inbox only**, that header slot reads **+ New Note / + New Task** (quick-create), and Capture is also a nav item in the rail and bottom bar on every screen. This shared *chrome* is distinct from the profile `.shell` **grid** that dashboards are exempt from (Addendum 2 Scope): dashboards skip the grid but still use the chrome.
 
 ## Framed panel — vertical behavior (new; complements the max-width rule)
 
@@ -399,12 +399,12 @@ The cream panel **grows to fit its content on every screen**: min-height = viewp
 
 ## Inbox — open-bin view
 
-- The bin header (**name · count · Select**) sits on **one row**; the Select control is beside the bin name. *Amended Dec 2026 (Addendum 18):* in Select mode a card tap toggles it, selected cards are ringed, and **Select all · Deselect all** sit beside "N selected"; at 0 selected the bulk actions answer with a hint and write nothing.
+- The bin header (**name · count · Select**) sits on **one row**; the Select control is beside the bin name. *Amended Dec 2026 (Addendum 19):* in Select mode a card tap toggles it, selected cards are ringed, and **Select all · Deselect all** sit beside "N selected"; at 0 selected the bulk actions answer with a hint and write nothing.
 - That header **+ its divider is a sticky header**: cards scroll **under** the divider while the bin identity and Select stay pinned to the top.
 - **Tight gap** between the bin header and the first card.
 - **Bulk-select actions** sit **near the Select/Done button at the top**, sized like it but a different color — not in a bottom bar. *Amended Dec 2026 (Addendum 16):* **Notes: Project · Tag · Status · Delete; Tasks: Project · Status · Delete** — Project files every selected record.
 - The redundant top-right **"N to Sort" is removed**; the **"N waiting"** subtitle is the single count.
-- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 16):* the Notes status column is no longer empty — it holds the card's **File** button (Tasks: below the status control). *Amended Dec 2026 (Addendum 18, D3):* Tasks lose their status control too — both columns hold only **File**, and a task's status is chosen in its File panel. *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
+- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 16):* the Notes status column is no longer empty — it holds the card's **File** button (Tasks: below the status control). *Amended Dec 2026 (Addendum 19, D3):* Tasks lose their status control too — both columns hold only **File**, and a task's status is chosen in its File panel. *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
 
 ## Typography — enforced app-wide
 
@@ -438,7 +438,7 @@ Act headers are a numbered olive ring (1/2/3) + serif act title + muted serif su
 Two panels replace the standalone's separate "Completed/Needing attention" split and Note Station, each with its own **Notes / Tasks toggle**:
 
 - **Inbox panel** — unprocessed items needing a first pass. Notes track = Notes with Status = Inbox (Backend Notes §5's "unprocessed" marker); Tasks track = active tasks overdue or due this week.
-- **Review panel** — the retrospective look-back. Notes track = Active-status notes; Tasks track = tasks completed this week.
+- **Review panel** — the retrospective look-back. Notes track = Active-status notes **created or edited in the viewed week** (*amended Dec 2026, Addendum 18 — was every Active note, which piled up week after week*); Tasks track = tasks completed this week.
 
 The Tag Station stays a separate section below both panels, unchanged.
 
@@ -448,6 +448,7 @@ The Tag Station stays a separate section below both panels, unchanged.
 - Each tab shows the **first 10 rows + "Show all N"**, expanding in place (per tab and track).
 - **Revisit on a past week:** the tab is disabled with the tooltip "Live — view the current week"; a remembered Revisit choice shows that line plus a "Jump to this week" link.
 - **Revisit with 0 due:** "Nothing waiting." plus the "{N} coming back next week" line if any.
+- **Review → Notes, Pinned (Dec 2026, Addendum 18):** on the current week a **Pinned** group sits on top, then **This week**; the switch reads "Review N · M pinned". Past weeks hide the Pinned group.
 
 ## Freeze-on-save + week-over-week
 
@@ -478,7 +479,7 @@ Silent, read-only, via the same `GET {PROXY}/calendar/events` Today's right rail
 
 ## Rail set — supersedes every earlier list
 
-**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4. *Amended Dec 2026 (Addendum 18):* **Capture** is appended to both — desktop rail Home · Today · Inbox · Find · Weekly Review · Capture; mobile bar Home · Today · Inbox · Find · Capture.
+**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4. *Amended Dec 2026 (Addendum 19):* **Capture** is appended to both — desktop rail Home · Today · Inbox · Find · Weekly Review · Capture; mobile bar Home · Today · Inbox · Find · Capture.
 
 ## Layout — single-column, same trade as Weekly Review
 
@@ -628,7 +629,7 @@ Debounced (~1.5s idle) + save-on-blur + save-on-route-away, diffed against a `la
 *Written from the code on `main` during the Oct 3 2026 reconciliation. **Live-verified Nov 12 2026** — Nita confirmed the drift flags match reality. **Visual refresh Nov 2026** (see "Visual refresh" below) — computation unchanged except the catch-all exclusion.*
 
 ## Role — noticing, not seeking
-Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026).
+Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026). The **Pinned strip** (Addendum 18) is navigation only and doesn't change this rule.
 
 ## Frame
 Shared chrome (rail + wordmark + Capture), **no `.shell` grid**, rail-less single column per Addendum 6 — same trade as Find and Weekly Review. Header: long date (ID-line position) · serif **HOME** title · Pulse line; header actions = **New** (Compose) + **Capture**. Every row reuses the shipped dense row (`.pf-row`); the only Home-specific piece is the right-zone reason/evidence text.
@@ -658,6 +659,7 @@ Approved from a rendered mock. Presentation only; every rule above stands except
 - **Header:** long date · serif HOME · italic sub "What's shifted in the last 14 days". The Pulse *line* is retired.
 - **Metric tiles** (sage, `.wr-metric` treatment): Inbox · Projects drifting · Domains drifting · Shifts — **always shown, zero included** (a tile row reads zero as information). A non-zero drift count renders in amber `#8a5a1f`, Home's single "look here" accent.
 - **Domain strip:** all six domains in their own colors, each tile linking to its Domain. **Drifting** = outlined + dot; **Dormant** = faded; otherwise **Active**. This *replaces* the "Domains drifting" and "Dormant" row lists.
+- **Pinned strip** (Dec 2026, Addendum 18): a quiet **PINNED** strip below the tiles and domain strip, above the numbered acts. Unnumbered; hides when empty; never affects All quiet.
 - **Sections** are numbered serif acts (`.wr-act` treatment), numbered only among those that render: **Revisit** ("notes you set aside for now", Addendum 17) → Needs attention ("what's gone quiet") → Trends ("what's rising") → On this day ("from past years").
 - **Project cards** (Projects drifting, Worth closing): sage card, 4px left edge in the domain's text color, title + handle, domain chip + evidence, and a **4-week completion sparkline** (weekly buckets ending today). Evidence = "last done N days ago" (most recent completion *ever*, not just in-window) or "no completions yet"; Worth closing = "all N tasks done · quiet 14d".
 - **Trend cards:** kind label (Emerging theme / Rising tag / Rising domain / Mode shift / Showing up together), a plain-language name, and two bars — last 14d vs prior — scaled to the larger.
@@ -810,12 +812,12 @@ Filing a record links it to a project **and** takes it out of the Inbox, in one 
 
 ## File on a card
 - Every List card (Notes and Tasks) has a **File** button at the **right end of the card**, in the status column, lined up on the same right edge on every card. Hidden in Select mode. On mobile it sits in the card's pill flow.
-- **Look:** *(amended Dec 2026, Addendum 18: ready = filled dark olive, not ready = outlined lighter olive)* square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
+- **Look:** *(amended Dec 2026, Addendum 19: ready = filled dark olive, not ready = outlined lighter olive)* square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
 - Filing slides the card out; the bin count and rail count drop; an emptied bin falls back to the bins view, and Undo reopens it with the card back in its place.
 - **Review mode** keeps **File & Next** (the Refresh status write, not a project filing — Addendum 15) in the same square dark-olive style, light when the note isn't ready; Delete beside it is the same height. *(Superseded Dec 20 2026: Review uses the List card's File button and the File panel — Addendum 17.)*
 
 ## The project picker (one picker, every File entry point)
-- *(Notes now file through the File panel — Home · Domain · Revisit — Addendum 17; tasks keep this picker, which gains a **Status** row and **Keep current project** — Addendum 18, D3.)*
+- *(Notes now file through the File panel — Home · Domain · Revisit — Addendum 17; tasks keep this picker, which gains a **Status** row and **Keep current project** — Addendum 19, D3.)*
 - `renderProjectPicker({ anchorEl, sourceDomainId, onPick, onClose })`. **Desktop (≥ 768px):** a popover anchored under the button; it always opens downward and scrolls itself into view (the view adds bottom room while it's open). **Mobile:** a bottom sheet via `openSheet` (below).
 - Lists open projects only — **Status ≠ Done and not Archived** — grouped by Domain with domain chips and status; typing filters with the same match ranking as Find.
 - **Recent** (top, up to 3): the last projects written through the shared relation helpers anywhere in the app (`localStorage` `renitaos.recentProjects`, 10 kept, newest first); with no history, the most recently edited projects. Capture-time links don't feed it (Capture is sealed).
@@ -885,7 +887,48 @@ Amends Addendum 4. In Act 1, the **Revisit** tab of the Act 1 switcher (Addendum
 - Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. With nothing due the tab shows "Nothing waiting." (plus that line if any). First 10 rows + "Show all N".
 - **Revisit data is re-read on every visit** (`wrLoadRevisit`), while the rest of WR's data still loads once per session. Typed reflection drafts survive the repaint.
 
-# Addendum 18 — Polish Batch D: Inbox (Dec 2026)
+---
+
+# Addendum 18 — Pinned (Dec 2026)
+
+*From the Pinned + Review Tab build brief (Dec 20 2026). Built one slice per PR, each merged and checked live before the next: **P1** Pin / Unpin on the Note and Collection profiles (#145), **P2** Weekly Review Review tab (#146), **P3** Home Pinned strip (#147). Schema: `Pinned` (Checkbox) + `Pinned On` (Date) on Notes and Collections — Backend Notes §2. Name settled by Nita Dec 20 from her office corkboard ("things I don't want to forget or get lost on my desk"); considered and dropped: Selah, Nightstand, Shelf, Board, Pinboard.*
+
+## The model
+- **Pinned** is a small, deliberate set of **Notes and Collections** Nita is still chewing on ("open in mind"). It stays week to week until she unpins it.
+- **Independent of Status:** an Active or Closed note can be pinned.
+- **Not Revisit.** Revisit is *time* (bring it back later); Pinned is *attention* (keep it close now).
+- **Age, no reminders.** Each pinned item shows how long it's been pinned ("today" · "4 days" · "3 wks" · "2 mos", `pinAgeLabel`), from `Pinned On`.
+- **Soft limit:** pinning when 7+ items are already pinned still pins; the toast adds "· your Pinned list is getting full". Never blocks.
+- Properties are found by type + keyword "pinned" (checkbox / date). Every write has Undo in the app-level toast slot.
+
+## Pin / Unpin on profiles (P1)
+- A **Pin** toggle in the title row of the Note and Collection profiles — an outlined action (Home Revisit's button shape), never a property pill. Pinned: filled, "**Pinned · 3 wks** ⌄". On phone it sits under the title.
+- **Pin** writes `Pinned = true` + `Pinned On = today`. Toast "Pinned · Undo".
+- **Unpin** opens a small menu: **Unpin** (clears both) · **Unpin and close** (also Status → Closed) · **Unpin and revisit later** (clears both, then opens R1's Revisit popover; setting a date folds into one Undo that re-pins and clears the date). Close and revisit are **Notes only**: Collections have no Status-close rule or Revisit property. Close is hidden on a note that's already Closed.
+- **A Collection replaces its notes:** pinning a Collection that holds pinned notes asks "Replace {n} pinned notes from this collection?" — **Replace** (default focus; unpins those notes) / **Keep both**. Undo re-pins those notes with their original `Pinned On`.
+
+## Weekly Review — Review tab (P2)
+Amends Addendum 4.
+- **Week scope (the pile-up fix):** Review → Notes lists Active notes **created or edited within the viewed week** (Sun 00:00 → Sat 23:59, local; `created_time` or `last_edited_time` in the window). Older Active notes stay findable everywhere else. Review → Tasks is unchanged.
+- **Pinned group** at the top, **current week only** (live state, like Revisit): pinned Notes and Collections, oldest pinned first. Borderless rows: age · a "Collection" label for collections · title + handle (opens the profile) · the note's Revisit line if set · actions **Unpin** (P1's menu) · **Revisit** (R1 popover; Notes only, stays pinned). A pinned note never also shows in the week list. Empty → the group hides.
+- In WR, **Unpin and revisit later** opens the Revisit popover first and saves the unpin and the date together on **Set**, so the row keeps its anchor until a date is chosen. One Undo restores both.
+- **Pin** (outlined, with the pin icon) on this week's Review → Notes rows. Pinning moves the row up into Pinned. Shown on the **current week only** (confirmed with Nita Dec 21).
+- Switch count: "**Review N · M pinned**" (notes track; M omitted at zero).
+- **Past weeks:** no Pinned group and no Pin button; the list shows that week's scoped notes, pinned ones included.
+- Pinned data is re-read on every visit (`wrLoadPinned`), like Revisit.
+
+## Home — Pinned strip (P3)
+Amends Addendum 8.
+- A quiet strip **below the metric tiles and domain strip, above the numbered acts**: label **PINNED**, then up to **7** compact items (the database's icon · title · age), oldest pinned first; "+N more" past 7. Wraps on desktop, stacks on phone.
+- **Navigation only:** tapping opens the profile, where pin and unpin happen. Home's read-only rule holds.
+- Hidden when nothing is pinned. Doesn't affect All quiet (pinned items aren't "needs attention").
+
+## Out of scope (later)
+Pin from Find rows (with Find select / shared `bulkSelect`); bulk pin (with WR select); the Collection Story view (January); Home's "Start a collection?" suggestion on emerging themes.
+
+---
+
+# Addendum 19 — Polish Batch D: Inbox (Dec 2026)
 
 *From the Polish Batch D (Inbox) brief. Built one slice per PR, each merged and verified live before the next (all live-verified Dec 20–21 2026): **D1** domainless-project rows open the project (#134), **D2** deselect in Select mode (#136), **D3** task status set in the File panel (#137, follow-up #138), **D4** quick-create (#139) with the Dream day-merge (#140) and the shortcut grammar in three slices (#141–#143). No schema change. Where this addendum and the brief disagree, this addendum wins.*
 

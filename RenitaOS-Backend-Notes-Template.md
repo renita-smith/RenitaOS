@@ -49,6 +49,10 @@ The database ID is the 32-character string in each database's URL.
 | Collections | Relation → Collections | No (triage) |
 | Resources | Relation → Resources | No |
 | Revisit | Date | No — set when filing (File panel) or on the Note profile; presets land on a Sunday. **Added Dec 2026** (Conventions Addendum 17). Found by type + keyword "revisit". |
+| Pinned | Checkbox | No — set by **Pin** on the Note profile or a Weekly Review row. **Added Dec 2026** (Conventions Addendum 18). Found by type + keyword "pinned". Independent of Status. |
+| Pinned On | Date | No — set to today when pinned, cleared when unpinned; drives the age label. **Added Dec 2026**. Found by type (date) + keyword "pinned". |
+
+*Collections also carry **`Pinned`** (Checkbox) and **`Pinned On`** (Date), same rules as Notes (Conventions Addendum 18). Pinning a Collection can unpin its pinned notes ("Replace").*
 
 *Projects' **Target Deadline** (Date, keyword "deadline") is also written by the app since Dec 2026: Home's Revisit File panel can set it on the project a note is filed to.*
 
@@ -134,7 +138,7 @@ Each Domain has one **catch-all project** that holds loose tasks — a `%`-tagge
 | date phrase (Tasks only) | Due Date, via **local** parse |
 | everything else | Note body / Task title |
 
-*Dec 2026:* the app's Inbox quick-create panel (+ New Note / + New Task) reads the same five symbols through its own `js/grammar.js` (Capture's parser stays sealed). There, `!project` sets the note's single Home (or the task's Project), and `%domain` sets the Domain chip; see Conventions Addendum 18.
+*Dec 2026:* the app's Inbox quick-create panel (+ New Note / + New Task) reads the same five symbols through its own `js/grammar.js` (Capture's parser stays sealed). There, `!project` sets the note's single Home (or the task's Project), and `%domain` sets the Domain chip; see Conventions Addendum 19.
 
 ---
 
@@ -256,5 +260,5 @@ Dreams **upsert by date**; all other Types always create individual records.
 - Merge key is the **Date field** (a backdated dream lands on the correct day).
 - **Relations accumulate**: all `@people` and `#tags` from every dream that day are added to the one record.
 - Counts **dream-days**, not individual dreams.
-- *Dec 2026:* the app's **New Note panel** applies the same rule for today's Date (Conventions Addendum 18). Its Undo removes only what the merge added: the appended blocks and relations, and any Revisit or Status it set. It never removes the day's note.
+- *Dec 2026:* the app's **New Note panel** applies the same rule for today's Date (Conventions Addendum 19). Its Undo removes only what the merge added: the appended blocks and relations, and any Revisit or Status it set. It never removes the day's note.
 - The old two-column DREAM / NOTES template is **retired** — dreams stack in one column; the user italicizes their own notes inline.
