@@ -1061,6 +1061,11 @@
   .pin-keep:hover { background: oklch(0.96 0.006 75); }
   .pin-actions .rv-set { align-self: auto; }
   .pin-actions button:focus-visible { outline: 2px solid #9AAB6E; outline-offset: 2px; }
+  /* Pinned P2 — Weekly Review's Pinned group + row Pin button. */
+  .wr-pin-age { font-size: 12px; color: oklch(0.55 0.012 75); }
+  .wr-pin-kind { font-size: 10px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #8A6A3A; margin-right: 8px; }
+  .wr-pin-sub { font-size: 12px; color: oklch(0.55 0.012 75); margin-top: 2px; }
+  .wpin-btn { gap: 4px; }
   /* Phone: the toggle drops under the title so the title keeps its width. */
   @media (max-width: 820px) {
     .dmn-title-row:has(.dmn-title-actions) { flex-wrap: wrap; row-gap: 10px; }
@@ -2965,7 +2970,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-p1-pinned';
+  const BUILD_STAMP = '2026-12-21-p2-review-pinned';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -15747,6 +15752,59 @@
     }
   }
 
+  // Pinned P2 — a timestamp's LOCAL calendar date (never the UTC slice).
+  function wrLocalDateOf(ts) {
+    if (!ts) return null;
+    const d = new Date(ts);
+    return Number.isNaN(d.getTime()) ? null : revisitDates.fromDate(d);
+  }
+  // Pinned P2 — pinned Notes and Collections, oldest pinned first. Live
+  // state like Revisit: re-read on every visit, current week only.
+  async function wrLoadPinned(schema) {
+    const [notesProps, collProps, rvProp, cTitle, cUid] = await Promise.all([
+      pinProps(CONFIG.DB.NOTES),
+      pinProps(CONFIG.DB.COLLECTIONS),
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null),
+      titlePropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
+      uniqueIdPropertyName(CONFIG.DB.COLLECTIONS).catch(() => null),
+    ]);
+    if (!notesProps.pinnedProp && !collProps.pinnedProp) return null;
+    const q = (dbId, props) => (props.pinnedProp ? queryAllPages(dbId, { property: props.pinnedProp, checkbox: { equals: true } }) : Promise.resolve([]));
+    const [notePages, collPages] = await Promise.all([q(CONFIG.DB.NOTES, notesProps), q(CONFIG.DB.COLLECTIONS, collProps)]);
+    const onOf = (p, props) => { const v = props.pinnedOnProp ? (p.properties[props.pinnedOnProp] || {}).date : null; return v && v.start ? v.start.slice(0, 10) : null; };
+    const handleOf = (p, prop) => { const u = prop ? (p.properties[prop] || {}).unique_id : null; return u ? formatUniqueId(u.prefix, u.number) : null; };
+    const statusName = schema.notesStatusSchema ? schema.notesStatusSchema.name : null;
+    const items = notePages.map((p) => {
+      const rv = rvProp ? (p.properties[rvProp] || {}).date : null;
+      const st = statusName ? p.properties[statusName] : null;
+      return {
+        kind: 'note', id: p.id, title: plainTitle(p, schema.notesTitleProp), handle: handleOf(p, schema.notesUniqueIdProp),
+        pinnedOn: onOf(p, notesProps), revisit: rv && rv.start ? rv.start.slice(0, 10) : null,
+        statusName: (st && st.status && st.status.name) || null,
+      };
+    }).concat(collPages.map((p) => ({
+      kind: 'collection', id: p.id, title: cTitle ? plainTitle(p, cTitle) : 'Untitled', handle: handleOf(p, cUid), pinnedOn: onOf(p, collProps),
+    })));
+    wrSortPinned(items);
+    return { items, notesProps, collProps, revisitProp: rvProp };
+  }
+  function wrSortPinned(items) {
+    items.sort((a, b) => (a.pinnedOn || '9999') < (b.pinnedOn || '9999') ? -1 : (a.pinnedOn || '9999') > (b.pinnedOn || '9999') ? 1 : 0);
+  }
+  async function wrRefreshPinned() {
+    const s = weeklyReviewState;
+    const base = s.base;
+    if (!base) return;
+    try {
+      const pinned = await wrLoadPinned(base.schema);
+      if (s.base !== base) return;
+      base.pinned = pinned;
+      if (currentRoute() === 'weekly-review' && !s.loading && s.data) wpinRepaint();
+    } catch (err) {
+      console.error('Pinned refresh failed', err);
+    }
+  }
+
   async function loadWeeklyReviewBase() {
     const schema = await resolveWeeklyReviewSchema();
     const [taskPages, projectPages, notePages, wrPages, tagTitleProp, tagPages, projPriorityProp] = await Promise.all([
@@ -15820,6 +15878,8 @@
         handle: uv ? formatUniqueId(uv.prefix, uv.number) : null,
         date: dateVal ? tdDateOnly(dateVal.start) : null,
         createdDate: tdDateOnly(p.created_time),
+        // Pinned P2 — local dates for the week-scoped Review list.
+        createdLocal: wrLocalDateOf(p.created_time), editedLocal: wrLocalDateOf(p.last_edited_time),
         types, tagIds, domainCode,
       };
     });
@@ -15840,8 +15900,11 @@
       if (dateVal && dateVal.start) wrByWeekEnding.set(tdDateOnly(dateVal.start), p);
     });
 
-    const revisit = await wrLoadRevisit(schema, projects);
-    return { schema, tasks, projects, projectById, notes, tagById, wrByWeekEnding, revisit };
+    const [revisit, pinned] = await Promise.all([
+      wrLoadRevisit(schema, projects),
+      wrLoadPinned(schema).catch((err) => { console.error('Pinned load failed', err); return null; }),
+    ]);
+    return { schema, tasks, projects, projectById, notes, tagById, wrByWeekEnding, revisit, pinned };
   }
 
   // --- §16 rich-text chunking (ported verbatim from the standalone's rtVal/
@@ -16310,7 +16373,7 @@
     paintWeeklyReview();
     wrLoadCalendar();
     // Revisit is live: a return visit re-reads it (a first load already did).
-    if (returning) wrRefreshRevisit();
+    if (returning) { wrRefreshRevisit(); wrRefreshPinned(); }
   }
 
   function wrRecompute() {
@@ -16624,7 +16687,8 @@
   // actually fetched (the Inbox panel's Status=Inbox notes only, see
   // loadWeeklyReviewBase — the Review panel's Active notes have none, and
   // silently render without a snippet line, same as always).
-  function wrNoteRowHtml(n) {
+  function wrNoteRowHtml(n, rowOpts) {
+    rowOpts = rowOpts || {};
     const meta = n.domainCode ? (DOMAIN_META.find((m) => m.code === n.domainCode) || NO_DOMAIN_META) : null;
     const domainChip = meta ? `<span class="wr-domain-chip" style="background:${meta.fill};color:${meta.text};">${escapeHtml(n.domainCode)}</span>` : '';
     const typeChips = n.types.slice(0, 4).map((t) => `<span class="wr-type-chip">${escapeHtml(t)}</span>`).join('');
@@ -16642,6 +16706,7 @@
       </div>
       <div class="wr-note-status">
         <select class="wr-note-status-select" data-wr-note-status data-wr-note-id="${escapeHtml(n.id)}" data-wr-note-prev="${escapeHtml((n.statusName || '').toUpperCase())}">${opts}</select>
+        ${rowOpts.pin ? `<button type="button" class="hrv-btn wr-rv-push wpin-btn" data-wpin-pin="${escapeHtml(n.id)}" title="Keep this close"${wpinState.busy.has(n.id) ? ' disabled' : ''}>${PIN_SVG}<span>Pin</span></button>` : ''}
         ${renderDeletePill(`wr-note:${n.id}`, true)}
       </div>
     </div>`;
@@ -16724,6 +16789,268 @@
   // Revisit is notes-only and live, so on a past week its tab is
   // disabled. Each tab shows 10 rows, then "Show all N" expands in place.
   const WR_A1_LIMIT = 10;
+  // ==========================================================================
+  // Pinned P2 — Review → Notes is week-scoped (Active notes created or
+  // edited in the viewed week, local Sun–Sat), with a "Pinned" group on
+  // top on the current week only. Rows: Unpin (P1's choices) · Revisit
+  // (R1's popover, Notes only). This week's rows carry a Pin button.
+  // ==========================================================================
+  const wpinState = { menuFor: null, rvFor: null, rvUnpin: false, rvMode: 'presets', rvPending: null, rvYear: null, busy: new Set() };
+  function wrPinnedItems(s) {
+    return (s.weekOffset === 0 && s.base && s.base.pinned) ? s.base.pinned.items : [];
+  }
+  function wrReviewWeekNotes(d, s) {
+    const pinnedIds = new Set(wrPinnedItems(s).map((p) => p.id));
+    const inWeek = (iso) => !!iso && iso >= d.weekStart && iso <= d.weekEnd;
+    return s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE'
+      && (inWeek(n.createdLocal) || inWeek(n.editedLocal))
+      && !pinnedIds.has(n.id));
+  }
+  function wrPinnedRowHtml(it) {
+    const busy = wpinState.busy.has(it.id);
+    const dis = busy ? ' disabled' : '';
+    const isNote = it.kind === 'note';
+    const menuOpen = wpinState.menuFor === it.id;
+    const rvOpen = wpinState.rvFor === it.id;
+    const p = weeklyReviewState.base.pinned;
+    let menu = '';
+    if (menuOpen) {
+      const closed = isNote && (it.statusName || '').toLowerCase() === 'closed';
+      const rows = [`<button type="button" class="rv-preset" role="menuitem" data-wpin-unpin="plain"><span>Unpin</span></button>`];
+      if (isNote && !closed) rows.push(`<button type="button" class="rv-preset" role="menuitem" data-wpin-unpin="close"><span>Unpin and close</span><span class="rv-hint">Closed</span></button>`);
+      if (isNote && p.revisitProp) rows.push(`<button type="button" class="rv-preset" role="menuitem" data-wpin-unpin="revisit"><span>Unpin and revisit later</span><span class="rv-hint">›</span></button>`);
+      menu = `<div class="tg-popover pin-pop wpin-pop" role="menu" aria-label="Unpin"><div class="rv-presets">${rows.join('')}</div></div>`;
+    }
+    const rvPop = rvOpen ? renderRevisitPopover(wpinState, 'wpr').replace('class="tg-popover rv-pop"', 'class="tg-popover rv-pop wpin-pop"') : '';
+    // "Unpin and revisit later" opens the Revisit popover on the Unpin button.
+    const unpinPop = menu || (rvOpen && wpinState.rvUnpin ? rvPop : '');
+    const revisitBtn = isNote && p.revisitProp
+      ? `<span class="tg-pop-wrap"><button type="button" class="hrv-btn wr-rv-push${rvOpen && !wpinState.rvUnpin ? ' on' : ''}" data-wpin-rv="${escapeHtml(it.id)}" aria-haspopup="dialog"${dis}>Revisit</button>${rvOpen && !wpinState.rvUnpin ? rvPop : ''}</span>`
+      : '';
+    const nav = isNote ? `note/${it.id}` : `collection/${it.id}`;
+    return `<div class="wr-note-row wr-pin-row${busy ? ' hrv-row--busy' : ''}">
+      <div class="wr-note-date wr-pin-age">${escapeHtml(pinAgeLabel(it.pinnedOn) || '—')}</div>
+      <div class="wr-note-content">
+        <div class="wr-note-title-line">${isNote ? '' : '<span class="wr-pin-kind">Collection</span>'}<span class="wr-note-title" data-pf-nav="${escapeHtml(nav)}">${escapeHtml(it.title || 'Untitled')}</span><span class="wr-note-handle">${it.handle ? escapeHtml(it.handle) : '—'}</span></div>
+        ${it.revisit && isNote ? `<div class="wr-pin-sub">${escapeHtml(revisitDates.confirmLine(it.revisit))}</div>` : ''}
+      </div>
+      <div class="wr-note-status wr-rv-actions">
+        <span class="tg-pop-wrap"><button type="button" class="hrv-btn wr-rv-push${menuOpen || (rvOpen && wpinState.rvUnpin) ? ' on' : ''}" data-wpin-menu="${escapeHtml(it.id)}" aria-haspopup="menu"${dis}>Unpin</button>${unpinPop}</span>
+        ${revisitBtn}
+      </div>
+    </div>`;
+  }
+  function wpinRepaint() {
+    const w = weeklyReviewState;
+    if (currentRoute() !== 'weekly-review' || w.loading || w.error || !w.data) return;
+    paintWeeklyReview();
+    const pop = dmnMain.querySelector('.wpin-pop');
+    if (!pop || !pop.parentElement) return;
+    const margin = 8;
+    pop.classList.remove('tg-popover--up');
+    pop.style.left = `${pop.parentElement.getBoundingClientRect().width - pop.getBoundingClientRect().width}px`;
+    let r = pop.getBoundingClientRect();
+    if (r.left < margin) pop.style.left = `${parseFloat(pop.style.left) + (margin - r.left)}px`;
+    r = pop.getBoundingClientRect();
+    if (r.bottom > window.innerHeight - margin && r.height + margin < pop.parentElement.getBoundingClientRect().top) pop.classList.add('tg-popover--up');
+  }
+  function wpinClosePops() { wpinState.menuFor = null; wpinState.rvFor = null; wpinState.rvUnpin = false; }
+  function wpinItem(id) {
+    const p = weeklyReviewState.base && weeklyReviewState.base.pinned;
+    return p ? p.items.find((it) => it.id === id) || null : null;
+  }
+  function wpinSetNoteStatus(id, name) {
+    const n = weeklyReviewState.base && weeklyReviewState.base.notes.find((x) => x.id === id);
+    if (n && name) n.statusName = name;
+  }
+
+  async function wpinPin(id) {
+    const s = weeklyReviewState;
+    const p = s.base && s.base.pinned;
+    const n = s.base && s.base.notes.find((x) => x.id === id);
+    if (!p || !n || !p.notesProps.pinnedProp || wpinState.busy.has(id) || wpinItem(id)) return;
+    const today = todayIsoLocal();
+    const already = p.items.length;
+    wpinState.busy.add(id);
+    wpinRepaint();
+    try {
+      await patchProperties(id, pinPatch(p.notesProps, true, today));
+      p.items.push({ kind: 'note', id, title: n.title, handle: n.handle, pinnedOn: today, revisit: null, statusName: n.statusName });
+      wrSortPinned(p.items);
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      wrRefreshPinned(); // picks up the note's Revisit date
+      showAppUndo(`Pinned${already >= PIN_SOFT_LIMIT ? ' · your Pinned list is getting full' : ''}`, async () => {
+        try {
+          await patchProperties(id, pinPatch(p.notesProps, false));
+          p.items = p.items.filter((it) => it.id !== id);
+          wpinRepaint();
+        } catch (err) {
+          console.error('Failed to undo Pin', err);
+          showAppUndo('Could not undo Pin — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('WR pin failed', err);
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      showAppUndo(err.message || 'Could not pin — try again.', null, 4000);
+    }
+  }
+
+  // mode 'plain' | 'close' | 'revisit' (with iso: one write that unpins and
+  // sets Revisit, made when Set is pressed so the row has its anchor).
+  async function wpinUnpin(id, mode, iso) {
+    const p = weeklyReviewState.base && weeklyReviewState.base.pinned;
+    const it = wpinItem(id);
+    if (!p || !it || wpinState.busy.has(id)) return;
+    const props = it.kind === 'note' ? p.notesProps : p.collProps;
+    const statusProp = weeklyReviewState.base.schema.notesStatusSchema && weeklyReviewState.base.schema.notesStatusSchema.name;
+    const closing = mode === 'close' && it.kind === 'note' && statusProp;
+    const revisiting = mode === 'revisit' && it.kind === 'note' && p.revisitProp && iso;
+    const prior = { ...it };
+    wpinState.busy.add(id);
+    wpinRepaint();
+    try {
+      const patch = pinPatch(props, false);
+      let closedName;
+      if (closing) {
+        closedName = await resolveOptionValue(CONFIG.DB.NOTES, statusProp, 'Closed');
+        Object.assign(patch, statusPropertyPatch(statusProp, closedName));
+      }
+      if (revisiting) Object.assign(patch, datePropertyPatch(p.revisitProp, iso));
+      await patchProperties(id, patch);
+      p.items = p.items.filter((x) => x.id !== id);
+      if (closing) wpinSetNoteStatus(id, closedName);
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      if (revisiting) wrRefreshRevisit();
+      let message = closing ? 'Unpinned and closed' : 'Unpinned';
+      if (revisiting) message = `Unpinned · ${revisitDates.isWeekStart(iso) ? `revisit week of ${formatDate(iso, { year: 'auto' })}` : `revisit ${formatDate(iso, { year: 'auto' })}`}`;
+      showAppUndo(message, async () => {
+        try {
+          const back = pinPatch(props, true, prior.pinnedOn || todayIsoLocal());
+          if (closing && prior.statusName) Object.assign(back, statusPropertyPatch(statusProp, prior.statusName));
+          if (revisiting) Object.assign(back, datePropertyPatch(p.revisitProp, prior.revisit || null));
+          await patchProperties(id, back);
+          if (closing) wpinSetNoteStatus(id, prior.statusName);
+          if (!wpinItem(id)) { p.items.push(prior); wrSortPinned(p.items); }
+          wpinRepaint();
+          if (revisiting) wrRefreshRevisit();
+        } catch (err) {
+          console.error('Failed to undo Unpin', err);
+          showAppUndo('Could not undo — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('WR unpin failed', err);
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      showAppUndo(err.message || 'Could not unpin — try again.', null, 4000);
+    }
+  }
+
+  // Revisit on a pinned note (stays pinned) — R1's one date write + Undo.
+  async function wpinSetRevisit(id, iso) {
+    const p = weeklyReviewState.base && weeklyReviewState.base.pinned;
+    const it = wpinItem(id);
+    if (!p || !it || !p.revisitProp || wpinState.busy.has(id)) return;
+    const prior = it.revisit || null;
+    wpinState.busy.add(id);
+    wpinRepaint();
+    try {
+      await patchProperties(id, datePropertyPatch(p.revisitProp, iso));
+      it.revisit = iso;
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      wrRefreshRevisit();
+      showAppUndo(`Revisit set · ${revisitDates.label(iso).replace(/^Week of/, 'week of')}`, async () => {
+        try {
+          await patchProperties(id, datePropertyPatch(p.revisitProp, prior));
+          const cur = wpinItem(id);
+          if (cur) cur.revisit = prior;
+          wpinRepaint();
+          wrRefreshRevisit();
+        } catch (err) {
+          console.error('Failed to undo Revisit', err);
+          showAppUndo('Could not undo Revisit — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('WR revisit failed', err);
+      wpinState.busy.delete(id);
+      wpinRepaint();
+      showAppUndo(err.message || 'Could not set Revisit — try again.', null, 4000);
+    }
+  }
+
+  framedRoot.addEventListener('click', (e) => {
+    if (currentRoute() !== 'weekly-review') return;
+    const st = wpinState;
+    const el = e.target.closest('[data-wpin-pin], [data-wpin-menu], [data-wpin-unpin], [data-wpin-rv], [data-wpr-pick], [data-wpr-mode], [data-wpr-back], [data-wpr-year], [data-wpr-set]');
+    if (el) {
+      e.stopPropagation();
+      if (el.disabled) return;
+      if (el.matches('[data-wpin-pin]')) { wpinClosePops(); wpinPin(el.dataset.wpinPin); return; }
+      if (el.matches('[data-wpin-menu]')) {
+        const id = el.dataset.wpinMenu;
+        const open = st.menuFor === id || (st.rvFor === id && st.rvUnpin);
+        wpinClosePops();
+        if (!open) st.menuFor = id;
+        wpinRepaint();
+        return;
+      }
+      if (el.matches('[data-wpin-unpin]')) {
+        const id = st.menuFor;
+        const mode = el.dataset.wpinUnpin;
+        wpinClosePops();
+        if (!id) return;
+        if (mode === 'revisit') {
+          Object.assign(st, { rvFor: id, rvUnpin: true, rvMode: 'presets', rvPending: null, rvYear: null });
+          wpinRepaint();
+          return;
+        }
+        wpinUnpin(id, mode);
+        return;
+      }
+      if (el.matches('[data-wpin-rv]')) {
+        const id = el.dataset.wpinRv;
+        const open = st.rvFor === id && !st.rvUnpin;
+        wpinClosePops();
+        if (!open) Object.assign(st, { rvFor: id, rvUnpin: false, rvMode: 'presets', rvPending: null, rvYear: null });
+        wpinRepaint();
+        return;
+      }
+      if (!st.rvFor) return;
+      if (el.matches('[data-wpr-pick]')) st.rvPending = el.dataset.wprPick;
+      else if (el.matches('[data-wpr-mode]')) { st.rvMode = el.dataset.wprMode; st.rvPending = null; }
+      else if (el.matches('[data-wpr-back]')) { st.rvMode = 'presets'; st.rvPending = null; }
+      else if (el.matches('[data-wpr-year]')) st.rvYear = Number(el.dataset.wprYear);
+      else if (el.matches('[data-wpr-set]')) {
+        const id = st.rvFor;
+        const iso = st.rvPending;
+        const unpin = st.rvUnpin;
+        if (!iso) return;
+        wpinClosePops();
+        if (unpin) wpinUnpin(id, 'revisit', iso); else wpinSetRevisit(id, iso);
+        return;
+      }
+      wpinRepaint();
+      return;
+    }
+    if ((st.menuFor || st.rvFor) && !e.target.closest('.wpin-pop')) { wpinClosePops(); wpinRepaint(); }
+  });
+  framedRoot.addEventListener('change', (e) => {
+    if (currentRoute() !== 'weekly-review' || !e.target.matches('[data-wpr-date-input]')) return;
+    wpinState.rvPending = e.target.value || null;
+    wpinRepaint();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || currentRoute() !== 'weekly-review' || !(wpinState.menuFor || wpinState.rvFor)) return;
+    wpinClosePops();
+    wpinRepaint();
+  });
+
   function wrA1Items(d, s, tab) {
     // -> { rows: [{ html, group? }], empty: html }
     if (tab === 'inbox') {
@@ -16737,8 +17064,18 @@
     }
     if (tab === 'review') {
       if (s.reviewTrack === 'notes') {
-        const list = s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE');
-        return { rows: list.map((n) => ({ html: wrNoteRowHtml(n) })), empty: 'No active notes.' };
+        // Pinned P2 — this week's Active notes (created or edited in the
+        // viewed week); on the current week, pinned ones live in the
+        // Pinned group above instead, never twice.
+        const live = s.weekOffset === 0;
+        const list = wrReviewWeekNotes(d, s);
+        const pinned = wrPinnedItems(s);
+        const group = pinned.length ? 'This week' : undefined;
+        return {
+          top: pinned.length ? `<div class="wr-attn-group">Pinned</div>${pinned.map(wrPinnedRowHtml).join('')}` : '',
+          rows: list.map((n) => ({ group, html: wrNoteRowHtml(n, { pin: live && !!(s.base.pinned && s.base.pinned.notesProps.pinnedProp) }) })),
+          empty: pinned.length ? '' : 'No notes from this week.',
+        };
       }
       return { rows: d.completedInWindow.map((t) => ({ html: wrTaskRowHtml(t, { done: true }) })), empty: 'Nothing marked complete this week yet.' };
     }
@@ -16750,7 +17087,7 @@
   function wrA1Count(d, s, tab) {
     if (tab === 'inbox') return s.inboxTrack === 'notes' ? d.notesToFile.length : d.overdue.length + d.dueThisWeek.length;
     if (tab === 'review') return s.reviewTrack === 'notes'
-      ? s.base.notes.filter((n) => (n.statusName || '').toUpperCase() === 'ACTIVE').length
+      ? wrReviewWeekNotes(d, s).length
       : d.completedInWindow.length;
     const rv = s.base.revisit;
     return rv ? homeRvDue(rv, todayIsoLocal()).length : 0;
@@ -16760,7 +17097,7 @@
   function wrA1Tab(d, s) {
     if (s.act1Tab) return s.act1Tab;
     const live = s.weekOffset === 0;
-    return ['inbox', 'review', 'revisit'].find((t) => (t !== 'revisit' || live) && wrA1Count(d, s, t) > 0) || 'inbox';
+    return ['inbox', 'review', 'revisit'].find((t) => (t !== 'revisit' || live) && (wrA1Count(d, s, t) > 0 || (t === 'review' && s.reviewTrack === 'notes' && wrPinnedItems(s).length > 0))) || 'inbox';
   }
   function wrRenderAct1Panel(d, s) {
     const live = s.weekOffset === 0;
@@ -16768,7 +17105,8 @@
     const labels = { inbox: 'Inbox', review: 'Review', revisit: 'Revisit' };
     const switchHtml = ['inbox', 'review', 'revisit'].map((t) => {
       const off = t === 'revisit' && !live;
-      return `<button type="button" class="wr-seg wr-a1-seg${t === tab ? ' active' : ''}" data-wr-a1-tab="${t}" aria-pressed="${t === tab}"${off ? ' disabled title="Live — view the current week"' : ''}>${labels[t]} <span class="wr-a1-count">${wrA1Count(d, s, t)}</span></button>`;
+      const pinnedN = t === 'review' && s.reviewTrack === 'notes' ? wrPinnedItems(s).length : 0;
+      return `<button type="button" class="wr-seg wr-a1-seg${t === tab ? ' active' : ''}" data-wr-a1-tab="${t}" aria-pressed="${t === tab}"${off ? ' disabled title="Live — view the current week"' : ''}>${labels[t]} <span class="wr-a1-count">${wrA1Count(d, s, t)}${pinnedN ? ` · ${pinnedN} pinned` : ''}</span></button>`;
     }).join('');
     let body;
     if (tab === 'revisit' && !live) {
@@ -16776,7 +17114,7 @@
     } else {
       const track = tab === 'inbox' ? s.inboxTrack : tab === 'review' ? s.reviewTrack : 'notes';
       const key = `${tab}:${track}`;
-      const { rows, empty } = wrA1Items(d, s, tab);
+      const { rows, empty, top } = wrA1Items(d, s, tab);
       const shown = s.act1Expanded[key] ? rows : rows.slice(0, WR_A1_LIMIT);
       let lastGroup = null;
       const rowsHtml = shown.map((r) => {
@@ -16795,7 +17133,7 @@
         extra = nextCount ? `<div class="hrv-later">${HRV_CAL_SVG}<span>${nextCount} coming back next week</span></div>` : '';
       }
       const toggle = tab === 'revisit' ? '<div class="wr-rv-sub">came back, still waiting</div>' : '';
-      body = `${toggle}<div class="wr-a1-rows${tab === 'revisit' ? ' wr-rv-sec' : ''}">${rowsHtml || `<div class="dmn-empty">${escapeHtml(empty)}</div>`}</div>${more}${extra}`;
+      body = `${toggle}<div class="wr-a1-rows${tab === 'revisit' ? ' wr-rv-sec' : ''}">${top || ''}${rowsHtml || (empty ? `<div class="dmn-empty">${escapeHtml(empty)}</div>` : '')}</div>${more}${extra}`;
     }
     return `<div class="wr-sec wr-a1" id="wr-act1-panel" data-wr-a1="${tab}">
       ${wrRenderA1Track(tab, s)}
