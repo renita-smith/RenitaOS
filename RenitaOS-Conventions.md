@@ -391,7 +391,7 @@ Shipped as a **hybrid single screen**, not three tabs:
 
 ## Shared app chrome — one implementation, every screen
 
-The **nav rail**, the **RenitaOS wordmark + version stamp**, and the **Capture affordance** are a **single shared component** rendered by both the dashboards and the `.shell` screens — never duplicated per layout. (Duplication caused drift: mismatched rail height, differing Capture buttons.) Capture's simplified nav is the **same rail component fed a reduced item set**. The Capture button is **one treatment app-wide** — the filled dark-olive **"+ Capture"** pill. This shared *chrome* is distinct from the profile `.shell` **grid** that dashboards are exempt from (Addendum 2 Scope): dashboards skip the grid but still use the chrome.
+The **nav rail**, the **RenitaOS wordmark + version stamp**, and the **Capture affordance** are a **single shared component** rendered by both the dashboards and the `.shell` screens — never duplicated per layout. (Duplication caused drift: mismatched rail height, differing Capture buttons.) Capture's simplified nav is the **same rail component fed a reduced item set**. The Capture button is **one treatment app-wide** — the filled dark-olive **"+ Capture"** pill. *Amended Dec 2026 (Addendum 18):* on the **Inbox only**, that header slot reads **+ New Note / + New Task** (quick-create), and Capture is also a nav item in the rail and bottom bar on every screen. This shared *chrome* is distinct from the profile `.shell` **grid** that dashboards are exempt from (Addendum 2 Scope): dashboards skip the grid but still use the chrome.
 
 ## Framed panel — vertical behavior (new; complements the max-width rule)
 
@@ -399,12 +399,12 @@ The cream panel **grows to fit its content on every screen**: min-height = viewp
 
 ## Inbox — open-bin view
 
-- The bin header (**name · count · Select**) sits on **one row**; the Select control is beside the bin name.
+- The bin header (**name · count · Select**) sits on **one row**; the Select control is beside the bin name. *Amended Dec 2026 (Addendum 18):* in Select mode a card tap toggles it, selected cards are ringed, and **Select all · Deselect all** sit beside "N selected"; at 0 selected the bulk actions answer with a hint and write nothing.
 - That header **+ its divider is a sticky header**: cards scroll **under** the divider while the bin identity and Select stay pinned to the top.
 - **Tight gap** between the bin header and the first card.
 - **Bulk-select actions** sit **near the Select/Done button at the top**, sized like it but a different color — not in a bottom bar. *Amended Dec 2026 (Addendum 16):* **Notes: Project · Tag · Status · Delete; Tasks: Project · Status · Delete** — Project files every selected record.
 - The redundant top-right **"N to Sort" is removed**; the **"N waiting"** subtitle is the single count.
-- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 16):* the Notes status column is no longer empty — it holds the card's **File** button (Tasks: below the status control). *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
+- **Row layout — shipped (Inbox/Weekly Review Retrofit, July 31 2026)**, Addendum 6's **action** row pattern: a fixed-width date-left spine, then the content cluster (title + mono handle inline, a one-line muted/ellipsized body snippet, then pills), then a wider right-aligned status column (Tasks only — Notes have no per-card status control, Refresh is how a note leaves Inbox, so their row's status column stays empty rather than showing a redundant "Inbox" everywhere). *Amended Dec 2026 (Addendum 16):* the Notes status column is no longer empty — it holds the card's **File** button (Tasks: below the status control). *Amended Dec 2026 (Addendum 18, D3):* Tasks lose their status control too — both columns hold only **File**, and a task's status is chosen in its File panel. *Amended Dec 2026 (Addendum 15):* in a Notes bin's **Review** mode, **File & Next** is a second way a note leaves Inbox — the same Status write as Refresh, one note at a time. See Addendum 6 for the full spec and the per-surface palette split.
 
 ## Typography — enforced app-wide
 
@@ -478,7 +478,7 @@ Silent, read-only, via the same `GET {PROXY}/calendar/events` Today's right rail
 
 ## Rail set — supersedes every earlier list
 
-**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4.
+**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4. *Amended Dec 2026 (Addendum 18):* **Capture** is appended to both — desktop rail Home · Today · Inbox · Find · Weekly Review · Capture; mobile bar Home · Today · Inbox · Find · Capture.
 
 ## Layout — single-column, same trade as Weekly Review
 
@@ -810,12 +810,12 @@ Filing a record links it to a project **and** takes it out of the Inbox, in one 
 
 ## File on a card
 - Every List card (Notes and Tasks) has a **File** button at the **right end of the card**, in the status column, lined up on the same right edge on every card. Hidden in Select mode. On mobile it sits in the card's pill flow.
-- **Look:** square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
+- **Look:** *(amended Dec 2026, Addendum 18: ready = filled dark olive, not ready = outlined lighter olive)* square (`--radius-sm`), folder-arrow icon + "File", filled. **The fill shows readiness** — dark olive (`--text`) when the card would clear on Refresh, light sage-olive (`#8E9979`) when it wouldn't (Notes: Type + Tag; Tasks: Project + Due). It replaces the old corner check. File works either way — readiness is only a signal.
 - Filing slides the card out; the bin count and rail count drop; an emptied bin falls back to the bins view, and Undo reopens it with the card back in its place.
 - **Review mode** keeps **File & Next** (the Refresh status write, not a project filing — Addendum 15) in the same square dark-olive style, light when the note isn't ready; Delete beside it is the same height. *(Superseded Dec 20 2026: Review uses the List card's File button and the File panel — Addendum 17.)*
 
 ## The project picker (one picker, every File entry point)
-- *(Notes now file through the File panel — Home · Domain · Revisit — Addendum 17; tasks keep this picker.)*
+- *(Notes now file through the File panel — Home · Domain · Revisit — Addendum 17; tasks keep this picker, which gains a **Status** row and **Keep current project** — Addendum 18, D3.)*
 - `renderProjectPicker({ anchorEl, sourceDomainId, onPick, onClose })`. **Desktop (≥ 768px):** a popover anchored under the button; it always opens downward and scrolls itself into view (the view adds bottom room while it's open). **Mobile:** a bottom sheet via `openSheet` (below).
 - Lists open projects only — **Status ≠ Done and not Archived** — grouped by Domain with domain chips and status; typing filters with the same match ranking as Find.
 - **Recent** (top, up to 3): the last projects written through the shared relation helpers anywhere in the app (`localStorage` `renitaos.recentProjects`, 10 kept, newest first); with no history, the most recently edited projects. Capture-time links don't feed it (Capture is sealed).
@@ -885,3 +885,64 @@ Amends Addendum 4. In Act 1, the **Revisit** tab of the Act 1 switcher (Addendum
 - Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. With nothing due the tab shows "Nothing waiting." (plus that line if any). First 10 rows + "Show all N".
 - **Revisit data is re-read on every visit** (`wrLoadRevisit`), while the rest of WR's data still loads once per session. Typed reflection drafts survive the repaint.
 
+# Addendum 18 — Polish Batch D: Inbox (Dec 2026)
+
+*From the Polish Batch D (Inbox) brief. Built one slice per PR, each merged and verified live before the next (all live-verified Dec 20–21 2026): **D1** domainless-project rows open the project (#134), **D2** deselect in Select mode (#136), **D3** task status set in the File panel (#137, follow-up #138), **D4** quick-create (#139) with the Dream day-merge (#140) and the shortcut grammar in three slices (#141–#143). No schema change. Where this addendum and the brief disagree, this addendum wins.*
+
+## Projects needing a Domain — rows open the project (D1)
+- The **whole row navigates** to the project profile (the dense-row convention); hover, focus ring, and Enter/Space match other navigable rows.
+- **"+ Domain"** keeps its own hit area: it and its picker are excluded from row navigation (the same pattern as the card checkbox and File).
+- **Back** returns to the same Inbox place. The A4 return state (Addendum 14) now covers the bins view too, not only an open bin.
+
+## Select mode — tap to deselect (D2; amends Addendum 3 "Inbox — open-bin view" and Addendum 16)
+- In Select mode, a tap **anywhere on a card** toggles it, so tapping a selected card deselects it. Chips, their popovers and the open caret keep their own behavior. Outside Select mode a card tap never selects.
+- Selected cards carry a **dark olive ring**.
+- **Select all · Deselect all** are text links beside "N selected", scoped to the **open bin**. Select all shows until every card is selected; Deselect all shows whenever one or more is (Nita's call), so part-way both show.
+- **At 0 selected** the bulk actions stay visible and enabled (no disabled buttons). They answer "Select at least one" and write nothing; Select mode stays on and Done exits.
+
+## Task status lives in the File panel (D3; amends Addendum 3 and Addendum 16)
+- **Inbox task cards have no status control** (no pill, no ghost). The right column holds only **File** (plus the › caret). Bulk Status in the Select row is unchanged.
+- The task **File panel** (the project picker) gains a **Status** row: **Not Started** (default) · In Progress · Paused. The status chosen is the one the task leaves the Inbox with, in the same one tap. Write order stays relation first, then Status through `resolveOptionValue`. Undo bar: "Filed to dWELL 2027 · Not Started · Undo".
+- **Keep current project** is the first option when the task already has a project (e.g. its domain's Inbox/Admin catch-all). Keep plus a status is a **status-only filing**: no relation write, the card leaves, Undo puts Status Inbox back. Hidden while searching and for a task with no project.
+- Bulk File has no Status row; the notes File panel (Addendum 17) is unchanged.
+
+## File button — ready = filled, not ready = outlined (#138; amends Addendum 16 "File on a card")
+- **Ready** (note: Type + Tag; task: Project + Due) → filled dark olive `#2A3408`, cream text, hover `#3A4410`.
+- **Not ready** → outlined: 1px `#8E9979` border, lighter olive text, transparent fill, hover `#F1F0E4`.
+- Both carry a 1px border so they're the same size; Review's File matches Delete's height. One shared button: Inbox note and task cards and Review.
+
+## Quick-create — + New Note / + New Task (D4)
+- **Header button:** on the Inbox only, the header's Capture slot follows the Notes/Tasks track and reads **+ New Note** or **+ New Task**, at Capture's size and fill. **Named exception** to "the Capture button is one treatment app-wide" (Addendum 3).
+- **Capture moves into the nav** so it's never lost on the Inbox: a **Capture** item in the desktop rail and the mobile bottom bar on every screen (amends Addendum 5's rail set). It's added from `index.html`; `js/navRail.js` and `css/nav-rail.css` are untouched, so Capture stays sealed.
+- **The panel:** a centered **480px panel over a scrim** on desktop, an `openSheet` bottom sheet on mobile (Addendum 16). Esc or a scrim tap cancels; the title is focused on open.
+  - **New Note:** Title (optional) · Type chips (schema order) · the six Domain chips · Home (Project · Collection, the File panel's switch and list, no None; tapping the chosen row clears it; inline Create) · Body (4 lines growing to 8; each line a paragraph block) · Tags · People · Revisit presets.
+  - **New Task:** Title (required) · Project, or a Domain that sends it to that domain's Inbox/Admin · Due date · Priority · People.
+- **Save follows the filing rule** (Addendum 16/17), and the Save button's label says in advance where the record goes ("File to X" / "Add to X" / "Add to Inbox"; "Add a title" while a task has none):
+  - A note with a Project or Collection, or a Domain plus a Revisit → **Active**, "Note filed to X".
+  - A task with a real project → **Not Started**, "Task added to X".
+  - Anything else → **Inbox**, in its bin, counts updated, "Added to Inbox".
+  - Every toast has **Undo**, which archives the new record.
+- **One create call** with every property. Notes get Date = today and no icon; tasks get their icon from the shared create helper. **Auto-title** uses the Capture cascade (Backend §11): `{PREFIX} | first five words…`, Dream `DRM | MMDDYY`, a typed title keeps its Type prefix (not doubled), untyped = snippet.
+- **Open full ↗** saves, then opens Compose (note) or the Task profile.
+- A failed save keeps the panel open with the error; nothing is created.
+
+## Dream day-merge in the panel (Backend §12)
+- A note whose Type includes **Dream** first looks for today's Dream (same Dream option, same local Date, not archived). Found → it's **appended to**, never duplicated: a real Notion `divider` block, then the body paragraphs, in Capture's block shape.
+- The panel's Project / Collection / Domain / Tags / People are **added** (read-modify-write, no removals, no duplicates); a select Domain is filled only when empty. Revisit is written only if the note has none. Status is left alone unless a home was chosen (→ Active). The title never changes and a typed title is ignored, as in Capture.
+- Toast "Added to {Mon D} Dream · Undo". **Undo** archives only the appended blocks, removes only the relations it added and restores a Revisit/Status it set — it **never archives the existing note**. A part-way failure rolls back what landed.
+
+## Shortcut grammar — `js/grammar.js`
+The app-side twin of Capture's grammar, in one shared module (`window.RenitaGrammar`, a classic script loaded after `js/navRail.js`). Capture keeps its own (`js/parse.js`), sealed; the rules are **reimplemented from it, not imported**.
+- **Rules:**
+  - `/type` — exact Type names only (multi-word included); an unknown `/word` stays plain text. Notes can take several.
+  - `#tag` and `@person` — lookup with near-match and create-on-confirm. **`@person` removes only the "@"**; the name stays in the sentence, as in Capture.
+  - `%domain` — one of the six codes, never created.
+  - `!project` — open projects (no Inbox/Admin catch-alls); sets the Home (Note) or Project (Task); a later one replaces an earlier one.
+- **Where:** New Note Title + Body (all five); New Task Title (`!project` only).
+- **Token boundary:** a symbol counts only at the start of the text or after whitespace ("Great!" is prose). A token ends at whitespace or `. , ; : ! ?`. Multi-word values follow Capture: the longest exact known name wins; a typed run that still starts a known name stays one token; an unknown value stops at its first word (so "!Alpha lanch" reads as "!Alpha").
+- **Coloring:** Capture's highlighter (Addendum 12) — **green `#D9E5BA`** recognized, **amber `#F4DDAE`** near-miss / will be created / invalid domain — via a backdrop under the field. For an `<input>`, the backdrop's geometry comes from its border widths (Chromium's `clientLeft`/`clientWidth` on inputs already exclude padding).
+- **Suggestion strip** under the field while typing (Capture's strip): up to 6, starts-with then contains; ↑/↓ + Enter or a tap picks, setting the full name; focus stays in the field. Esc closes the strip first, then the panel.
+- **Committing:** a token commits when the caret leaves it (space, punctuation, line break, a tap elsewhere, leaving the field, or Save). `#Prayer` + space waits while a longer "Prayer Team" is possible. A committed token becomes a **chip in its field** (green; amber "new" for one to be created) and leaves the text — plus one following space, or its whole line if it stood alone. × on a chip removes it.
+- **Amber rows** under the field: "Did you mean #Youth?" (Use · New instead) first, else "No tag called “X”." with **Create #X**; `%` offers the six codes. Create only marks the chip **new**: the Tag / Person is created on **Save** (`pfeCreateAndLink`), a new project through the picker's create (Not Started, the picked Domain; the Domain chips stay, "for the new project"). Cancelling creates nothing. Undoing the note does **not** archive a record created on its Save.
+- **Unresolved** amber tokens are saved as plain text; nothing unconfirmed is created. Doubled spaces and spaces before punctuation left by removed tokens are collapsed, as Capture does.
+- The type and relation fields keep working by hand: every shortcut has a button or list beside it.
