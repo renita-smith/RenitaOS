@@ -162,6 +162,7 @@
     tag: (names) => makeRule({ symbol: '#', field: 'tag', noun: 'tag', kind: 'lookup', names }),
     person: (names) => makeRule({ symbol: '@', field: 'person', noun: 'person', kind: 'lookup', keepValue: true, names }),
     domain: (names) => makeRule({ symbol: '%', field: 'domain', noun: 'domain', kind: 'fixed', names }),
+    project: (names) => makeRule({ symbol: '!', field: 'project', noun: 'project', kind: 'lookup', names }),
   };
 
   // Classifies one token. ctx: { caret, final, confirmed:Set, declined:Set }

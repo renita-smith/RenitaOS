@@ -2873,6 +2873,7 @@
   .gm-chip em { font-style: normal; font-weight: 500; font-size: 11px; opacity: .75; }
   .gm-chip span { font-size: 14px; line-height: 1; opacity: .6; }
   .gm-chip:hover span { opacity: 1; }
+  .qc-homesel { margin: 0 0 8px; }
   .fp.pp--sheet { padding: 0; display: flex; flex-direction: column; }
   .fp.pp--sheet .fp-scroll { padding: 0 14px 6px; }
   .fp.pp--sheet .fp-foot { padding: 10px 14px 14px; }
@@ -2941,7 +2942,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-20-d4-grammar2';
+  const BUILD_STAMP = '2026-12-21-d4-project';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -7913,7 +7914,8 @@
     root.setAttribute('aria-label', isNote ? 'New note' : 'New task');
     const homeSec = `
       <div class="fp-sec qc-home">
-        <div class="fp-label">${isNote ? 'Home' : 'Project'} <span class="fp-opt">optional</span></div>
+        <div class="fp-label">${isNote ? 'Home' : 'Project'} <span class="fp-opt">optional · or type !project</span></div>
+        <div class="qc-homesel" hidden></div>
         ${isNote ? `<div class="fp-seg" role="group" aria-label="Home">
           <button type="button" data-qc-home="project">Project</button>
           <button type="button" data-qc-home="collection">Collection</button>
@@ -7951,6 +7953,7 @@
     const bodyEl = root.querySelector('[data-qc-body]');
     const input = root.querySelector('.pp-input');
     const listEl = root.querySelector('.fp-list');
+    const homeSelEl = root.querySelector('.qc-homesel');
     const typeEl = root.querySelector('.qc-type');
     const domainEl = root.querySelector('.qc-domain');
     const revisitEl = root.querySelector('.qc-revisit');
@@ -7991,6 +7994,7 @@
     function paintList() {
       const list = state.lists[state.home];
       const noun = state.home === 'project' ? 'projects' : 'collections';
+      paintHomeSel();
       if (state.creating) { listEl.innerHTML = '<div class="pp-note">Creating…</div>'; return; }
       if (state.error) { listEl.innerHTML = `<div class="pp-note pp-note--error">${escapeHtml(state.error)}</div>`; return; }
       if (!list) { listEl.innerHTML = `<div class="pp-note">Loading ${noun}…</div>`; return; }
@@ -7998,6 +8002,13 @@
       pickable = rows.filter((r) => r.kind === 'project' || r.kind === 'item' || r.kind === 'create');
       if (state.highlight >= pickable.length) state.highlight = Math.max(0, pickable.length - 1);
       listEl.innerHTML = rows.map(rowHtml).join('');
+    }
+    // The chosen home as a chip above the list (green; amber "new" for a
+    // !project that's created on Save). × clears it.
+    function paintHomeSel() {
+      const it = homeItem();
+      homeSelEl.hidden = !it;
+      homeSelEl.innerHTML = it ? `<div class="gm-chips"><button type="button" class="gm-chip gm-chip--${it.isNew ? 'new' : 'ok'}" data-qc-home-clear aria-label="Remove ${escapeHtml(it.name)}">${state.home === 'project' ? '!' : ''}${escapeHtml(it.name)}${it.isNew ? ' <em>new</em>' : ''}<span aria-hidden="true">×</span></button></div>` : '';
     }
     function paintSeg() {
       root.querySelectorAll('[data-qc-home]').forEach((b) => b.classList.toggle('on', b.dataset.qcHome === state.home));
@@ -8015,7 +8026,7 @@
     }
     function paintDomain() {
       const p = state.home === 'project' ? state.selected.project : null;
-      if (p) {
+      if (p && !p.isNew) {
         const meta = domainMetaById(p.domainId);
         domainEl.innerHTML = `<div class="fp-label">Domain</div><div class="fp-hint">${meta
           ? `${pickerDomainChipHtml(meta.code)} <span>from the project</span>`
@@ -8027,7 +8038,8 @@
         return `<button type="button" class="fp-dchip${on ? ' on' : ''}" data-qc-domain="${d.pageId}" style="background:${d.fill};color:${d.text};" aria-pressed="${!!on}">${escapeHtml(d.code)}</button>`;
       }).join('');
       const hint = !isNote && state.domainId ? `<div class="fp-hint" style="margin-top:8px;"><span>Goes to ${escapeHtml(domainMetaById(state.domainId).code)} · Inbox/Admin</span></div>` : '';
-      domainEl.innerHTML = `<div class="fp-label">Domain <span class="fp-opt">${isNote ? 'optional' : 'or pick a domain'}</span></div><div class="fp-dchips">${chips}</div>${hint}`;
+      const opt = p ? 'for the new project' : (isNote ? 'optional' : 'or pick a domain');
+      domainEl.innerHTML = `<div class="fp-label">Domain <span class="fp-opt">${opt}</span></div><div class="fp-dchips">${chips}</div>${p ? '' : hint}`;
     }
     function paintRevisit() {
       if (!revisitEl) return;
@@ -8366,13 +8378,22 @@
     async function save(openFull) {
       if (!canSave()) return;
       if (grammar) grammar.commitAll();
-      const pl = plan();
+      let pl = plan();
       state.saving = true;
       state.saveError = null;
       paintFoot();
       let page;
       let merged = null;
       try {
+        // A !project that doesn't exist yet is created now (Status Not
+        // Started, the picked Domain), as the picker's Create does.
+        const np = state.selected.project;
+        if (np && np.isNew && (state.home === 'project' || !isNote)) {
+          const created = await pickerCreateProject(np.name, state.domainId || null, state.lists.project);
+          state.lists.project = projectPickerCache ? projectPickerCache.list : [...(state.lists.project || []), created];
+          state.selected.project = created;
+          pl = plan();
+        }
         const dreamOption = isNote ? state.types.find((n) => typeBaseName(n) === 'Dream') : null;
         if (dreamOption) merged = await mergeIntoDayDream(pl, dreamOption);
         if (merged) page = { id: merged.id };
@@ -8443,21 +8464,39 @@
     // strip while typing, green = recognized (a chip in its field), amber =
     // unknown ("Did you mean…?" first, "Create …" on confirm). %domain only
     // ever matches one of the six.
+    // Slice 3 adds !project, in both panels: it sets the Home (Note) or
+    // Project (Task); an unknown one is created on Save, as the picker's
+    // Create does.
     const poolNames = (dbId) => (pfeLookupPool(dbId) || []).map((e) => e.name);
     function addRelChip(list, dbId, value, isNew) {
       if (list.some((x) => x.name.toLowerCase() === value.toLowerCase())) return list;
       const hit = isNew ? null : (pfeLookupPool(dbId) || []).find((e) => e.name.toLowerCase() === value.toLowerCase());
       return [...list, hit ? { id: hit.id, name: hit.name, isNew: false } : { id: null, name: value, isNew: true }];
     }
+    // !project (both panels): picks that project as the home, or an amber
+    // "new" one that Save creates. Inbox/Admin catch-alls aren't names here.
+    const projectNames = () => (state.lists.project || []).filter((p) => !p.isCatchAll).map((p) => p.name);
+    function pickProjectToken(tok) {
+      const hit = tok.isNew ? null : (state.lists.project || []).find((p) => !p.isCatchAll && p.name.toLowerCase() === tok.value.toLowerCase());
+      state.home = 'project';
+      state.selected.project = hit || { id: null, name: tok.value, isNew: true };
+      if (isNote) state.selected.collection = null;
+      state.query = ''; input.value = ''; state.highlight = 0; state.error = null;
+      paintSeg(); paintList(); paintDomain(); paintFoot();
+    }
     const RG = window.RenitaGrammar;
-    const grammar = isNote && RG
-      ? RG.bind([titleEl, bodyEl], [
-        RG.rules.type(typeOptions.map(typeBaseName)),
-        RG.rules.tag(() => poolNames(CONFIG.DB.TAGS)),
-        RG.rules.person(() => poolNames(CONFIG.DB.PEOPLE)),
-        RG.rules.domain(DOMAIN_META.map((d) => d.code)),
-      ], (tok) => {
-        if (tok.field === 'type') {
+    const grammarRules = !RG ? [] : isNote ? [
+      RG.rules.type(typeOptions.map(typeBaseName)),
+      RG.rules.tag(() => poolNames(CONFIG.DB.TAGS)),
+      RG.rules.person(() => poolNames(CONFIG.DB.PEOPLE)),
+      RG.rules.domain(DOMAIN_META.map((d) => d.code)),
+      RG.rules.project(projectNames),
+    ] : [RG.rules.project(projectNames)];
+    const grammar = RG
+      ? RG.bind(isNote ? [titleEl, bodyEl] : [titleEl], grammarRules, (tok) => {
+        if (tok.field === 'project') {
+          pickProjectToken(tok);
+        } else if (tok.field === 'type') {
           const opt = typeOptions.find((n) => typeBaseName(n).toLowerCase() === tok.value.toLowerCase());
           if (opt && !state.types.includes(opt)) state.types = typeOptions.filter((n) => n === opt || state.types.includes(n));
           paintType();
@@ -8474,12 +8513,14 @@
       })
       : null;
     if (grammar) {
-      [CONFIG.DB.TAGS, CONFIG.DB.PEOPLE].forEach((dbId) => {
+      getProjectPickerProjects().then(() => { if (!state.closed) grammar.refresh(); }).catch(() => {});
+      if (isNote) [CONFIG.DB.TAGS, CONFIG.DB.PEOPLE].forEach((dbId) => {
         ensurePfeLookupLoaded(dbId).then(() => { if (!state.closed) grammar.refresh(); })
           .catch((err) => console.error('Shortcut names failed to load', err));
       });
     }
     titleEl.addEventListener('input', () => { if (!isNote) paintFoot(); });
+    titleEl.addEventListener('gm-change', () => { if (!isNote) paintFoot(); });
     if (bodyEl) {
       const grow = () => {
         bodyEl.style.height = 'auto';
@@ -8552,6 +8593,11 @@
         paintPeople();
         const qi = peopleEl.querySelector('[data-qc-people-q]');
         if (qi) qi.focus({ preventScroll: true });
+        return;
+      }
+      if (t.closest('[data-qc-home-clear]')) {
+        state.selected[state.home] = null;
+        paintList(); paintDomain(); paintFoot();
         return;
       }
       const relRm = t.closest('[data-qc-rel-remove]');
