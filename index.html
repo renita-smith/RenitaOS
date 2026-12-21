@@ -2794,7 +2794,8 @@
   .ov-axis { font: 11px 'IBM Plex Sans', sans-serif; fill: oklch(0.55 0.012 75); }
   .ov-axis--sub { font-size: 10px; }
   .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
-  .ov-cmp-bar { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .ov-cmp-tick { stroke: #2A3408; stroke-opacity: .45; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .ov-today { stroke: #2A3408; stroke-opacity: .22; stroke-width: 1; }
   .ov-pin-line { stroke: #2A3408; stroke-opacity: .7; stroke-width: 1.2; stroke-dasharray: 2 3; pointer-events: none; }
   .ov-pin-dot { fill: #2A3408; }
   .ov-hit { fill: transparent; cursor: pointer; }
@@ -3084,7 +3085,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o2-hero';
+  const BUILD_STAMP = '2026-12-21-o2-hero-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19536,10 +19537,26 @@
   }
 
   // --- Themes: the shown period's top-5 tags by note count + everything
-  // else. Colors stay stable across zoom: the widest view visited this
-  // session assigns them; narrower views inherit; a tag new to the top 5
-  // takes the first unused color. Module state, cleared on reload.
-  const ovThemeColorState = { rank: 0, map: new Map() };
+  // else. Colors are deterministic, the same on every viewport, period and
+  // visit: the five most-used tags of all time own the five palette colors
+  // in rank order, everywhere. A tag outside those five that makes a
+  // period's top 5 borrows, in all-time rank order, a color whose owner
+  // isn't on screen in that period.
+  const ovColorRankCache = new WeakMap();
+  function ovColorOwners(index) {
+    let owners = ovColorRankCache.get(index);
+    if (owners) return owners;
+    const lk = ovLookups(index);
+    const counts = new Map();
+    (index.byEntity.get('notes') || []).forEach((n) => (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)));
+    const ranked = Array.from(counts.entries())
+      .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
+      .filter((t) => t.name)
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+    owners = { map: new Map(ranked.slice(0, OV_PALETTE.length).map((t, i) => [t.id, OV_PALETTE[i]])), rank: new Map(ranked.map((t, i) => [t.id, i])) };
+    ovColorRankCache.set(index, owners);
+    return owners;
+  }
   function ovSelectThemes(agg, lk, n = 5) {
     return Array.from(agg.total.tags.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
@@ -19547,30 +19564,20 @@
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, n);
   }
-  function ovAssignColors(kind, themes) {
-    const st = ovThemeColorState;
-    const rank = OV_KIND_RANK[kind];
-    if (rank > st.rank) {
-      // A wider view than any seen so far: it assigns. Tags that already
-      // had a color keep it where they can, so the switch is gentle.
-      const prev = st.map;
-      st.map = new Map();
-      st.rank = rank;
-      const used = new Set();
-      themes.forEach((t) => { const c = prev.get(t.id); if (c && !used.has(c)) { st.map.set(t.id, c); used.add(c); } });
-      themes.forEach((t) => { if (!st.map.has(t.id)) { const c = OV_PALETTE.find((x) => !used.has(x)); st.map.set(t.id, c); used.add(c); } });
-    }
-    const used = new Set();
+  function ovAssignColors(index, themes) {
+    const owners = ovColorOwners(index);
     const out = new Map();
-    themes.forEach((t) => { const c = st.map.get(t.id); if (c && !used.has(c)) { out.set(t.id, c); used.add(c); } });
-    themes.forEach((t) => {
-      if (out.has(t.id)) return;
-      const c = OV_PALETTE.find((x) => !used.has(x));
-      out.set(t.id, c);
-      used.add(c);
-      if (!st.map.has(t.id)) st.map.set(t.id, c);
-    });
+    const used = new Set();
+    themes.forEach((t) => { const c = owners.map.get(t.id); if (c) { out.set(t.id, c); used.add(c); } });
+    themes.filter((t) => !out.has(t.id))
+      .sort((a, b) => (owners.rank.get(a.id) ?? 1e9) - (owners.rank.get(b.id) ?? 1e9))
+      .forEach((t) => { const c = OV_PALETTE.find((x) => !used.has(x)) || OV_ELSE_COLOR; out.set(t.id, c); used.add(c); });
     return themes.map((t) => ({ ...t, color: out.get(t.id) }));
+  }
+  // Color for a tag outside the shown themes (the Year seasons band).
+  function ovTagColor(index, themes, id) {
+    const t = themes.find((x) => x.id === id);
+    return t ? t.color : (ovColorOwners(index).map.get(id) || OV_ELSE_COLOR);
   }
   // --- Noticers (pure). Each takes ctx = { kind, cur, cmp, index, lk,
   // themes } and returns findings: { id, noticer, chapter, subject, c, p,
@@ -20063,7 +20070,7 @@
   }
 
   // --- O2 hero visual ---------------------------------------------------
-  // Month / Quarter / Year: a centered theme river (streamgraph) across the
+  // Month / Quarter / Year: a theme river (streamgraph, wiggle baseline) across the
   // sub-periods. Week: seven stacked day bars. Vanilla SVG, no library.
   // Each note is drawn once, in its highest-ranked top theme (else in
   // "everything else"), so a band's or bar's height is a note count and a
@@ -20103,43 +20110,71 @@
     });
   }
 
-  // Monotone cubic (Fritsch–Carlson) through (xs, ys), sampled `per` times
-  // per interval; never overshoots, so a band never dips below zero.
-  function ovMonotone(xs, ys, per) {
-    const n = xs.length;
-    if (n === 1) return [{ x: xs[0], y: ys[0] }];
-    const d = [];
-    const m = new Array(n).fill(0);
-    for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i]));
-    m[0] = d[0];
-    m[n - 1] = d[n - 2];
-    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
-    for (let i = 0; i < n - 1; i++) {
-      if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
-      const a = m[i] / d[i];
-      const b = m[i + 1] / d[i];
-      const h = a * a + b * b;
-      if (h > 9) { const t = 3 / Math.sqrt(h); m[i] = t * a * d[i]; m[i + 1] = t * b * d[i]; }
-    }
+  // --- River geometry. Only the drawing is smoothed: popovers, labels,
+  // totals and every noticer keep the raw counts.
+  // Centered rolling average over `w` points (shrinking at the edges).
+  const OV_ROLL = { month: 7, quarter: 3, year: 5 };
+  function ovRolling(arr, w) {
+    const h = Math.floor(w / 2);
+    return arr.map((_, i) => {
+      let sum = 0;
+      let c = 0;
+      for (let j = Math.max(0, i - h); j <= Math.min(arr.length - 1, i + h); j++) { sum += arr[j]; c += 1; }
+      return c ? sum / c : 0;
+    });
+  }
+  // Uniform cubic B-spline ("basis") weights over control points, with the
+  // ends clamped (first / last point tripled) so the curve starts and ends
+  // on them. The curve passes near the points, never through every peak,
+  // and as a convex blend it never dips below zero. The weights are shared
+  // by every layer, so stacked layers still add up exactly.
+  function ovBasisWeights(nCtrl, per) {
+    const idx = [0, 0, ...Array.from({ length: nCtrl }, (_, i) => i), nCtrl - 1, nCtrl - 1];
     const out = [];
-    for (let i = 0; i < n - 1; i++) {
-      const hx = xs[i + 1] - xs[i];
-      for (let k = 0; k < per; k++) {
+    for (let s = 0; s + 3 < idx.length; s++) {
+      const last = s + 4 === idx.length;
+      for (let k = 0; k <= (last ? per : per - 1); k++) {
         const t = k / per;
         const t2 = t * t;
         const t3 = t2 * t;
-        const y = (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hx * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hx * m[i + 1];
-        out.push({ x: xs[i] + t * hx, y: Math.max(0, y) });
+        const b = [(1 - t) ** 3 / 6, (3 * t3 - 6 * t2 + 4) / 6, (-3 * t3 + 3 * t2 + 3 * t + 1) / 6, t3 / 6];
+        out.push(b.map((wt, q) => [idx[s + q], wt]));
       }
     }
-    out.push({ x: xs[n - 1], y: ys[n - 1] });
     return out;
   }
-  function ovSmooth3(arr) {
-    return arr.map((v, i) => {
-      const w = arr.slice(Math.max(0, i - 1), i + 2);
-      return w.reduce((a, b) => a + b, 0) / w.length;
-    });
+  function ovApplyBasis(weights, vals) {
+    return weights.map((ws) => ws.reduce((a, [i, wt]) => a + wt * vals[i], 0));
+  }
+  // Wiggle-minimizing streamgraph baseline (Byron & Wattenberg, as in
+  // d3.stackOffsetWiggle), then any long drift of the river's midline is
+  // taken out so it stays level across the period.
+  function ovWiggleBaseline(layers, xs) {
+    const S = xs.length;
+    const g = new Array(S).fill(0);
+    let y = 0;
+    for (let j = 1; j < S; j++) {
+      let s1 = 0;
+      let s2 = 0;
+      let below = 0;
+      layers.forEach((L) => {
+        const d = L[j] - L[j - 1];
+        s1 += L[j];
+        s2 += (below + d / 2) * L[j];
+        below += d;
+      });
+      if (s1) y -= s2 / s1;
+      g[j] = y;
+    }
+    const totals = xs.map((_, j) => layers.reduce((a, L) => a + L[j], 0));
+    const midl = g.map((v, j) => v + totals[j] / 2);
+    const mx = xs.reduce((a, b) => a + b, 0) / S;
+    const my = midl.reduce((a, b) => a + b, 0) / S;
+    let num = 0;
+    let den = 0;
+    xs.forEach((x, j) => { num += (x - mx) * (midl[j] - my); den += (x - mx) ** 2; });
+    const slope = den ? num / den : 0;
+    return g.map((v, j) => v - (my + slope * (xs[j] - mx)));
   }
   // Fractional sub-period position of a date (0 … number of subs).
   function ovPosOf(fullSubs, date) {
@@ -20152,17 +20187,27 @@
     }
     return date < fullSubs[0].start ? 0 : fullSubs.length;
   }
+  // Position of the start of a date (its left edge), in the same units.
+  function ovEdgeOf(fullSubs, date) {
+    for (let i = 0; i < fullSubs.length; i++) {
+      const sp = fullSubs[i];
+      if (date >= sp.start && date <= sp.end) return i + ovDaysBetween(sp.start, date) / (ovDaysBetween(sp.start, sp.end) + 1);
+    }
+    return date < fullSubs[0].start ? 0 : fullSubs.length;
+  }
   function ovShortTitle(title, words) {
     const plain = (title || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
     const parts = plain.split(' ');
     return parts.slice(0, words).join(' ') + (parts.length > words ? '…' : '');
   }
   // Turning-point pins: ≤ 3 words each, max 3 / 5 / 6 (Month / Quarter /
-  // Year), picked by kind (busiest and quiet first, then finishes, first
-  // appearances of top themes, starts), then strength; shown by date.
-  function ovPins(res) {
-    const max = OV_PIN_MAX[res.kind] || 0;
-    const prio = { busiest: 0, quiet: 1, projectFinish: 2, themeFirst: 3, projectStart: 4, collectionCreated: 5 };
+  // Year). Candidates go in priority order (project finish / start, then
+  // first appearances, then busiest, then quiet stretch; strength breaks
+  // ties); a pin closer than 8% of the width to one already kept is
+  // dropped, and on desktop so is one whose label can't be placed without
+  // touching another label, dot or pin line. Returned by date.
+  const OV_PIN_PRIO = { projectFinish: 0, projectStart: 0, themeFirst: 1, collectionCreated: 1, busiest: 2, quiet: 3 };
+  function ovPinCandidates(res) {
     const unit = res.kind === 'month' ? 'day' : 'week';
     const label = (m) => {
       const k = m.subject.kind;
@@ -20175,34 +20220,55 @@
       return ovShortTitle(m.subject.name, 3);
     };
     return res.noticed.moments.slice()
-      .sort((a, b) => (prio[a.subject.kind] ?? 9) - (prio[b.subject.kind] ?? 9) || b.strength - a.strength)
-      .slice(0, max)
-      .map((m) => ({ date: m.date, label: label(m), text: m.text }))
-      .sort((a, b) => (a.date < b.date ? -1 : 1));
+      .sort((a, b) => (OV_PIN_PRIO[a.subject.kind] ?? 9) - (OV_PIN_PRIO[b.subject.kind] ?? 9) || b.strength - a.strength)
+      .map((m) => ({ date: m.date, label: label(m), text: m.text }));
   }
-
-  // Places each pin's label on the first row (up to 4) where it fits, to
-  // the right of its dot or else to the left, never overlapping another
-  // label or dot. A label that fits nowhere is dropped (its dot stays and
-  // its title tooltip still names it).
-  function ovPlacePinLabels(xs, labels, width, padL, padR) {
-    const rows = [];
-    const free = (r, a, b) => !(rows[r] || []).some(([c, d]) => a < d + 6 && b > c - 6);
-    return xs.map((x, i) => {
-      const w = labels[i].length * 7 + 14;
-      for (let r = 0; r < 4; r++) {
-        const opts = [['right', x - 6, x + w], ['left', x - w, x + 6]].filter(([, a, b]) => a >= padL && b <= width - padR);
-        const hit = opts.find(([, a, b]) => free(r, a, b));
-        if (hit) {
-          (rows[r] = rows[r] || []).push([hit[1], hit[2]]);
-          return { row: r, side: hit[0] };
+  function ovPlacePins(cands, xOfDate, opts) {
+    const { max, width, padL, padR, isMobile, maxRows } = opts;
+    const minGap = 0.08 * (width - padL - padR);
+    const kept = [];
+    const overlaps = (a, b, c, d, pad) => a < d + pad && b > c - pad;
+    for (const p of cands) {
+      if (kept.length >= max) break;
+      const x = xOfDate(p.date);
+      if (kept.some((k) => Math.abs(k.x - x) < minGap)) continue;
+      if (isMobile) { kept.push({ ...p, x, row: 0, side: null }); continue; }
+      const w = p.label.length * 7 + 14;
+      let placed = null;
+      for (let r = 0; r < maxRows && !placed; r++) {
+        for (const [side, a, b] of [['right', x - 6, x + w], ['left', x - w, x + 6]]) {
+          if (a < padL || b > width - padR) continue;
+          const clash = kept.some((k) => (k.row === r && overlaps(a, b, k.a, k.b, 6))
+            || (k.row < r && k.x > a - 4 && k.x < b + 4)
+            || (k.row > r && x > k.a - 4 && x < k.b + 4));
+          if (!clash) { placed = { row: r, side, a, b }; break; }
         }
       }
-      for (let r = 0; r < 4; r++) {
-        if (free(r, x - 6, x + 6)) { (rows[r] = rows[r] || []).push([x - 6, x + 6]); return { row: r, side: null }; }
+      if (placed) kept.push({ ...p, x, ...placed });
+    }
+    return kept.sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+  // Finds where a band label fits fully inside its band: the whole text
+  // box between the band's edges at every point under it, inside the drawn
+  // river, and clear of pin lines. Returns null (no label) if nowhere fits.
+  function ovFitBandLabel(xsPx, yt, yb, w, h, xMin, xMax, pinXs) {
+    let best = null;
+    for (let j = 0; j < xsPx.length; j++) {
+      const a = xsPx[j] - w / 2 - 3;
+      const b = xsPx[j] + w / 2 + 3;
+      if (a < xMin || b > xMax) continue;
+      if (pinXs.some((px) => px > a - 4 && px < b + 4)) continue;
+      let hiTop = -Infinity;
+      let loBot = Infinity;
+      for (let q = 0; q < xsPx.length; q++) {
+        if (xsPx[q] < a || xsPx[q] > b) continue;
+        hiTop = Math.max(hiTop, yt[q]);
+        loBot = Math.min(loBot, yb[q]);
       }
-      return { row: 0, side: null };
-    });
+      const slack = loBot - hiTop - h;
+      if (slack >= 2 && (!best || slack > best.slack)) best = { x: xsPx[j], y: (hiTop + loBot) / 2, slack };
+    }
+    return best;
   }
 
   function ovHeroThemes(res, isMobile) { return isMobile ? res.themes.slice(0, 3) : res.themes; }
@@ -20216,46 +20282,72 @@
     const nFull = fullSubs.length;
     const rows = ovPrimarySeries(res.cur, themes);
     const n = rows.length;
-    const cmpRows = res.cmp ? ovPrimarySeries(res.cmp, themes).slice(0, nFull) : null;
+    const cmpRows = res.cmp ? ovPrimarySeries(res.cmp, themes) : null;
     const isYear = res.kind === 'year';
     const padL = 8;
     const padR = 8;
     const seasonsH = isYear ? 26 : 0;
-    const pins = ovPins(res);
     const pinRowH = 20;
     const riverH = isMobile ? 190 : 280;
     const axisH = 22;
-    const xOfEarly = (u) => padL + (u / nFull) * (width - padL - padR);
-    const pinPlaces = isMobile ? pins.map(() => ({ row: 0, side: null })) : ovPlacePinLabels(pins.map((p) => xOfEarly(ovPosOf(fullSubs, p.date))), pins.map((p) => p.label), width, padL, padR);
-    const pinRows = pinPlaces.reduce((m, pl) => Math.max(m, pl.row + 1), 0);
+    const xOf = (u) => padL + (u / nFull) * (width - padL - padR);
+    const start = res.range.start;
+    // Day offset from the period's first day → position. The comparison
+    // lines up day for day (day k of it under day k of this period).
+    const uOfOffset = (d) => ovEdgeOf(fullSubs, tdAddDays(start, d));
+    const uEndOfRow = (r0, r) => uOfOffset(ovDaysBetween(r0.start, r.end) + 1);
+    const ctrlXs = (rs) => {
+      if (!rs.length) return [];
+      const r0 = rs[0];
+      const xs = rs.map((r) => (uOfOffset(ovDaysBetween(r0.start, r.start)) + uEndOfRow(r0, r)) / 2);
+      return [0, ...xs, uEndOfRow(r0, rs[rs.length - 1])];
+    };
+    const pins = ovPlacePins(ovPinCandidates(res), (d) => xOf(ovPosOf(fullSubs, d)), { max: OV_PIN_MAX[res.kind] || 0, width, padL, padR, isMobile, maxRows: 3 });
+    const pinRows = pins.reduce((m, p) => Math.max(m, p.row + 1), 0);
     const pinsH = pins.length ? (isMobile ? 18 : pinRows * pinRowH + 8) : 0;
     const top = seasonsH + (seasonsH ? 8 : 0) + pinsH;
     const H = top + riverH + axisH;
-    const mid = top + riverH / 2;
-    const xOf = (u) => padL + (u / nFull) * (width - padL - padR);
 
     // Layer order, bottom → top (Nita's mock): the top theme at the
     // bottom, then #2 … #5, with "everything else" as the neutral top band.
     const order = [...themes.map((t) => t.id), 'else'];
     const valsOf = (rs, id) => rs.map((r) => (id === 'else' ? r.else : r.themes[id] || 0));
-    // Light 3-point smoothing on the daily (Month) and 52-week (Year)
-    // rivers, matching the mocks; Quarter's 13 weekly points flow as is.
-    const smooth = (res.kind === 'month' || res.kind === 'year') ? ovSmooth3 : (a) => a;
-    const knotsX = (len) => [0, ...Array.from({ length: len }, (_, i) => i + 0.5), len];
+    const win = OV_ROLL[res.kind] || 1;
+    const per = n > 40 ? 3 : 10;
     const withEnds = (a) => [a[0], ...a, a[a.length - 1]];
-    const per = n > 40 ? 4 : 8;
-    const layerSamples = order.map((id) => ovMonotone(knotsX(n), withEnds(smooth(valsOf(rows, id))), per));
-    const S = layerSamples[0].length;
-    const totals = Array.from({ length: S }, (_, j) => layerSamples.reduce((a, l) => a + l[j].y, 0));
-    let cmpSamples = null;
+    const xsCtrl = ctrlXs(rows);
+    const W = ovBasisWeights(xsCtrl.length, per);
+    const sx = ovApplyBasis(W, xsCtrl);
+    const layers = order.map((id) => ovApplyBasis(W, withEnds(ovRolling(valsOf(rows, id), win))));
+    const S = sx.length;
+    const totals = sx.map((_, j) => layers.reduce((a, L) => a + L[j], 0));
+    const base = ovWiggleBaseline(layers, sx);
+    const mids = base.map((g, j) => g + totals[j] / 2);
+    let cmpPts = null;
     if (cmpRows && cmpRows.length) {
-      const ct = smooth(cmpRows.map((r) => r.total));
-      cmpSamples = ovMonotone(knotsX(cmpRows.length), withEnds(ct), per);
+      const cx = ctrlXs(cmpRows);
+      const CW = ovBasisWeights(cx.length, per);
+      const ccx = ovApplyBasis(CW, cx);
+      const cy = ovApplyBasis(CW, withEnds(ovRolling(cmpRows.map((r) => r.total), win)));
+      // Centered on this period's river midline where they overlap.
+      const midAt = (u) => {
+        let j = 0;
+        while (j < S - 1 && sx[j + 1] < u) j++;
+        if (j >= S - 1) return mids[S - 1];
+        const t = sx[j + 1] > sx[j] ? Math.min(1, Math.max(0, (u - sx[j]) / (sx[j + 1] - sx[j]))) : 0;
+        return mids[j] + t * (mids[j + 1] - mids[j]);
+      };
+      cmpPts = ccx.map((u, j) => ({ u, lo: midAt(u) - cy[j] / 2, hi: midAt(u) + cy[j] / 2 }));
     }
-    const maxTotal = Math.max(1, ...totals, ...(cmpSamples ? cmpSamples.map((p) => p.y) : []));
-    const k = (riverH - 10) / maxTotal;
+    let vMin = Math.min(...base);
+    let vMax = Math.max(...base.map((g, j) => g + totals[j]));
+    if (cmpPts) cmpPts.forEach((p) => { vMin = Math.min(vMin, p.lo); vMax = Math.max(vMax, p.hi); });
+    if (!(vMax > vMin)) { vMin = -0.5; vMax = 0.5; }
+    const k = (riverH - 10) / (vMax - vMin);
+    const Y = (v) => top + 5 + (vMax - v) * k;
     const colorOf = (id) => (id === 'else' ? OV_ELSE_COLOR : (themes.find((t) => t.id === id) || {}).color);
     const fade = (id) => (s.highlight && s.highlight !== id ? ' ov-faded' : '');
+    const P = (x, y) => `${x.toFixed(1)},${y.toFixed(1)}`;
 
     const parts = [];
     // Axis: month labels (Quarter / Year), week ticks (Month).
@@ -20283,68 +20375,64 @@
         if (!(isYear && i % 3 !== 0)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${lbl}</text>`);
       }
     }
-    // Compare outline: the comparison's total volume, faint, behind.
-    if (cmpSamples) {
-      const upper = cmpSamples.map((p) => `${xOf(p.x).toFixed(1)},${(mid - (p.y * k) / 2).toFixed(1)}`);
-      const lower = cmpSamples.slice().reverse().map((p) => `${xOf(p.x).toFixed(1)},${(mid + (p.y * k) / 2).toFixed(1)}`);
+    // "So far": a faint line at the end of today; the days after it stay
+    // empty (the river stops there).
+    if (res.range.isCurrent) {
+      const xt = xOf(uOfOffset(ovDaysBetween(start, res.range.effEnd) + 1));
+      parts.push(`<line x1="${xt.toFixed(1)}" x2="${xt.toFixed(1)}" y1="${top}" y2="${top + riverH}" class="ov-today"><title>Today</title></line>`);
+    }
+    // Compare outline: the comparison's total volume, faint, behind, with
+    // the same smoothing and curve as the river.
+    if (cmpPts) {
+      const upper = cmpPts.map((p) => P(xOf(p.u), Y(p.hi)));
+      const lower = cmpPts.slice().reverse().map((p) => P(xOf(p.u), Y(p.lo)));
       parts.push(`<path d="M${upper.join('L')}L${lower.join('L')}Z" class="ov-cmp-outline"/>`);
     }
     // Bands.
-    const cum = new Array(S).fill(0);
+    const cum = base.slice();
+    const xsPx = sx.map(xOf);
     const bandGeo = [];
     order.forEach((id, li) => {
-      const L = layerSamples[li];
-      const topPts = [];
-      const botPts = [];
-      let best = { j: 0, th: 0 };
-      for (let j = 0; j < S; j++) {
-        const base = mid + (totals[j] * k) / 2;
-        const yb = base - cum[j] * k;
-        const yt = yb - L[j].y * k;
-        topPts.push(`${xOf(L[j].x).toFixed(1)},${yt.toFixed(1)}`);
-        botPts.push(`${xOf(L[j].x).toFixed(1)},${yb.toFixed(1)}`);
-        if (yb - yt > best.th) best = { j, th: yb - yt, y: (yt + yb) / 2 };
-        cum[j] += L[j].y;
-      }
-      bandGeo.push({ id, best });
-      parts.push(`<path d="M${topPts.join('L')}L${botPts.reverse().join('L')}Z" fill="${colorOf(id)}" class="ov-band${fade(id)}" data-ov-layer="${escapeHtml(id)}"/>`);
+      const L = layers[li];
+      const yb = cum.map((v) => Y(v));
+      const yt = cum.map((v, j) => Y(v + L[j]));
+      bandGeo.push({ id, yt, yb });
+      const topPts = xsPx.map((x, j) => P(x, yt[j]));
+      const botPts = xsPx.map((x, j) => P(x, yb[j])).reverse();
+      parts.push(`<path d="M${topPts.join('L')}L${botPts.join('L')}Z" fill="${colorOf(id)}" class="ov-band${fade(id)}" data-ov-layer="${escapeHtml(id)}"/>`);
+      for (let j = 0; j < S; j++) cum[j] += L[j];
     });
-    // Labels in place, at each band's widest point; skipped when too thin.
-    bandGeo.forEach(({ id, best }) => {
+    // Labels in place, only where the whole label fits inside its band.
+    const pinXs = pins.map((p) => p.x);
+    bandGeo.forEach(({ id, yt, yb }) => {
       if (id === 'else') return;
       const t = themes.find((x) => x.id === id);
       const txt = `#${t.name}`;
-      const w = txt.length * 6.6;
-      if (best.th < (isMobile ? 13 : 15)) return;
-      const x = Math.min(Math.max(xOf(layerSamples[0][best.j].x), padL + w / 2 + 2), width - padR - w / 2 - 2);
-      parts.push(`<text x="${x.toFixed(1)}" y="${(best.y + 4).toFixed(1)}" text-anchor="middle" class="ov-band-label${fade(id)}">${escapeHtml(txt)}</text>`);
+      const w = txt.length * 6.8;
+      const fit = ovFitBandLabel(xsPx, yt, yb, w, 13, xsPx[0], xsPx[S - 1], pinXs);
+      if (!fit) return;
+      parts.push(`<text x="${fit.x.toFixed(1)}" y="${(fit.y + 4).toFixed(1)}" text-anchor="middle" class="ov-band-label${fade(id)}">${escapeHtml(txt)}</text>`);
     });
-    // Turning-point pins: dashed line, dot on the river's top edge, label
-    // in a staggered row above (desktop); dots only on mobile, label on tap.
+    // Turning-point pins: dot on its label row above the river, dashed
+    // line down through it; dots only on mobile, label on tap.
     const pinTop = top - pinsH;
     pins.forEach((p, i) => {
-      const u = ovPosOf(fullSubs, p.date);
-      const x = xOf(u);
+      const x = p.x;
       let j = 0;
-      layerSamples[0].forEach((pt, jj) => { if (Math.abs(pt.x - u) < Math.abs(layerSamples[0][j].x - u)) j = jj; });
-      const yTop = mid - (totals[j] * k) / 2;
-      const yBot = mid + (totals[j] * k) / 2;
-      // Mock: the dot sits on the pin's label row above the river, the
-      // label to its right (left near the edge), the dashed line runs
-      // down through the river. Rows stagger so labels never collide.
+      xsPx.forEach((px, jj) => { if (Math.abs(px - x) < Math.abs(xsPx[j] - x)) j = jj; });
+      const yBot = Y(base[j]);
       let dotY = pinTop + 8;
       let labelHtml = '';
       if (!isMobile) {
-        const pl = pinPlaces[i];
-        const flip = pl.side === 'left';
-        dotY = pinTop + 8 + pl.row * pinRowH;
-        if (pl.side) labelHtml = `<text x="${(flip ? x - 9 : x + 9).toFixed(1)}" y="${dotY + 4}" text-anchor="${flip ? 'end' : 'start'}" class="ov-pin-label"><title>${escapeHtml(p.text)}</title>${escapeHtml(p.label)}</text>`;
+        const flip = p.side === 'left';
+        dotY = pinTop + 8 + p.row * pinRowH;
+        labelHtml = `<text x="${(flip ? x - 9 : x + 9).toFixed(1)}" y="${dotY + 4}" text-anchor="${flip ? 'end' : 'start'}" class="ov-pin-label"><title>${escapeHtml(p.text)}</title>${escapeHtml(p.label)}</text>`;
       } else if (s.pinOpen === i) {
         const w = p.label.length * 6.2 + 12;
         const lx = Math.min(Math.max(x, padL + w / 2), width - padR - w / 2);
         labelHtml = `<rect x="${(lx - w / 2).toFixed(1)}" y="${(dotY + 10).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" class="ov-pin-tip"/><text x="${lx.toFixed(1)}" y="${(dotY + 23).toFixed(1)}" text-anchor="middle" class="ov-pin-tip-text">${escapeHtml(p.label)}</text>`;
       }
-      parts.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${dotY}" y2="${Math.max(yBot, mid + 8).toFixed(1)}" class="ov-pin-line"/>`);
+      parts.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${dotY}" y2="${Math.max(yBot, top + riverH / 2 + 8).toFixed(1)}" class="ov-pin-line"/>`);
       parts.push(`<circle cx="${x.toFixed(1)}" cy="${dotY}" r="${isMobile ? 5 : 4.5}" class="ov-pin-dot" data-ov-pin="${i}"/>`);
       if (isMobile) parts.push(`<circle cx="${x.toFixed(1)}" cy="${dotY}" r="14" class="ov-hit" data-ov-pin="${i}"/>`);
       parts.push(labelHtml);
@@ -20354,8 +20442,7 @@
       res.seasons.forEach((q) => {
         const x0 = xOf(ovPosOf(fullSubs, q.start) - 0.5 / 7) + 2;
         const x1 = xOf(Math.min(nFull, ovPosOf(fullSubs, q.end) + 0.5 / 7)) - 2;
-        const tag = q.top ? res.themes.find((t) => t.id === q.top.id) : null;
-        const color = q.top ? ((tag && tag.color) || ovThemeColorState.map.get(q.top.id) || OV_ELSE_COLOR) : OV_ELSE_COLOR;
+        const color = q.top ? ovTagColor(ovState.index, res.themes, q.top.id) : OV_ELSE_COLOR;
         const name = q.top ? q.top.name : '';
         const full = name ? `${q.label} · ${name}` : q.label;
         const fits = full.length * 7 + 16 < x1 - x0;
@@ -20383,7 +20470,9 @@
     const maxTotal = Math.max(1, ...rows.map((r) => r.total), ...(cmpRows ? cmpRows.map((r) => r.total) : []));
     const k = (chartH - 4) / maxTotal;
     const base = topPad + chartH;
-    const busiest = rows.reduce((b, r, i) => (r.total > (b ? rows[b.i].total : 0) ? { i } : b), null);
+    // "busiest day" only when one day is the unique max; a tie gets none.
+    const topTotal = Math.max(0, ...rows.map((r) => r.total));
+    const busiest = topTotal > 0 && rows.filter((r) => r.total === topTotal).length === 1 ? { i: rows.findIndex((r) => r.total === topTotal) } : null;
     // Mock: the neutral "everything else" block at the bottom, themes
     // stacked above it, each segment its own rounded block with a gap.
     const order = ['else', ...themes.map((t) => t.id)];
@@ -20394,12 +20483,12 @@
       const x = cx - barW / 2;
       const dt = tdParseDateStr(sp.start);
       parts.push(`<text x="${cx}" y="${base + 20}" text-anchor="middle" class="ov-axis ov-axis--day"><title>${escapeHtml(formatDate(sp.start, { year: 'auto' }))}</title>${TD_WEEKDAY_NAMES[dt.getDay()].slice(0, 3)}</text>`);
-      if (cmpRows && cmpRows[i] && cmpRows[i].total) {
-        const h = cmpRows[i].total * k;
-        parts.push(`<rect x="${(x - 3).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(barW + 6).toFixed(1)}" height="${h.toFixed(1)}" rx="5" class="ov-cmp-bar"/>`);
-      }
       const r = rows[i];
-      if (!r) return; // a day still ahead
+      // Compare: a short dashed tick at the comparison day's height.
+      const cmpTick = (cmpRows && cmpRows[i] && cmpRows[i].total)
+        ? `<line x1="${(x - 6).toFixed(1)}" x2="${(x + barW + 6).toFixed(1)}" y1="${(base - cmpRows[i].total * k).toFixed(1)}" y2="${(base - cmpRows[i].total * k).toFixed(1)}" class="ov-cmp-tick"><title>${cmpRows[i].total} then</title></line>`
+        : '';
+      if (!r) { parts.push(cmpTick); return; } // a day still ahead
       let y = base;
       const segs = order.map((id) => ({ id, v: id === 'else' ? r.else : r.themes[id] })).filter((g) => g.v > 0);
       segs.forEach((g, gi) => {
@@ -20412,11 +20501,16 @@
         y = yTop;
       });
       const ty = base - r.total * k - 8;
+      parts.push(cmpTick);
       parts.push(`<text x="${cx}" y="${ty.toFixed(1)}" text-anchor="middle" class="ov-day-total">${r.total}</text>`);
       if (busiest && busiest.i === i && r.total > 0) {
         parts.push(`<rect x="${(cx - 40).toFixed(1)}" y="${(ty - 34).toFixed(1)}" width="80" height="22" rx="11" class="ov-badge"/><text x="${cx}" y="${(ty - 19).toFixed(1)}" text-anchor="middle" class="ov-badge-text">busiest day</text>`);
       }
     });
+    if (res.range.isCurrent && rows.length < 7) {
+      const xt = slot * rows.length;
+      parts.push(`<line x1="${xt.toFixed(1)}" x2="${xt.toFixed(1)}" y1="${topPad - 10}" y2="${base}" class="ov-today"><title>Today</title></line>`);
+    }
     const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Notes per day, ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
     return { svg, model: { kind: 'week', rows, themes } };
   }
@@ -20536,11 +20630,16 @@
     </div>`;
   }
 
+  // The comparison has under ~10% of this period's notes: say so rather
+  // than show near-zero numbers.
+  function ovCompareSparse(res) {
+    return !!res.cmp && res.cur.notes.length > 0 && res.cmp.notes.length < 0.1 * res.cur.notes.length;
+  }
   function ovRenderBody(res) {
     const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
     const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
     const totals = res.cmp
-      ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}</span>`
+      ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">${ovCompareSparse(res) ? `vs ${escapeHtml(ovPeriodLabel(res.cmpRange))} (limited data)` : `vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}`}</span>`
       : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
     const fired = OV_CHAPTERS.filter((ch) => res.noticed.byChapter[ch].length);
     return `<div class="ov-body">
@@ -20565,9 +20664,7 @@
     const s = ovState;
     if (!s.index) { s.result = null; return; }
     const res = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, todayIsoLocal());
-    // Colors resolve per visit (not memoized): the widest view seen so far
-    // this session decides them.
-    s.result = { ...res, themes: ovAssignColors(s.kind, res.themesTop) };
+    s.result = { ...res, themes: ovAssignColors(s.index, res.themesTop) };
     if (ovDebugOn()) ovDebugDump(s.result, ovLookups(s.index));
   }
 
