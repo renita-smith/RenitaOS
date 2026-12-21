@@ -2742,6 +2742,60 @@
   @media (max-width: 820px) {
     .today-wr-link { display: inline; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #4A5230; text-decoration: underline; text-underline-offset: 2px; margin-left: 10px; }
   }
+
+  /* Overview O1 — mobile-only reach from Home's and Weekly Review's
+     headers (Overview isn't in the bottom bar). Same look as Today's WR link. */
+  .ov-mobile-link { display: none; }
+  @media (max-width: 820px) {
+    .ov-mobile-link { display: inline; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; color: #4A5230; text-decoration: underline; text-underline-offset: 2px; margin-left: 10px; }
+  }
+
+  /* Overview O1 — header (sticky, like WR), period switch, ‹ period ›,
+     Compare menu, lede, and O2–O4 placeholders. */
+  .ov-head { position: sticky; top: 0; z-index: 15; background: #F6F2E9; padding-bottom: 16px; border-bottom: 1px solid #DED8CA; }
+  .ov-head-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .ov-head-row .dmn-capture { width: 230px; }
+  .ov-head-main { flex: 1; min-width: 240px; }
+  .ov-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
+  .ov-seg { display: inline-flex; border: 1px solid #DED8CA; border-radius: 8px; overflow: hidden; background: #F6F2E9; }
+  .ov-seg-btn { font: 500 12px 'IBM Plex Sans', sans-serif; color: #4A5230; background: transparent; border: 0; padding: 6px 12px; cursor: pointer; }
+  .ov-seg-btn + .ov-seg-btn { border-left: 1px solid #DED8CA; }
+  .ov-seg-btn:hover { background: #E7ECD6; }
+  .ov-seg-btn.active { background: #3A4410; color: #F6F2E9; }
+  .ov-nav { display: flex; align-items: center; gap: 8px; }
+  .ov-nav .wr-week-nav-btn:disabled { opacity: .35; cursor: default; }
+  .ov-nav-label { font-family: 'Newsreader', serif; font-size: 17px; color: #2A3408; min-width: 104px; text-align: center; }
+  .ov-sofar { font-family: 'IBM Plex Sans', sans-serif; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-left: 2px; }
+  .ov-cmp { position: relative; }
+  .ov-cmp-btn { font: 500 12px 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #DED8CA; border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+  .ov-cmp-btn:hover { background: #E7ECD6; }
+  .ov-cmp-val { color: #4A5230; font-weight: 400; }
+  .ov-cmp-btn--off .ov-cmp-val { color: oklch(0.55 0.012 75); }
+  .ov-cmp-menu { position: absolute; top: calc(100% + 6px); left: 0; z-index: 30; min-width: 210px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.12); padding: 6px; display: flex; flex-direction: column; }
+  .ov-cmp-opt { text-align: left; font: 13px 'IBM Plex Sans', sans-serif; color: #2A3408; background: transparent; border: 0; border-radius: 6px; padding: 7px 10px; cursor: pointer; }
+  .ov-cmp-opt:hover { background: #E7ECD6; }
+  .ov-cmp-opt.active { font-weight: 600; }
+  .ov-cmp-pick { border-top: 1px solid #DED8CA; margin-top: 4px; padding-top: 4px; display: grid; grid-template-columns: 1fr 1fr; }
+  .ov-body { padding-top: 22px; }
+  .ov-lede { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.3; color: #2A3408; margin: 0 0 8px; }
+  .ov-totals { font: 12px 'IBM Plex Sans', sans-serif; color: #4A5230; margin-bottom: 22px; }
+  .ov-totals-vs { color: oklch(0.55 0.012 75); margin-left: 6px; }
+  .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+  .ov-placeholder--hero { min-height: 160px; display: flex; flex-direction: column; justify-content: space-between; }
+  .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
+  .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
+  .ov-placeholder-list { margin: 0; padding-left: 18px; font: 13px/1.7 'IBM Plex Sans', sans-serif; color: #4A5230; }
+  .ov-placeholder-list b { font-weight: 600; color: #2A3408; }
+  .ov-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .ov-chip { display: inline-flex; align-items: center; gap: 6px; font: 12px 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #DED8CA; border-radius: 999px; padding: 4px 10px; }
+  .ov-chip-dot { width: 9px; height: 9px; border-radius: 50%; }
+  .ov-chip-n { color: oklch(0.55 0.012 75); }
+  .ov-chip--else { color: oklch(0.55 0.012 75); }
+  @media (max-width: 820px) {
+    .ov-lede { font-size: 20px; }
+    .ov-controls { gap: 10px; }
+    .ov-head-row .dmn-capture { width: auto; }
+  }
   /* Inbox File F2 — File action in the card's right status column.
      Outlined olive so it reads as an action, not a value pill or chip;
      hover takes the sage card's inner-pill tone; filled while open. */
@@ -2986,7 +3040,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-p3-home-pinned';
+  const BUILD_STAMP = '2026-12-21-o1-overview';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -6625,7 +6679,7 @@
   // route carries an optional id segment (#/compose or #/compose/{id}),
   // so it's parsed separately in parseRoute() rather than folded into
   // ENTITY_ROUTES (which requires an id).
-  const FRAMED_ROUTES = new Set([...ENTITY_ROUTES, 'today', 'weekly-review', 'find', 'home', 'compose']);
+  const FRAMED_ROUTES = new Set([...ENTITY_ROUTES, 'today', 'weekly-review', 'find', 'home', 'compose', 'overview']);
 
   function renderEntityStub(entityName) {
     const label = ENTITY_LABELS[entityName] || entityName;
@@ -16487,7 +16541,7 @@
       <div class="wr-head-row">
         <div>
           <div class="dmn-idline">${escapeHtml(label)}</div>
-          <div class="dmn-title-row"><h1 class="dmn-title">WEEKLY REVIEW</h1></div>
+          <div class="dmn-title-row"><h1 class="dmn-title">WEEKLY REVIEW</h1><a href="#/overview" class="ov-mobile-link">Overview</a></div>
           <div class="wr-week-nav">
             <button type="button" class="wr-week-nav-btn" data-wr-nav="prev" aria-label="Previous week">‹</button>
             <span class="wr-week-nav-ind">${escapeHtml(ind)}</span>
@@ -17458,6 +17512,11 @@
       collectionsTagsProp, tagsCollectionsProp,
       resourcesTagsProp, resourcesCollectionsProp,
       notesResourcesProp, resourcesTypeProp,
+      // Overview O1 — the dated fields Overview aggregates over (Notes by
+      // Date, Tasks by Completed, Projects by Date Completed) plus Pinned /
+      // Revisit state. Each is optional: a missing property resolves null.
+      tasksCompletedProp, projectsCompletedProp, notesProjectsProp,
+      notesPinProps, collectionsPinProps, notesRevisitProp,
     ] = await Promise.all([
       Promise.all(FIND_TAB_ORDER.map(async (k) => {
         const dbId = REL_DB_META[k].dbId;
@@ -17489,6 +17548,12 @@
       findResolveRelProp(CONFIG.DB.RESOURCES, CONFIG.DB.COLLECTIONS),
       findResolveRelProp(CONFIG.DB.NOTES, CONFIG.DB.RESOURCES),
       findGenericTypeProp(CONFIG.DB.RESOURCES).catch(() => null),
+      getDatePropByKeyword(CONFIG.DB.TASKS, 'completed').catch(() => null),
+      getDatePropByKeyword(CONFIG.DB.PROJECTS, 'completed').catch(() => null),
+      findResolveRelProp(CONFIG.DB.NOTES, CONFIG.DB.PROJECTS),
+      pinProps(CONFIG.DB.NOTES).catch(() => null),
+      pinProps(CONFIG.DB.COLLECTIONS).catch(() => null),
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null),
     ]);
     const basics = {};
     FIND_TAB_ORDER.forEach((k, i) => { basics[k] = basicsList[i]; });
@@ -17512,6 +17577,16 @@
     }
     function relNamesOf(page, propName, map) {
       return relIdsOf(page, propName).map((id) => map.get(id)).filter(Boolean);
+    }
+    // Local 'YYYY-MM-DD' of a date property (tdDateOnly — never toISOString).
+    function dateOf(page, propName) {
+      if (!propName) return null;
+      const v = (page.properties[propName] || {}).date;
+      return (v && v.start) ? tdDateOnly(v.start) : null;
+    }
+    function pinOf(page, props) {
+      if (!props || !props.pinnedProp) return { pinned: false, pinnedOn: null };
+      return { pinned: !!(page.properties[props.pinnedProp] || {}).checkbox, pinnedOn: dateOf(page, props.pinnedOnProp) };
     }
 
     const domainByPageId = new Map(DOMAIN_META.map((d) => [normalizeDbId(d.pageId), d]));
@@ -17592,6 +17667,8 @@
       const record = {
         ...base, types, status, priorityName: null, doneRollup: null,
         domain: domainChip(meta), tagIds, tagNames, peopleNames, collectionNames, projectNames: [], resourceNames,
+        dateStr: dateOf(p, CONFIG.NOTES_PROP.DATE), peopleIds, projectIds: relIdsOf(p, notesProjectsProp),
+        collectionIds: relIdsOf(p, notesCollectionsProp), revisit: dateOf(p, notesRevisitProp), ...pinOf(p, notesPinProps),
         metaBlob: findMetaBlob(base.title, types, status, meta, [...tagNames, ...peopleNames, ...collectionNames, ...resourceNames], base.handle),
         body: '',
       };
@@ -17612,6 +17689,7 @@
       const record = {
         ...base, types: null, status, priorityName, doneRollup: null,
         domain: domainChip(meta), tagNames: [], peopleNames, collectionNames: [], projectNames,
+        projectIds, completedDate: dateOf(p, tasksCompletedProp),
         metaBlob: findMetaBlob(base.title, null, status, meta, [...peopleNames, ...projectNames], base.handle),
         body: '',
       };
@@ -17645,6 +17723,7 @@
       const record = {
         ...base, types: null, status, priorityName: null, doneRollup,
         domain: domainChip(meta), tagNames, peopleNames: [], collectionNames, projectNames: [],
+        peopleIds, completedDate: dateOf(p, projectsCompletedProp),
         metaBlob: findMetaBlob(base.title, null, status, meta, [...tagNames, ...collectionNames], base.handle),
         body: '',
       };
@@ -17662,6 +17741,7 @@
         byEntity.get(key).push({
           ...base, types, status: null, priorityName: null, doneRollup: null,
           domain: null, tagNames: [], peopleNames: [], collectionNames: [], projectNames: [],
+          ...(key === 'collections' ? pinOf(p, collectionsPinProps) : {}),
           metaBlob: findMetaBlob(base.title, types, null, null, [], base.handle),
           body: '',
         });
@@ -17771,6 +17851,15 @@
   };
   let findIndexPromise = null;
   let findDebounceTimer = null;
+  // The one way to read Find's cached in-memory index (Find and Overview
+  // share it): built once per page session, rebuilt only after a Refresh
+  // or a write clears findIndexPromise, or after a failed build.
+  function getFindIndex() {
+    if (!findIndexPromise) {
+      findIndexPromise = buildFindIndex().catch((err) => { findIndexPromise = null; throw err; });
+    }
+    return findIndexPromise;
+  }
 
   function findTabRecords(s, key) {
     let recs = s.index.byEntity.get(key) || [];
@@ -18236,11 +18325,8 @@
     s.loading = !s.index;
     s.error = null;
     paintFind();
-    if (!findIndexPromise) {
-      findIndexPromise = buildFindIndex().catch((err) => { findIndexPromise = null; throw err; });
-    }
     try {
-      s.index = await findIndexPromise;
+      s.index = await getFindIndex();
       s.error = null;
     } catch (err) {
       console.error('Failed to build Find index', err);
@@ -18567,9 +18653,29 @@
   // One strength formula for every candidate type so heterogeneous items
   // co-rank in one list (§7.2): r = smoothed ratio-of-change (α=1 avoids
   // /0 and tames tiny prior counts), strength = volume × change.
+  // Shared with Overview's Grew/Began/Faded noticers (Overview O1) — one
+  // formula app-wide, never copied.
   function homeStrength(c, p) {
     const r = (c + 1) / (p + 1);
     return { r, strength: c * r };
+  }
+  // Tag co-occurrence tally, shared by Home's "Showing up together" trend
+  // and Overview's Connected noticer: for every note whose dateStr passes
+  // the predicate, each unordered tag-id pair on it counts once. Keys are
+  // "idA|idB" with the ids sorted, so order never matters.
+  function tallyTagPairs(notes, predicate) {
+    const counts = new Map();
+    notes.forEach((n) => {
+      if (!predicate(n.dateStr)) return;
+      const ids = (n.tagIds || []).slice().sort();
+      for (let i = 0; i < ids.length; i++) {
+        for (let j = i + 1; j < ids.length; j++) {
+          const key = `${ids[i]}|${ids[j]}`;
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+      }
+    });
+    return counts;
   }
 
   function homeComputeTrends(tasks, notes, tagTitleById, notesTypeOrder, w) {
@@ -18636,22 +18742,8 @@
     // Co-occurrence (§7.1) — a tag pair on >=3 notes in A that was rare
     // together in B, tallied independently per window from each note's own
     // tag set (order-independent pair key).
-    function tallyPairs(predicate) {
-      const counts = new Map();
-      notes.forEach((n) => {
-        if (!predicate(n.dateStr)) return;
-        const ids = n.tagIds.slice().sort();
-        for (let i = 0; i < ids.length; i++) {
-          for (let j = i + 1; j < ids.length; j++) {
-            const key = `${ids[i]}|${ids[j]}`;
-            counts.set(key, (counts.get(key) || 0) + 1);
-          }
-        }
-      });
-      return counts;
-    }
-    const pairsA = tallyPairs((d) => homeInWindowA(d, w));
-    const pairsB = tallyPairs((d) => homeInWindowB(d, w));
+    const pairsA = tallyTagPairs(notes, (d) => homeInWindowA(d, w));
+    const pairsB = tallyTagPairs(notes, (d) => homeInWindowB(d, w));
     pairsA.forEach((c, key) => {
       const [id1, id2] = key.split('|');
       const name1 = tagTitleById.get(id1);
@@ -19150,7 +19242,7 @@
       <div class="home-head-row">
         <div class="home-head-main">
           <div class="dmn-idline">${escapeHtml(tdLongDateLabel(todayIsoLocal()))}</div>
-          <div class="dmn-title-row"><h1 class="dmn-title">HOME</h1></div>
+          <div class="dmn-title-row"><h1 class="dmn-title">HOME</h1><a href="#/overview" class="ov-mobile-link">Overview</a></div>
           <div class="home-sub">What's shifted in the last ${HOME_WINDOW_DAYS} days</div>
         </div>
         <div class="dmn-head-actions">${renderComposeLink(null, 'New')}${renderCaptureAffordance()}</div>
@@ -19190,13 +19282,973 @@
     }
   }
 
+  // ==========================================================================
+  // Overview (Overview Build Brief, slice O1) — the frame + period engine.
+  // An aerial view of a calendar period (Week · Month · Quarter · Year),
+  // compared with another period. Reflective, rules only, no AI: every
+  // sentence comes from counts + templates. Reads Find's cached in-memory
+  // index (getFindIndex) — never a per-view Notion query — and shares
+  // Home's homeStrength + tallyTagPairs rather than copying them.
+  // O1 ships: route + header controls, calendar period math, aggregation,
+  // top-5 themes with stable colors, the noticer engine (pure functions),
+  // the lede line and the ?overviewDebug=1 console dump. The hero visual
+  // (O2), chapter cards (O3) and closing reflection (O4) are placeholders.
+  // ==========================================================================
+  const OV_KINDS = ['week', 'month', 'quarter', 'year'];
+  const OV_KIND_LABEL = { week: 'Week', month: 'Month', quarter: 'Quarter', year: 'Year' };
+  const OV_KIND_NOUN = { week: 'week', month: 'month', quarter: 'quarter', year: 'year' };
+  // Wider periods assign theme colors; narrower ones inherit.
+  const OV_KIND_RANK = { week: 1, month: 2, quarter: 3, year: 4 };
+  // Thresholds are written for a Quarter and scaled by period length.
+  const OV_SCALE = { week: 0.25, month: 0.5, quarter: 1, year: 2 };
+  const OV_PALETTE = ['#7C8A55', '#C9A86A', '#8FA3A3', '#B98A78', '#9C8BA8'];
+  const OV_ELSE_COLOR = '#D6D0BD';
+  const OV_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const OV_COMPARE_MODES = [
+    { key: 'prev', label: 'Previous' },
+    { key: 'lastYear', label: 'Same period last year' },
+    { key: 'pick', label: 'Pick…' },
+    { key: 'off', label: 'Off' },
+  ];
+  // "Reflective" = Reflection / Prayer / Teaching notes (brief §O1 Lede).
+  const OV_REFLECTIVE_TYPES = ['reflection', 'prayer', 'teaching'];
+  const OV_CHAPTERS = ['Began', 'Grew', 'Stayed', 'Faded', 'Finished', 'Connected'];
+
+  // Base (Quarter) count threshold → this period's, rounded, min 2.
+  function ovScaled(base, kind) { return Math.max(2, Math.round(base * OV_SCALE[kind])); }
+
+  // --- Period math (pure). Local 'YYYY-MM-DD' strings only; weeks are
+  // Sun–Sat via the shared WEEK_START_DAY (revisitDates.weekStartOf). ---
+  function ovYmd(iso) { return iso.split('-').map(Number); }
+  function ovDaysBetween(a, b) { return Math.round((tdParseDateStr(b) - tdParseDateStr(a)) / 86400000); }
+  function ovPeriodFor(kind, anyIso) {
+    const [y, m] = ovYmd(anyIso);
+    let start;
+    let end;
+    if (kind === 'week') {
+      start = revisitDates.weekStartOf(anyIso);
+      end = tdAddDays(start, 6);
+    } else if (kind === 'month') {
+      start = revisitDates.iso(y, m, 1);
+      end = tdEndOfMonth(start);
+    } else if (kind === 'quarter') {
+      const qm = Math.floor((m - 1) / 3) * 3 + 1;
+      start = revisitDates.iso(y, qm, 1);
+      end = tdEndOfMonth(revisitDates.iso(y, qm + 2, 1));
+    } else {
+      start = revisitDates.iso(y, 1, 1);
+      end = revisitDates.iso(y, 12, 31);
+    }
+    return { kind, start, end };
+  }
+  function ovShift(period, n) {
+    if (period.kind === 'week') return ovPeriodFor('week', tdAddDays(period.start, 7 * n));
+    const [y, m] = ovYmd(period.start);
+    if (period.kind === 'year') return ovPeriodFor('year', revisitDates.iso(y + n, 1, 1));
+    const months = period.kind === 'quarter' ? 3 * n : n;
+    return ovPeriodFor(period.kind, isoOf(new Date(y, m - 1 + months, 1)));
+  }
+  // Same period last year: the same calendar period a year back; for a
+  // Week, the Sun–Sat week holding the same date a year earlier.
+  function ovSameLastYear(period) {
+    const [y, m, d] = ovYmd(period.start);
+    const back = isoOf(new Date(y - 1, m - 1, Math.min(d, new Date(y - 1, m, 0).getDate())));
+    return ovPeriodFor(period.kind, back);
+  }
+  function ovPeriodLabel(period) {
+    const [y, m] = ovYmd(period.start);
+    if (period.kind === 'week') return `Week of ${formatDate(period.start, { year: 'always' })}`;
+    if (period.kind === 'month') return `${TD_MONTH_NAMES[m - 1]} ${y}`;
+    if (period.kind === 'quarter') return `Q${Math.floor((m - 1) / 3) + 1} ${y}`;
+    return String(y);
+  }
+  function ovRangeLabel(period) {
+    const [sy, sm, sd] = ovYmd(period.start);
+    const [ey, em, ed] = ovYmd(period.end);
+    if (sy === ey) {
+      if (sm === em) return `${OV_MONTHS_SHORT[sm - 1]} ${sd}–${ed}, ${ey}`;
+      return `${OV_MONTHS_SHORT[sm - 1]} ${sd} – ${OV_MONTHS_SHORT[em - 1]} ${ed}, ${ey}`;
+    }
+    return `${OV_MONTHS_SHORT[sm - 1]} ${sd}, ${sy} – ${OV_MONTHS_SHORT[em - 1]} ${ed}, ${ey}`;
+  }
+  // Sub-periods: Week/Month → days; Quarter/Year → Sun–Sat weeks, the first
+  // and last clipped to the period's own edges.
+  function ovSubPeriods(period) {
+    const subs = [];
+    if (period.kind === 'week' || period.kind === 'month') {
+      for (let d = period.start; d <= period.end; d = tdAddDays(d, 1)) subs.push({ start: d, end: d });
+      return subs;
+    }
+    let s = period.start;
+    while (s <= period.end) {
+      const wkEnd = tdAddDays(revisitDates.weekStartOf(s), 6);
+      const e = wkEnd < period.end ? wkEnd : period.end;
+      subs.push({ start: s, end: e });
+      s = tdAddDays(e, 1);
+    }
+    return subs;
+  }
+  // The window actually counted. The current period renders "so far"
+  // (through today). Its comparison is clipped to the same number of days,
+  // so "fuller / quieter" compares like with like.
+  function ovRange(period, today, clipDays) {
+    const isCurrent = period.start <= today && today <= period.end;
+    let effEnd = isCurrent ? today : period.end;
+    if (clipDays != null) {
+      const clipped = tdAddDays(period.start, clipDays - 1);
+      if (clipped < effEnd) effEnd = clipped;
+    }
+    const subs = ovSubPeriods(period).filter((sp) => sp.start <= effEnd).map((sp) => ({ ...sp, end: sp.end < effEnd ? sp.end : effEnd }));
+    return { ...period, effEnd, isCurrent, isFuture: period.start > today, clipped: clipDays != null && effEnd < period.end && !isCurrent, subs, label: ovPeriodLabel(period) };
+  }
+  function ovComparePeriod(period, mode, pickStart) {
+    if (mode === 'off') return null;
+    if (mode === 'lastYear') return ovSameLastYear(period);
+    if (mode === 'pick' && pickStart) return ovPeriodFor(period.kind, pickStart);
+    return ovShift(period, -1);
+  }
+
+  // --- Lookups over the index (memoized per index build). ---------------
+  const ovLookupCache = new WeakMap();
+  function ovLookups(index) {
+    if (ovLookupCache.has(index)) return ovLookupCache.get(index);
+    const byId = (key) => new Map((index.byEntity.get(key) || []).map((r) => [r.id, r]));
+    const projectById = byId('projects');
+    const tagById = byId('tags');
+    const personById = byId('people');
+    const collectionById = byId('collections');
+    // First-ever use (by date) of each tag / person / project / collection.
+    const tagFirst = new Map();
+    const personFirst = new Map();
+    const projectFirst = new Map();
+    const collectionNotes = new Map(); // id → note dates, ascending
+    const earliest = (map, id, d) => { if (d && (!map.has(id) || d < map.get(id))) map.set(id, d); };
+    (index.byEntity.get('notes') || []).forEach((n) => {
+      if (!n.dateStr) return;
+      (n.tagIds || []).forEach((id) => earliest(tagFirst, id, n.dateStr));
+      (n.peopleIds || []).forEach((id) => earliest(personFirst, id, n.dateStr));
+      (n.projectIds || []).forEach((id) => earliest(projectFirst, id, n.dateStr));
+      (n.collectionIds || []).forEach((id) => {
+        if (!collectionNotes.has(id)) collectionNotes.set(id, []);
+        collectionNotes.get(id).push(n.dateStr);
+      });
+    });
+    (index.byEntity.get('tasks') || []).forEach((t) => {
+      (t.projectIds || []).forEach((id) => earliest(projectFirst, id, t.completedDate));
+    });
+    projectById.forEach((p, id) => earliest(projectFirst, id, p.createdTime ? homeCreatedLocalDate(p.createdTime) : null));
+    collectionNotes.forEach((arr) => arr.sort());
+    const out = { projectById, tagById, personById, collectionById, tagFirst, personFirst, projectFirst, collectionNotes };
+    ovLookupCache.set(index, out);
+    return out;
+  }
+  function ovTagName(lk, id) { const r = lk.tagById.get(id); return r ? r.title : null; }
+  function ovTypeName(full) { return splitTrailingEmoji(full).name; }
+  // A note's domain: its own, else its first project's (project rollup).
+  function ovNoteDomain(n, lk) {
+    if (n.domain && n.domain.code) return n.domain.code;
+    const proj = (n.projectIds || []).map((id) => lk.projectById.get(id)).find((p) => p && p.domain && p.domain.code);
+    return proj ? proj.domain.code : null;
+  }
+
+  // --- Aggregation (pure over the index). One pass per range: per sub-
+  // period and in total — notes per tag / Type / Domain / Project / person,
+  // tasks completed per Domain / Project. Notes count by their Date field,
+  // tasks by Completed; never created_time for notes.
+  function ovBump(map, key, n = 1) { if (key != null) map.set(key, (map.get(key) || 0) + n); }
+  function ovEmptyBucket() {
+    return { notes: 0, tasks: 0, tags: new Map(), types: new Map(), domains: new Map(), projects: new Map(), people: new Map(), taskDomains: new Map(), taskProjects: new Map() };
+  }
+  function ovAggregate(index, range) {
+    const lk = ovLookups(index);
+    const inR = (d) => !!d && d >= range.start && d <= range.effEnd;
+    const notes = (index.byEntity.get('notes') || []).filter((n) => inR(n.dateStr));
+    const tasks = (index.byEntity.get('tasks') || []).filter((t) => inR(t.completedDate));
+    const total = ovEmptyBucket();
+    const subs = range.subs.map((sp) => ({ ...sp, ...ovEmptyBucket() }));
+    const subOf = (d) => subs.find((sp) => d >= sp.start && d <= sp.end) || null;
+    notes.forEach((n) => {
+      const dom = ovNoteDomain(n, lk) || 'none';
+      [total, subOf(n.dateStr)].forEach((b) => {
+        if (!b) return;
+        b.notes += 1;
+        (n.tagIds || []).forEach((id) => ovBump(b.tags, id));
+        (n.types || []).forEach((t) => ovBump(b.types, t));
+        ovBump(b.domains, dom);
+        (n.projectIds || []).forEach((id) => ovBump(b.projects, id));
+        (n.peopleIds || []).forEach((id) => ovBump(b.people, id));
+      });
+    });
+    tasks.forEach((t) => {
+      const dom = (t.domain && t.domain.code) || 'none';
+      [total, subOf(t.completedDate)].forEach((b) => {
+        if (!b) return;
+        b.tasks += 1;
+        ovBump(b.taskDomains, dom);
+        (t.projectIds || []).slice(0, 1).forEach((id) => ovBump(b.taskProjects, id));
+      });
+    });
+    return { range, notes, tasks, total, subs };
+  }
+
+  // --- Themes: the shown period's top-5 tags by note count + everything
+  // else. Colors stay stable across zoom: the widest view visited this
+  // session assigns them; narrower views inherit; a tag new to the top 5
+  // takes the first unused color. Module state, cleared on reload.
+  const ovThemeColorState = { rank: 0, map: new Map() };
+  function ovSelectThemes(agg, lk, n = 5) {
+    return Array.from(agg.total.tags.entries())
+      .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
+      .filter((t) => t.name)
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
+      .slice(0, n);
+  }
+  function ovAssignColors(kind, themes) {
+    const st = ovThemeColorState;
+    const rank = OV_KIND_RANK[kind];
+    if (rank > st.rank) {
+      // A wider view than any seen so far: it assigns. Tags that already
+      // had a color keep it where they can, so the switch is gentle.
+      const prev = st.map;
+      st.map = new Map();
+      st.rank = rank;
+      const used = new Set();
+      themes.forEach((t) => { const c = prev.get(t.id); if (c && !used.has(c)) { st.map.set(t.id, c); used.add(c); } });
+      themes.forEach((t) => { if (!st.map.has(t.id)) { const c = OV_PALETTE.find((x) => !used.has(x)); st.map.set(t.id, c); used.add(c); } });
+    }
+    const used = new Set();
+    const out = new Map();
+    themes.forEach((t) => { const c = st.map.get(t.id); if (c && !used.has(c)) { out.set(t.id, c); used.add(c); } });
+    themes.forEach((t) => {
+      if (out.has(t.id)) return;
+      const c = OV_PALETTE.find((x) => !used.has(x));
+      out.set(t.id, c);
+      used.add(c);
+      if (!st.map.has(t.id)) st.map.set(t.id, c);
+    });
+    return themes.map((t) => ({ ...t, color: out.get(t.id) }));
+  }
+  // Per sub-period: each theme's note count, plus "everything else" = notes
+  // carrying none of the top themes (the river's neutral band in O2).
+  function ovThemeSeries(agg, themes) {
+    const ids = new Set(themes.map((t) => t.id));
+    return agg.subs.map((sp) => {
+      const row = { start: sp.start, end: sp.end, total: sp.notes, themes: {} };
+      themes.forEach((t) => { row.themes[t.id] = sp.tags.get(t.id) || 0; });
+      row.else = agg.notes.filter((n) => n.dateStr >= sp.start && n.dateStr <= sp.end && !(n.tagIds || []).some((id) => ids.has(id))).length;
+      return row;
+    });
+  }
+
+  // --- Noticers (pure). Each takes ctx = { kind, cur, cmp, index, lk,
+  // themes } and returns findings: { id, noticer, chapter, subject, c, p,
+  // strength, text, noteIds }. Strengths share Home's units (homeStrength:
+  // volume × smoothed change) so findings co-rank for the lede.
+  function ovFinding(noticer, chapter, subject, fields) {
+    return { id: `${noticer}:${subject.kind}:${subject.id}`, noticer, chapter, subject, ...fields };
+  }
+  function ovNotesWith(agg, pred) { return agg.notes.filter(pred).map((n) => n.id); }
+
+  function ovNoticeFirstAppearances(ctx) {
+    const { kind, cur, lk } = ctx;
+    const min = ovScaled(3, kind);
+    const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
+    const out = [];
+    const check = (map, firstMap, subjKind, nameOf, field) => {
+      map.forEach((c, id) => {
+        if (c < min || !inR(firstMap.get(id))) return;
+        const name = nameOf(id);
+        if (!name) return;
+        out.push(ovFinding('firstAppearances', 'Began', { kind: subjKind, id, name }, {
+          c, p: 0, strength: homeStrength(c, 0).strength, first: firstMap.get(id),
+          text: `${subjKind === 'tag' ? '#' : ''}${name} first appeared ${formatDate(firstMap.get(id), { year: 'auto' })} · ${c} uses`,
+          noteIds: ovNotesWith(cur, (n) => (n[field] || []).includes(id)),
+        }));
+      });
+    };
+    check(cur.total.tags, lk.tagFirst, 'tag', (id) => ovTagName(lk, id), 'tagIds');
+    check(cur.total.people, lk.personFirst, 'person', (id) => (lk.personById.get(id) || {}).title, 'peopleIds');
+    // A project's uses = its notes + its tasks completed in the period.
+    const projUses = new Map(cur.total.projects);
+    cur.total.taskProjects.forEach((c, id) => ovBump(projUses, id, c));
+    check(projUses, lk.projectFirst, 'project', (id) => (lk.projectById.get(id) || {}).title, 'projectIds');
+    return out;
+  }
+
+  // Grew — Home's rising formula, shared: r = (c+1)/(p+1), strength = c × r;
+  // floors c ≥ 4 (scaled) and r ≥ 1.5. Tags, Types and Domains. A subject
+  // that began this period is Began's, not Grew's.
+  function ovNoticeRising(ctx) {
+    const { kind, cur, cmp, lk } = ctx;
+    if (!cmp) return [];
+    const floorC = ovScaled(4, kind);
+    const began = new Set((ctx.began || []).map((f) => `${f.subject.kind}:${f.subject.id}`));
+    const out = [];
+    const check = (curMap, cmpMap, subjKind, nameOf, pred) => {
+      curMap.forEach((c, id) => {
+        if (began.has(`${subjKind}:${id}`)) return;
+        const p = cmpMap.get(id) || 0;
+        const { r, strength } = homeStrength(c, p);
+        if (c < floorC || r < 1.5) return;
+        const name = nameOf(id);
+        if (!name) return;
+        out.push(ovFinding('rising', 'Grew', { kind: subjKind, id, name }, {
+          c, p, r: Math.round(r * 100) / 100, strength,
+          text: `${subjKind === 'tag' ? '#' : ''}${name}: ${c} notes, up from ${p}`,
+          noteIds: ovNotesWith(cur, (n) => pred(n, id)),
+        }));
+      });
+    };
+    check(cur.total.tags, cmp.total.tags, 'tag', (id) => ovTagName(lk, id), (n, id) => (n.tagIds || []).includes(id));
+    check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`, (n, t) => (n.types || []).includes(t));
+    const domMap = (agg) => { const m = new Map(agg.total.domains); agg.total.taskDomains.forEach((c, d) => ovBump(m, d, c)); m.delete('none'); return m; };
+    check(domMap(cur), domMap(cmp), 'domain', (d) => `${d} activity`, (n, d) => ovNoteDomain(n, lk) === d);
+    return out;
+  }
+
+  // Stayed — a tag present in ≥ 75% of sub-periods; pinned items that were
+  // pinned through the period; Revisits that came back in it.
+  // Steady tags (Nita, Dec 21): present in ≥ 75% of sub-periods AND
+  // roughly level vs the comparison — r = (c+1)/(p+1) between 0.67 and
+  // 1.5 — and never a subject that also qualifies as Rising or Fading.
+  // With Compare Off there's no change to test, so presence alone counts.
+  function ovNoticeSteady(ctx) {
+    const { cur, cmp, lk, index } = ctx;
+    const moving = new Set((ctx.moving || []).map((f) => `${f.subject.kind}:${f.subject.id}`));
+    const out = [];
+    const subs = cur.subs;
+    if (subs.length >= 2) {
+      cur.total.tags.forEach((c, id) => {
+        if (moving.has(`tag:${id}`)) return;
+        const present = subs.filter((sp) => sp.tags.get(id)).length;
+        const share = present / subs.length;
+        if (share < 0.75) return;
+        const p = cmp ? (cmp.total.tags.get(id) || 0) : null;
+        const r = cmp ? homeStrength(c, p).r : null;
+        if (cmp && (r < 0.67 || r > 1.5)) return;
+        const name = ovTagName(lk, id);
+        if (!name) return;
+        out.push(ovFinding('steady', 'Stayed', { kind: 'tag', id, name }, {
+          c, p, r: r == null ? null : Math.round(r * 100) / 100, present, of: subs.length, strength: Math.round(c * share * 100) / 100,
+          text: `#${name} showed up in ${present} of ${subs.length} ${cur.range.kind === 'week' || cur.range.kind === 'month' ? 'days' : 'weeks'}`,
+          noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(id)),
+        }));
+      });
+    }
+    // Pinned: still pinned, pinned on or before the counted end.
+    const pinnedFinding = (rec, subjKind) => {
+      if (!rec.pinned || !rec.pinnedOn || rec.pinnedOn > cur.range.effEnd) return;
+      const from = rec.pinnedOn > cur.range.start ? rec.pinnedOn : cur.range.start;
+      const weeks = Math.max(1, Math.round((ovDaysBetween(from, cur.range.effEnd) + 1) / 7));
+      out.push(ovFinding('steady', 'Stayed', { kind: subjKind, id: rec.id, name: rec.title }, {
+        c: weeks, p: null, strength: weeks, pinnedOn: rec.pinnedOn,
+        text: `${rec.title} stayed pinned (since ${formatDate(rec.pinnedOn, { year: 'auto' })})`,
+        noteIds: subjKind === 'pinnedNote' ? [rec.id] : [],
+      }));
+    };
+    (index.byEntity.get('notes') || []).forEach((n) => pinnedFinding(n, 'pinnedNote'));
+    (index.byEntity.get('collections') || []).forEach((c) => pinnedFinding(c, 'pinnedCollection'));
+    const back = (index.byEntity.get('notes') || []).filter((n) => n.revisit && n.revisit >= cur.range.start && n.revisit <= cur.range.effEnd);
+    if (back.length) {
+      out.push(ovFinding('steady', 'Stayed', { kind: 'revisits', id: 'all', name: 'Revisits' }, {
+        c: back.length, p: null, strength: back.length,
+        text: `${back.length} revisit${back.length === 1 ? '' : 's'} came back`,
+        noteIds: back.map((n) => n.id),
+      }));
+    }
+    return out;
+  }
+
+  // Faded — prior ≥ 6 (scaled) and current ≤ prior × 0.35. Tags and Types.
+  function ovNoticeFading(ctx) {
+    const { kind, cur, cmp, lk } = ctx;
+    if (!cmp) return [];
+    const floorP = ovScaled(6, kind);
+    const out = [];
+    const check = (curMap, cmpMap, subjKind, nameOf) => {
+      cmpMap.forEach((p, id) => {
+        const c = curMap.get(id) || 0;
+        if (p < floorP || c > p * 0.35) return;
+        const name = nameOf(id);
+        if (!name) return;
+        out.push(ovFinding('fading', 'Faded', { kind: subjKind, id, name }, {
+          c, p, strength: homeStrength(p, c).strength,
+          text: `${subjKind === 'tag' ? '#' : ''}${name}: ${c} notes, down from ${p}`,
+          noteIds: ovNotesWith(cmp, (n) => (subjKind === 'tag' ? (n.tagIds || []).includes(id) : (n.types || []).includes(id))),
+        }));
+      });
+    };
+    check(cur.total.tags, cmp.total.tags, 'tag', (id) => ovTagName(lk, id));
+    check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`);
+    return out;
+  }
+
+  // Finished — projects with Date Completed in the period; tasks done; and
+  // collections (≥ 4 notes, scaled) whose last note fell in the period at
+  // least 3 weeks (scaled) before its end — they went quiet, complete.
+  function ovNoticeCompletions(ctx) {
+    const { kind, cur, cmp, lk, index } = ctx;
+    const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
+    const out = [];
+    (index.byEntity.get('projects') || []).forEach((p) => {
+      if (!inR(p.completedDate)) return;
+      const done = cur.total.taskProjects.get(p.id) || 0;
+      out.push(ovFinding('completions', 'Finished', { kind: 'project', id: p.id, name: p.title }, {
+        c: done, p: null, strength: (done + 4) * 2, completedDate: p.completedDate,
+        text: `${p.title} finished ${formatDate(p.completedDate, { year: 'auto' })}${done ? ` · ${done} tasks done in it` : ''}`,
+        noteIds: ovNotesWith(cur, (n) => (n.projectIds || []).includes(p.id)),
+      }));
+    });
+    if (cur.tasks.length) {
+      const c = cur.tasks.length;
+      const p = cmp ? cmp.tasks.length : null;
+      out.push(ovFinding('completions', 'Finished', { kind: 'tasks', id: 'all', name: 'Tasks done' }, {
+        c, p, strength: cmp ? homeStrength(c, p).strength : c,
+        text: `${c} task${c === 1 ? '' : 's'} done${cmp ? ` (was ${p})` : ''}`,
+        noteIds: [], taskIds: cur.tasks.map((t) => t.id),
+      }));
+    }
+    const minNotes = ovScaled(4, kind);
+    const gapDays = Math.round(21 * OV_SCALE[kind]);
+    const quietFrom = tdAddDays(cur.range.effEnd, -gapDays);
+    lk.collectionNotes.forEach((dates, id) => {
+      if (dates.length < minNotes) return;
+      const last = dates[dates.length - 1];
+      if (!(last >= cur.range.start && last <= quietFrom)) return;
+      const col = lk.collectionById.get(id);
+      if (!col) return;
+      out.push(ovFinding('completions', 'Finished', { kind: 'collection', id, name: col.title }, {
+        c: dates.length, p: null, strength: dates.length, lastNote: last,
+        text: `${col.title} went quiet after ${dates.length} notes (last ${formatDate(last, { year: 'auto' })})`,
+        noteIds: ovNotesWith(cur, (n) => (n.collectionIds || []).includes(id)),
+      }));
+    });
+    return out;
+  }
+
+  // Connected — a tag pair on ≥ 3 notes (scaled) now and 0 in the
+  // comparison (Home's tallyTagPairs, shared); a person linked across ≥ 2
+  // projects this period (and not last); a tag spanning ≥ 2 domains this
+  // period (and not last). The pair rule needs a comparison.
+  function ovNoticeNewPairings(ctx) {
+    const { kind, cur, cmp, lk, index } = ctx;
+    const out = [];
+    const allNotes = index.byEntity.get('notes') || [];
+    const inRange = (agg) => (d) => !!d && d >= agg.range.start && d <= agg.range.effEnd;
+    if (cmp) {
+      const now = tallyTagPairs(allNotes, inRange(cur));
+      const before = tallyTagPairs(allNotes, inRange(cmp));
+      const min = ovScaled(3, kind);
+      now.forEach((c, key) => {
+        const p = before.get(key) || 0;
+        if (c < min || p !== 0) return;
+        const [a, b] = key.split('|');
+        const na = ovTagName(lk, a);
+        const nb = ovTagName(lk, b);
+        if (!na || !nb) return;
+        out.push(ovFinding('newPairings', 'Connected', { kind: 'pair', id: key, name: `#${na} + #${nb}` }, {
+          c, p, strength: homeStrength(c, p).strength,
+          text: `#${na} and #${nb} showed up together ${c} times (none before)`,
+          noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(a) && (n.tagIds || []).includes(b)),
+        }));
+      });
+    }
+    const spread = (agg, keyOf, valsOf) => {
+      const m = new Map();
+      agg.notes.forEach((n) => keyOf(n).forEach((k) => {
+        if (!m.has(k)) m.set(k, { set: new Set(), notes: 0 });
+        const e = m.get(k);
+        e.notes += 1;
+        valsOf(n).forEach((v) => e.set.add(v));
+      }));
+      return m;
+    };
+    const peopleNow = spread(cur, (n) => n.peopleIds || [], (n) => n.projectIds || []);
+    const peopleBefore = cmp ? spread(cmp, (n) => n.peopleIds || [], (n) => n.projectIds || []) : new Map();
+    peopleNow.forEach((e, id) => {
+      if (e.set.size < 2) return;
+      if ((peopleBefore.get(id) || { set: new Set() }).set.size >= 2) return;
+      const person = lk.personById.get(id);
+      if (!person) return;
+      const projNames = Array.from(e.set).map((pid) => (lk.projectById.get(pid) || {}).title).filter(Boolean);
+      out.push(ovFinding('newPairings', 'Connected', { kind: 'person', id, name: person.title }, {
+        c: e.set.size, p: null, strength: e.set.size * e.notes / 2,
+        text: `${person.title} linked ${e.set.size} projects (${projNames.slice(0, 3).join(', ')})`,
+        noteIds: ovNotesWith(cur, (n) => (n.peopleIds || []).includes(id)),
+      }));
+    });
+    const minTag = ovScaled(3, kind);
+    const domOf = (n) => { const d = ovNoteDomain(n, lk); return d ? [d] : []; };
+    const tagsNow = spread(cur, (n) => n.tagIds || [], domOf);
+    const tagsBefore = cmp ? spread(cmp, (n) => n.tagIds || [], domOf) : new Map();
+    tagsNow.forEach((e, id) => {
+      if (e.set.size < 2 || e.notes < minTag) return;
+      if ((tagsBefore.get(id) || { set: new Set() }).set.size >= 2) return;
+      const name = ovTagName(lk, id);
+      if (!name) return;
+      out.push(ovFinding('newPairings', 'Connected', { kind: 'tagDomains', id, name: `#${name}` }, {
+        c: e.notes, p: null, strength: e.notes * (e.set.size - 1),
+        text: `#${name} spanned ${e.set.size} domains (${Array.from(e.set).join(', ')})`,
+        noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(id)),
+      }));
+    });
+    return out;
+  }
+
+  // Moments — pins for O2's hero visual. Not a chapter, not in the lede.
+  function ovNoticeMoments(ctx) {
+    const { cur, lk, index, themes } = ctx;
+    const out = [];
+    const subs = cur.subs;
+    const unit = cur.range.kind === 'week' || cur.range.kind === 'month' ? 'day' : 'week';
+    const vol = subs.map((sp) => sp.notes + sp.tasks);
+    if (subs.length && Math.max(...vol) > 0) {
+      const i = vol.indexOf(Math.max(...vol));
+      out.push(ovFinding('moments', null, { kind: 'busiest', id: subs[i].start, name: `Busiest ${unit}` }, {
+        c: vol[i], p: null, strength: vol[i], date: subs[i].start, text: `Busiest ${unit}: ${unit === 'day' ? formatDate(subs[i].start, { year: 'auto' }) : `week of ${formatDate(subs[i].start, { year: 'auto' })}`} · ${vol[i]}`, noteIds: [],
+      }));
+    }
+    // Quiet stretch: ≥ 2 consecutive near-empty sub-periods (≤ 15% of the
+    // average volume, rounded down), longest run wins.
+    if (subs.length >= 2) {
+      const mean = vol.reduce((a, b) => a + b, 0) / subs.length;
+      const quietMax = Math.floor(mean * 0.15);
+      let best = null;
+      let runStart = null;
+      vol.forEach((v, i) => {
+        if (v <= quietMax) {
+          if (runStart == null) runStart = i;
+          const len = i - runStart + 1;
+          if (len >= 2 && (!best || len > best.len)) best = { from: runStart, to: i, len };
+        } else runStart = null;
+      });
+      if (best) {
+        out.push(ovFinding('moments', null, { kind: 'quiet', id: subs[best.from].start, name: 'Quiet stretch' }, {
+          c: best.len, p: null, strength: best.len, date: subs[best.from].start, endDate: subs[best.to].end,
+          text: `Quiet stretch: ${best.len} ${unit}s from ${formatDate(subs[best.from].start, { year: 'auto' })}`, noteIds: [],
+        }));
+      }
+    }
+    const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
+    (index.byEntity.get('projects') || []).forEach((p) => {
+      const created = p.createdTime ? homeCreatedLocalDate(p.createdTime) : null;
+      if (inR(created)) out.push(ovFinding('moments', null, { kind: 'projectStart', id: p.id, name: p.title }, { c: 1, p: null, strength: 1, date: created, text: `${p.title} started`, noteIds: [] }));
+      if (inR(p.completedDate)) out.push(ovFinding('moments', null, { kind: 'projectFinish', id: p.id, name: p.title }, { c: 1, p: null, strength: 2, date: p.completedDate, text: `${p.title} finished`, noteIds: [] }));
+    });
+    (index.byEntity.get('collections') || []).forEach((c) => {
+      const created = c.createdTime ? homeCreatedLocalDate(c.createdTime) : null;
+      if (inR(created)) out.push(ovFinding('moments', null, { kind: 'collectionCreated', id: c.id, name: c.title }, { c: 1, p: null, strength: 1, date: created, text: `${c.title} collection started`, noteIds: [] }));
+    });
+    (themes || []).forEach((t) => {
+      const first = lk.tagFirst.get(t.id);
+      if (inR(first)) out.push(ovFinding('moments', null, { kind: 'themeFirst', id: t.id, name: `#${t.name}` }, { c: t.count, p: null, strength: t.count, date: first, text: `#${t.name} first appeared`, noteIds: [] }));
+    });
+    return out;
+  }
+
+  // Runs every noticer. Pure: same inputs → same findings, sorted by
+  // strength within each chapter.
+  function ovRunNoticers(ctx) {
+    const began = ovNoticeFirstAppearances(ctx);
+    const rising = ovNoticeRising({ ...ctx, began });
+    const fading = ovNoticeFading(ctx);
+    const all = [
+      ...began,
+      ...rising,
+      ...ovNoticeSteady({ ...ctx, moving: [...rising, ...fading] }),
+      ...fading,
+      ...ovNoticeCompletions(ctx),
+      ...ovNoticeNewPairings(ctx),
+    ];
+    const byChapter = {};
+    OV_CHAPTERS.forEach((ch) => { byChapter[ch] = all.filter((f) => f.chapter === ch).sort((a, b) => b.strength - a.strength); });
+    const headlines = ovAssignHeadlines(byChapter);
+    // Each card's list leads with its headline, then the rest by strength.
+    OV_CHAPTERS.forEach((ch) => {
+      const h = headlines[ch];
+      if (h) byChapter[ch] = [h, ...byChapter[ch].filter((f) => f !== h)];
+    });
+    return { findings: all.sort((a, b) => b.strength - a.strength), byChapter, headlines, moments: ovNoticeMoments(ctx).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+  }
+
+  // The tags / people / projects (etc.) a finding is about. A tag pair is
+  // about both its tags; a tag-across-domains finding is about its tag.
+  function ovFindingEntities(f) {
+    const s = f.subject;
+    if (s.kind === 'pair') return s.id.split('|').map((id) => `tag:${id}`);
+    if (s.kind === 'tagDomains') return [`tag:${s.id}`];
+    return [`${s.kind}:${s.id}`];
+  }
+  // Headline dedupe (Nita, Dec 21): a tag / person / project may be the
+  // TOP finding of only one card. Every finding is scored by its strength
+  // normalized within its own card (score ÷ that card's max); taking them
+  // best-first, a card takes the first finding none of whose subjects is
+  // already some card's headline. Cards that run out fall back to their
+  // own top finding (marked dup in the debug dump). Lower-ranked mentions
+  // inside a card's list are unaffected.
+  function ovAssignHeadlines(byChapter) {
+    const cands = [];
+    OV_CHAPTERS.forEach((ch) => {
+      const list = byChapter[ch];
+      if (!list.length) return;
+      const max = list[0].strength || 1;
+      list.forEach((f, i) => cands.push({ ch, f, norm: f.strength / max, i }));
+    });
+    cands.sort((a, b) => b.norm - a.norm || a.i - b.i);
+    const headlines = {};
+    const taken = new Set();
+    cands.forEach(({ ch, f }) => {
+      if (headlines[ch]) return;
+      const ents = ovFindingEntities(f);
+      if (ents.some((e) => taken.has(e))) return;
+      headlines[ch] = f;
+      ents.forEach((e) => taken.add(e));
+    });
+    OV_CHAPTERS.forEach((ch) => {
+      if (!headlines[ch] && byChapter[ch].length) headlines[ch] = { ...byChapter[ch][0], dupHeadline: true };
+    });
+    return headlines;
+  }
+
+  // --- Lede tone: simple rules.
+  // Volume vs compare → fuller / quieter (±15%); reflective share
+  // (Reflection / Prayer / Teaching) up ≥ 5 points → "more reflective";
+  // tasks done up ≥ 15% → "busy".
+  function ovReflectiveShare(agg) {
+    if (!agg.notes.length) return 0;
+    const hits = agg.notes.filter((n) => (n.types || []).some((t) => OV_REFLECTIVE_TYPES.includes(ovTypeName(t).toLowerCase()))).length;
+    return hits / agg.notes.length;
+  }
+  function ovTone(cur, cmp) {
+    if (!cmp) return { words: [], volume: null };
+    const vNow = cur.notes.length + cur.tasks.length;
+    const vBefore = cmp.notes.length + cmp.tasks.length;
+    const words = [];
+    let volume = 'steady';
+    if (vBefore === 0 ? vNow > 0 : vNow >= vBefore * 1.15) volume = 'fuller';
+    else if (vNow <= vBefore * 0.85) volume = 'quieter';
+    if (volume !== 'steady') words.push(volume);
+    const reflNow = ovReflectiveShare(cur);
+    const reflBefore = ovReflectiveShare(cmp);
+    if (reflNow - reflBefore >= 0.05) words.push('more reflective');
+    else if (cur.tasks.length >= Math.max(1, cmp.tasks.length * 1.15) && cur.tasks.length > cmp.tasks.length) words.push('busy');
+    if (!words.length) words.push('steady');
+    return { words, volume, reflNow, reflBefore };
+  }
+  // One short headline line (Nita, Dec 21): the period + its tone words,
+  // e.g. "Q4 2026 so far — a fuller, more reflective quarter." No tag
+  // names: those belong to the chapter cards. With Compare Off there's
+  // nothing to be fuller or quieter than, so it states the volume instead.
+  function ovBuildLede(range, tone, cur) {
+    const noun = OV_KIND_NOUN[range.kind];
+    const title = `${range.label}${range.isCurrent ? ' so far' : ''}`;
+    if (tone.words.length) {
+      const w = tone.words;
+      const toneText = (w[0] === 'quieter' && w[1] === 'busy') ? 'quieter but busy' : w.join(', ');
+      return { text: `${title} — a ${toneText} ${noun}.` };
+    }
+    const n = cur.notes.length;
+    const t = cur.tasks.length;
+    return { text: `${title} — ${n} note${n === 1 ? '' : 's'} and ${t} task${t === 1 ? '' : 's'} done.` };
+  }
+
+  // --- The whole computation for a (period, compare) pair, memoized per
+  // index build so switching back and forth costs nothing. ---------------
+  const ovMemo = new WeakMap();
+  function ovCompute(index, kind, anchor, cmpMode, cmpPick, today) {
+    if (!ovMemo.has(index)) ovMemo.set(index, new Map());
+    const memo = ovMemo.get(index);
+    const period = ovPeriodFor(kind, anchor);
+    const cmpPeriod = ovComparePeriod(period, cmpMode, cmpPick);
+    const key = `${kind}|${period.start}|${cmpPeriod ? cmpPeriod.start : 'off'}|${today}`;
+    if (memo.has(key)) return memo.get(key);
+    const lk = ovLookups(index);
+    const range = ovRange(period, today, null);
+    const elapsed = range.isCurrent ? ovDaysBetween(range.start, today) + 1 : null;
+    const cmpRange = cmpPeriod ? ovRange(cmpPeriod, today, elapsed) : null;
+    const cur = ovAggregate(index, range);
+    const cmp = cmpRange ? ovAggregate(index, cmpRange) : null;
+    const themesTop = ovSelectThemes(cur, lk, 5);
+    const ctx = { kind, cur, cmp, index, lk, themes: themesTop };
+    const noticed = ovRunNoticers(ctx);
+    const tone = ovTone(cur, cmp);
+    const lede = ovBuildLede(range, tone, cur);
+    const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, thresholds: ovThresholds(kind) };
+    memo.set(key, result);
+    return result;
+  }
+  function ovThresholds(kind) {
+    return {
+      beganMinUses: ovScaled(3, kind), grewMinCount: ovScaled(4, kind), grewMinRatio: 1.5,
+      stayedMinShare: 0.75, fadedMinPrior: ovScaled(6, kind), fadedMaxRatio: 0.35,
+      finishedCollectionMinNotes: ovScaled(4, kind), finishedCollectionQuietDays: Math.round(21 * OV_SCALE[kind]),
+      connectedPairMin: ovScaled(3, kind), connectedTagDomainsMinNotes: ovScaled(3, kind),
+    };
+  }
+
+  // --- Debug aid: ?overviewDebug=1 (page query or #/overview?…) dumps the
+  // findings + scores to the console, for tuning thresholds live. --------
+  function ovDebugOn() {
+    if (new URLSearchParams(location.search).get('overviewDebug') === '1') return true;
+    const q = location.hash.split('?')[1] || '';
+    return new URLSearchParams(q).get('overviewDebug') === '1';
+  }
+  function ovDebugText(res, lk) {
+    const lines = [];
+    const r = res.range;
+    const c = res.cmpRange;
+    const tagLine = (m) => Array.from(m.entries()).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => `#${ovTagName(lk, id) || id} ${n}`).join(', ');
+    const typeLine = (m) => Array.from(m.entries()).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${ovTypeName(t)} ${n}`).join(', ');
+    lines.push(`OVERVIEW DEBUG — ${r.label}${r.isCurrent ? ' (so far)' : ''} vs ${c ? c.label + (c.clipped ? ` (first ${ovDaysBetween(c.start, c.effEnd) + 1} days, to match)` : '') : 'Off'}`);
+    lines.push(`Shown:   ${r.start} → ${r.effEnd}  ·  ${res.cur.notes.length} notes · ${res.cur.tasks.length} tasks done · ${r.subs.length} sub-periods`);
+    if (c) lines.push(`Compare: ${c.start} → ${c.effEnd}  ·  ${res.cmp.notes.length} notes · ${res.cmp.tasks.length} tasks done`);
+    lines.push(`Top tags now:    ${tagLine(res.cur.total.tags) || '—'}`);
+    if (c) lines.push(`Top tags before: ${tagLine(res.cmp.total.tags) || '—'}`);
+    lines.push(`Types now:    ${typeLine(res.cur.total.types) || '—'}`);
+    if (c) lines.push(`Types before: ${typeLine(res.cmp.total.types) || '—'}`);
+    lines.push(`Themes: ${res.themes.map((t) => `#${t.name} ${t.count} ${t.color}`).join(' · ') || '—'}`);
+    lines.push(`Tone: ${res.tone.words.join(', ') || '(no compare)'}${res.tone.reflNow != null ? ` · reflective share ${Math.round(res.tone.reflNow * 100)}% vs ${Math.round(res.tone.reflBefore * 100)}%` : ''}`);
+    lines.push(`Thresholds (${res.kind}): ${Object.entries(res.thresholds).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    OV_CHAPTERS.forEach((ch) => {
+      const list = res.noticed.byChapter[ch];
+      lines.push(`${ch.toUpperCase()} (${list.length})`);
+      const head = res.noticed.headlines[ch];
+      list.slice(0, 10).forEach((f, i) => lines.push(`${i === 0 && head ? (head.dupHeadline ? '!' : '★') : ' '} ${String(Math.round(f.strength * 10) / 10).padStart(6)}  ${f.text}${f.r != null && f.chapter === 'Stayed' ? ` (r ${f.r})` : ''}`));
+      if (list.length > 10) lines.push(`  … +${list.length - 10} more`);
+    });
+    lines.push(`MOMENTS (${res.noticed.moments.length})`);
+    res.noticed.moments.forEach((m) => lines.push(`  ${m.date}  ${m.text}`));
+    lines.push('★ = card headline (deduped across cards) · ! = no unique headline left, fell back to its top');
+    lines.push(`LEDE: ${res.lede.text}`);
+    return lines.join('\n');
+  }
+  function ovDebugDump(res, lk) {
+    const text = ovDebugText(res, lk);
+    console.log(text);
+    console.table(res.noticed.findings.map((f) => ({ chapter: f.chapter, noticer: f.noticer, subject: f.subject.name, c: f.c, p: f.p, strength: Math.round(f.strength * 100) / 100, text: f.text })));
+    window.__overviewDebug = { result: res, text };
+  }
+
+  // --- Screen state + render. ------------------------------------------
+  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null };
+
+  function ovSyncUrl() {
+    const s = ovState;
+    const params = new URLSearchParams();
+    params.set('period', s.kind);
+    params.set('at', ovPeriodFor(s.kind, s.anchor).start);
+    if (s.cmpMode !== 'prev') params.set('compare', s.cmpMode === 'pick' && s.cmpPick ? s.cmpPick : s.cmpMode);
+    if (ovDebugOn()) params.set('overviewDebug', '1');
+    history.replaceState(null, '', `#/overview?${params.toString()}`);
+  }
+
+  function ovCompareLabel(s) {
+    if (s.cmpMode === 'off') return 'Off';
+    const period = ovPeriodFor(s.kind, s.anchor);
+    const cp = ovComparePeriod(period, s.cmpMode, s.cmpPick);
+    return cp ? ovPeriodLabel(cp) : 'Off';
+  }
+
+  function ovRenderHeader(s) {
+    const today = todayIsoLocal();
+    const period = ovPeriodFor(s.kind, s.anchor);
+    const range = ovRange(period, today, null);
+    const next = ovShift(period, 1);
+    const nextDisabled = next.start > today;
+    const idline = range.isCurrent
+      ? `${ovRangeLabel(period)} · so far, through ${formatDate(today, { year: 'auto' })}`
+      : ovRangeLabel(period);
+    const kindBtns = OV_KINDS.map((k) => `<button type="button" class="ov-seg-btn${k === s.kind ? ' active' : ''}" data-ov-kind="${k}" aria-pressed="${k === s.kind}">${OV_KIND_LABEL[k]}</button>`).join('');
+    const pickList = s.menu === 'pick'
+      ? `<div class="ov-cmp-pick">${Array.from({ length: 8 }, (_, i) => ovShift(period, -(i + 1))).map((p) => `<button type="button" class="ov-cmp-opt${s.cmpMode === 'pick' && s.cmpPick === p.start ? ' active' : ''}" data-ov-cmp-pick="${p.start}">${escapeHtml(ovPeriodLabel(p))}</button>`).join('')}</div>`
+      : '';
+    const menu = s.menu
+      ? `<div class="ov-cmp-menu" role="menu">${OV_COMPARE_MODES.map((m) => `<button type="button" class="ov-cmp-opt${s.cmpMode === m.key ? ' active' : ''}" data-ov-cmp="${m.key}" role="menuitem">${escapeHtml(m.label)}${m.key === 'pick' ? ' ›' : ''}</button>`).join('')}${pickList}</div>`
+      : '';
+    return `<div class="dmn-head ov-head">
+      <div class="ov-head-row">
+        <div class="ov-head-main">
+          <div class="dmn-idline">${escapeHtml(idline)}</div>
+          <div class="dmn-title-row"><h1 class="dmn-title">OVERVIEW</h1></div>
+          <div class="home-sub">Your storyline</div>
+          <div class="ov-controls">
+            <div class="ov-seg" role="group" aria-label="Period">${kindBtns}</div>
+            <div class="ov-nav">
+              <button type="button" class="wr-week-nav-btn" data-ov-nav="prev" aria-label="Previous ${OV_KIND_NOUN[s.kind]}">‹</button>
+              <span class="ov-nav-label">${escapeHtml(range.label)}${range.isCurrent ? ' <span class="ov-sofar">so far</span>' : ''}</span>
+              <button type="button" class="wr-week-nav-btn" data-ov-nav="next" aria-label="Next ${OV_KIND_NOUN[s.kind]}"${nextDisabled ? ' disabled' : ''}>›</button>
+              ${range.isCurrent ? '' : `<button type="button" class="wr-week-nav-today" data-ov-nav="now">This ${OV_KIND_NOUN[s.kind]}</button>`}
+            </div>
+            <div class="ov-cmp">
+              <button type="button" class="ov-cmp-btn${s.cmpMode === 'off' ? ' ov-cmp-btn--off' : ''}" data-ov-cmp-toggle aria-haspopup="menu" aria-expanded="${!!s.menu}">Compare <span class="ov-cmp-val">${s.cmpMode === 'off' ? 'Off' : `vs ${escapeHtml(ovCompareLabel(s))}`}</span> ▾</button>
+              ${menu}
+            </div>
+          </div>
+        </div>
+        ${renderCaptureAffordance()}
+      </div>
+    </div>`;
+  }
+
+  function ovRenderBody(res) {
+    const isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+    const themes = isMobile ? res.themes.slice(0, 3) : res.themes;
+    const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
+    const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
+    const totals = res.cmp
+      ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}</span>`
+      : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
+    const chips = themes.length
+      ? themes.map((t) => `<span class="ov-chip"><span class="ov-chip-dot" style="background:${t.color}"></span>#${escapeHtml(t.name)} <span class="ov-chip-n">${t.count}</span></span>`).join('')
+        + `<span class="ov-chip ov-chip--else"><span class="ov-chip-dot" style="background:${OV_ELSE_COLOR}"></span>everything else</span>`
+      : '<span class="ov-placeholder-note">No tagged notes in this period.</span>';
+    const fired = OV_CHAPTERS.filter((ch) => res.noticed.byChapter[ch].length);
+    return `<div class="ov-body">
+      <p class="ov-lede">${escapeHtml(res.lede.text)}</p>
+      <div class="ov-totals">${totals}</div>
+      <div class="ov-placeholder ov-placeholder--hero">
+        <div class="ov-placeholder-label">Theme river · coming in O2</div>
+        <div class="ov-chips">${chips}</div>
+      </div>
+      <div class="ov-placeholder">
+        <div class="ov-placeholder-label">Chapter cards · coming in O3</div>
+        ${fired.length ? `<ul class="ov-placeholder-list">${fired.map((ch) => `<li><b>${ch}</b> (${res.noticed.byChapter[ch].length}) — ${escapeHtml(res.noticed.headlines[ch].text)}</li>`).join('')}</ul>` : '<div class="ov-placeholder-note">Nothing fired this period.</div>'}
+      </div>
+      <div class="ov-placeholder">
+        <div class="ov-placeholder-label">Closing reflection · coming in O4</div>
+        <div class="ov-placeholder-note">What do you make of this ${OV_KIND_NOUN[res.kind]}?</div>
+      </div>
+    </div>`;
+  }
+
+  function ovRecompute() {
+    const s = ovState;
+    if (!s.index) { s.result = null; return; }
+    const res = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, todayIsoLocal());
+    // Colors resolve per visit (not memoized): the widest view seen so far
+    // this session decides them.
+    s.result = { ...res, themes: ovAssignColors(s.kind, res.themesTop) };
+    if (ovDebugOn()) ovDebugDump(s.result, ovLookups(s.index));
+  }
+
+  function paintOverview() {
+    const s = ovState;
+    let body;
+    if (s.loading) body = '<div class="dmn-status">Loading…</div>';
+    else if (s.error) body = `<div class="dmn-status dmn-status--error">${escapeHtml(s.error)}</div>`;
+    else body = s.result ? ovRenderBody(s.result) : '';
+    dmnMain.innerHTML = `${ovRenderHeader(s)}${body}`;
+  }
+
+  function ovApplyQuery(queryParams) {
+    const s = ovState;
+    const today = todayIsoLocal();
+    const q = queryParams || new URLSearchParams();
+    const kind = q.get('period');
+    s.kind = OV_KINDS.includes(kind) ? kind : (s.anchor ? s.kind : 'quarter');
+    const at = q.get('at');
+    s.anchor = (at && /^\d{4}-\d{2}-\d{2}$/.test(at) && at <= today) ? at : (s.anchor || today);
+    const cmp = q.get('compare');
+    if (cmp && /^\d{4}-\d{2}-\d{2}$/.test(cmp)) { s.cmpMode = 'pick'; s.cmpPick = cmp; }
+    else if (cmp && ['prev', 'lastYear', 'off'].includes(cmp)) { s.cmpMode = cmp; s.cmpPick = null; }
+    else if (!queryParams || !queryParams.toString()) { /* keep session state */ }
+    else { s.cmpMode = 'prev'; s.cmpPick = null; }
+  }
+
+  async function mountOverview(queryParams) {
+    ensureFramedShell();
+    // Rail-less single column (like Home / Find / WR) — Capture rides inline.
+    dmnProps.innerHTML = '';
+    const s = ovState;
+    ovApplyQuery(queryParams);
+    s.menu = null;
+    s.loading = !s.index;
+    s.error = null;
+    if (s.index) ovRecompute();
+    paintOverview();
+    try {
+      const index = await getFindIndex();
+      if (index !== s.index) { s.index = index; ovRecompute(); }
+    } catch (err) {
+      console.error('Failed to build Overview data', err);
+      s.error = err.message || 'Could not load Overview — check the Worker.';
+    } finally {
+      s.loading = false;
+      if (currentRoute() === 'overview') { ovSyncUrl(); paintOverview(); }
+    }
+  }
+
+  function ovUpdate(mutator) {
+    const s = ovState;
+    mutator(s);
+    ovRecompute();
+    ovSyncUrl();
+    paintOverview();
+  }
+
+  framedRoot.addEventListener('click', (e) => {
+    if (currentRoute() !== 'overview') return;
+    const s = ovState;
+    const kindBtn = e.target.closest('[data-ov-kind]');
+    if (kindBtn) {
+      const kind = kindBtn.dataset.ovKind;
+      if (kind === s.kind) return;
+      // Zooming keeps your place: the shown period's "now" if it's the
+      // current one, else its first day.
+      const today = todayIsoLocal();
+      const period = ovPeriodFor(s.kind, s.anchor);
+      const anchor = (period.start <= today && today <= period.end) ? today : period.start;
+      ovUpdate((st) => { st.kind = kind; st.anchor = anchor; st.menu = null; if (st.cmpMode === 'pick') { st.cmpMode = 'prev'; st.cmpPick = null; } });
+      return;
+    }
+    const navBtn = e.target.closest('[data-ov-nav]');
+    if (navBtn) {
+      if (navBtn.disabled) return;
+      const dir = navBtn.dataset.ovNav;
+      const today = todayIsoLocal();
+      ovUpdate((st) => {
+        st.menu = null;
+        if (dir === 'now') { st.anchor = today; return; }
+        const p = ovShift(ovPeriodFor(st.kind, st.anchor), dir === 'next' ? 1 : -1);
+        if (p.start > today) return;
+        st.anchor = (p.start <= today && today <= p.end) ? today : p.start;
+        // A picked comparison is relative to the old period; fall back.
+        if (st.cmpMode === 'pick') { st.cmpMode = 'prev'; st.cmpPick = null; }
+      });
+      return;
+    }
+    if (e.target.closest('[data-ov-cmp-toggle]')) {
+      s.menu = s.menu ? null : 'modes';
+      paintOverview();
+      return;
+    }
+    const cmpBtn = e.target.closest('[data-ov-cmp]');
+    if (cmpBtn) {
+      const mode = cmpBtn.dataset.ovCmp;
+      if (mode === 'pick') { s.menu = s.menu === 'pick' ? 'modes' : 'pick'; paintOverview(); return; }
+      ovUpdate((st) => { st.cmpMode = mode; st.cmpPick = null; st.menu = null; });
+      return;
+    }
+    const pickBtn = e.target.closest('[data-ov-cmp-pick]');
+    if (pickBtn) {
+      ovUpdate((st) => { st.cmpMode = 'pick'; st.cmpPick = pickBtn.dataset.ovCmpPick; st.menu = null; });
+      return;
+    }
+    if (s.menu && !e.target.closest('.ov-cmp-menu')) { s.menu = null; paintOverview(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || currentRoute() !== 'overview' || !ovState.menu) return;
+    ovState.menu = null;
+    paintOverview();
+  });
+
   // --- Hash router ------------------------------------------------------
   // Static routes match the whole hash; entity routes are a singular noun
   // + Notion page id (#/note/{id}, #/task/{id}, ...) — parsed by splitting
   // on "/" rather than matched against a fixed list, since the id half is
   // arbitrary. Anything unrecognized (including a bare entity name with no
   // id) falls back to Home rather than erroring.
-  const STATIC_ROUTES = ['home', 'inbox', 'today', 'weekly-review', 'find'];
+  const STATIC_ROUTES = ['home', 'inbox', 'today', 'weekly-review', 'find', 'overview'];
 
   // Find (§3/§6, Find Build Brief) is the one route that carries query
   // state (q/domain/tab) so a search survives refresh/sharing — split off
@@ -19211,7 +20263,7 @@
     if (segments.length === 0) return { name: 'home' };
     const [first, second] = segments;
     if (STATIC_ROUTES.includes(first)) {
-      return first === 'find' ? { name: first, query: new URLSearchParams(queryString) } : { name: first };
+      return (first === 'find' || first === 'overview') ? { name: first, query: new URLSearchParams(queryString) } : { name: first };
     }
     // Compose (§1) — the one route whose id segment is OPTIONAL: #/compose
     // (new note) vs #/compose/{id} (continue an existing one). Parsed
@@ -19417,6 +20469,8 @@
       mountFind(route.query);
     } else if (route.name === 'home') {
       mountHomeDashboard();
+    } else if (route.name === 'overview') {
+      mountOverview(route.query);
     } else if (route.name === 'compose') {
       mountCompose(route.id);
     } else if (ENTITY_ROUTES.includes(route.name)) {
