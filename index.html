@@ -2834,7 +2834,8 @@
   .ov-card-face { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
   .ov-card-face:focus-visible { outline: 2px solid #3A4410; outline-offset: 4px; border-radius: 6px; }
   .ov-card-label { display: block; font: 500 12px 'IBM Plex Sans', sans-serif; letter-spacing: .12em; color: #5B6340; }
-  .ov-card-graphic { display: flex; justify-content: center; align-items: center; height: 64px; margin: 10px 0 8px; }
+  .ov-card-graphic { display: flex; width: 100%; justify-content: center; align-items: center; min-height: 64px; margin: 10px 0 8px; }
+  .ov-card-label { width: 100%; }
   .ov-card--open .ov-card-graphic { justify-content: flex-start; }
   .ov-mini { width: 240px; max-width: 100%; height: 56px; overflow: visible; }
   .ov-spark-pre { fill: none; stroke: #CFC8B5; stroke-width: 3; stroke-linecap: round; }
@@ -2843,9 +2844,22 @@
   .ov-mini-n { font: 12px 'IBM Plex Sans', sans-serif; fill: #5B6340; }
   .ov-mini-off { fill: #F6F2E9; stroke-width: 1.5; }
   .ov-mini-link { stroke: #2A3408; stroke-width: 2; stroke-dasharray: 3 4; }
-  .ov-mini--chips { display: flex; gap: 8px; align-items: center; justify-content: center; height: auto; width: auto; min-width: 0; }
-  .ov-check + .ov-check { flex-shrink: 0; }
-  .ov-check { font: 14px 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #CFC8B5; border-radius: 999px; padding: 5px 14px; white-space: nowrap; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .ov-mini--chips { display: flex; gap: 8px; align-items: center; justify-content: center; height: auto; width: 100%; }
+  .ov-check + .ov-check { flex-shrink: 0; white-space: nowrap; }
+  .ov-check { font: 14px/1.3 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #CFC8B5; border-radius: 14px; padding: 5px 14px; white-space: normal; overflow-wrap: normal; word-break: normal; text-align: center; }
+  .ov-mini--ticks { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; height: auto; max-width: 260px; }
+  .ov-tick-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #7C8A55; color: #F6F2E9; font: 600 11px 'IBM Plex Sans', sans-serif; }
+  .ov-tick-more { font: 12px 'IBM Plex Sans', sans-serif; color: #5B6340; margin-left: 4px; }
+  .ov-mini--pin { display: flex; align-items: center; gap: 10px; height: auto; width: 240px; color: #2A3408; }
+  .ov-pin-ico svg { width: 22px; height: 22px; display: block; }
+  .ov-pin-track { flex: 1; height: 10px; border-radius: 5px; background: #F6F2E9; overflow: hidden; }
+  .ov-pin-fill { display: block; height: 100%; border-radius: 5px; background: #8FA3A3; }
+  .ov-pin-age { font: 12px 'IBM Plex Sans', sans-serif; color: #5B6340; white-space: nowrap; }
+  .ov-mini--doms { display: flex; align-items: center; justify-content: center; height: auto; width: 100%; }
+  .ov-dom-dot { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; }
+  .ov-dom-link { width: 28px; border-top: 2px dashed #2A3408; margin: 0 6px; }
+  .ov-dom-chips { display: flex; flex-wrap: wrap; gap: 5px; max-width: 70%; }
+  .ov-dom-chip { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .03em; padding: 4px 8px; border-radius: 6px; background: #F6F2E9; color: #2A3408; }
   .ov-card-caption { font-family: 'Newsreader', serif; font-size: 20px; line-height: 1.3; color: #2A3408; }
   .ov-hl { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted #2A3408; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
   .ov-hl:hover { background: rgba(42,52,8,.07); border-radius: 3px; }
@@ -3122,7 +3136,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o3-cards';
+  const BUILD_STAMP = '2026-12-21-o3-cards-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -20274,8 +20288,11 @@
     }
     return date < fullSubs[0].start ? 0 : fullSubs.length;
   }
+  // "PRA | note about hope" → "note about hope": the type prefix is
+  // dropped from captions, sentences and highlights (drill rows keep it).
+  function ovCleanTitle(title) { return (title || '').replace(/^\s*[A-Za-z]{2,5}\s*\|\s*/, ''); }
   function ovShortTitle(title, words) {
-    const plain = (title || '').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
+    const plain = ovCleanTitle(title).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
     const parts = plain.split(' ');
     return parts.slice(0, words).join(' ') + (parts.length > words ? '…' : '');
   }
@@ -20685,16 +20702,16 @@
   // A highlighted noun: tap → drill-down. `target` is "f:<finding id>",
   // "tag:<tag id>" or "projects".
   function ovHl(text, target) {
-    return `<button type="button" class="ov-hl" data-ov-drill="${escapeHtml(target)}">${escapeHtml(text)}</button>`;
+    return `<span class="ov-hl" role="button" tabindex="0" data-ov-drill="${escapeHtml(target)}">${escapeHtml(text)}</span>`;
   }
   // Display name of a finding's subject (no "notes" / "activity" suffix).
   function ovSubjectName(f, words) {
     const s = f.subject;
     if (s.kind === 'tag') return `#${s.name}`;
-    if (s.kind === 'type') return ovPluralType(ovTypeName(s.id));
+    if (s.kind === 'type') return `${ovTypeName(s.id)} notes`;
     if (s.kind === 'domain') return s.id;
     if (s.kind === 'tagDomains') return s.name;
-    return words ? ovShortTitle(s.name, words) : s.name;
+    return words ? ovShortTitle(s.name, words) : ovCleanTitle(s.name);
   }
   function ovSubjectHl(f, words) {
     const s = f.subject;
@@ -20745,11 +20762,11 @@
         ]);
       }
       case 'rising': {
-        const unit = k === 'domain' ? 'notes and tasks' : 'notes';
+        const cnt = k === 'type' ? `${f.c}` : `${f.c} ${k === 'domain' ? 'notes and tasks' : 'notes'}`;
         return ovPick(f, [
-          `${X} grew this ${noun}: ${f.c} ${unit}, up from ${f.p}${en()}.`,
-          `${X} rose from ${f.p} to ${f.c} ${unit} this ${noun}${en()}.`,
-          `More ${X} this ${noun}: ${f.c} ${unit}, against ${f.p} in ${cmpLabel}${en()}.`,
+          `${X} grew this ${noun}: ${cnt}, up from ${f.p}${en()}.`,
+          `${X} rose from ${f.p} to ${cnt} this ${noun}${en()}.`,
+          `More ${X} this ${noun}: ${cnt}, against ${f.p} in ${cmpLabel}${en()}.`,
         ]);
       }
       case 'topTheme':
@@ -20770,12 +20787,14 @@
           `${X} has been pinned since ${date(f.pinnedOn)}.`,
         ]);
       }
-      case 'fading':
+      case 'fading': {
+        const cnt = k === 'type' ? `${f.c}` : ovPlural(f.c, 'note');
         return ovPick(f, [
-          `${X} faded this ${noun}: ${ovPlural(f.c, 'note')}, down from ${f.p}.`,
-          `${X} dropped from ${f.p} to ${ovPlural(f.c, 'note')} this ${noun}.`,
-          `${X} went quiet this ${noun}: ${ovPlural(f.c, 'note')}, against ${f.p} in ${cmpLabel}.`,
+          `${X} faded this ${noun}: ${cnt}, down from ${f.p}.`,
+          `${X} dropped from ${f.p} to ${cnt} this ${noun}.`,
+          `${X} went quiet this ${noun}: ${cnt}, against ${f.p} in ${cmpLabel}.`,
         ]);
+      }
       case 'completions': {
         if (k === 'project') {
           const withTasks = f.c ? `, with ${ovPlural(f.c, 'task')} done in it` : '';
@@ -20801,7 +20820,7 @@
         const lk = ovLookups(ovState.index);
         if (k === 'person') {
           const projIds = Array.from(new Set(f.noteIds.flatMap((id) => (lk.noteById.get(id) || {}).projectIds || [])));
-          const names = projIds.map((pid) => (lk.projectById.get(pid) || {}).title).filter(Boolean).slice(0, 3).map(escapeHtml).join(', ');
+          const names = projIds.map((pid) => (lk.projectById.get(pid) || {}).title).filter(Boolean).slice(0, 3).map((t) => escapeHtml(ovCleanTitle(t))).join(', ');
           return `${X} linked ${ovPlural(f.c, 'project')} this ${noun}: ${names}${en()}.`;
         }
         const doms = f.text.replace(/^.*\((.*)\)$/, '$1');
@@ -20899,7 +20918,16 @@
         const lk = ovLookups(ovState.index);
         const dates = f.noteIds.map((id) => (lk.noteById.get(id) || {}).revisit).filter(Boolean);
         present = subs.map((sp) => dates.some((d) => d >= sp.start && d <= sp.end));
-      } else present = subs.map((sp) => sp.end >= f.pinnedOn);
+      } else {
+        // Pinned fallback: a pin and a bar for how long it's been pinned
+        // (to the period's end), on a six-month scale.
+        const days = Math.max(0, ovDaysBetween(f.pinnedOn, res.cur.range.effEnd));
+        const w = Math.floor(days / 7);
+        const m = Math.floor(days / 30);
+        const age = days < 7 ? ovPlural(days, 'day') : days < 60 ? ovPlural(w, 'wk') : ovPlural(m, 'mo');
+        const pct = Math.max(4, Math.min(100, (days / 182) * 100));
+        return `<div class="ov-mini ov-mini--pin" aria-hidden="true"><span class="ov-pin-ico">${PIN_SVG}</span><span class="ov-pin-track"><span class="ov-pin-fill" style="width:${pct.toFixed(0)}%"></span></span><span class="ov-pin-age">${escapeHtml(age)}</span></div>`;
+      }
       const n = present.length;
       const perRow = n > 26 ? Math.ceil(n / 2) : n;
       const rows = Math.ceil(n / perRow);
@@ -20918,11 +20946,15 @@
       const projects = list.filter((x) => x.subject.kind === 'project');
       const others = list.filter((x) => x.subject.kind === 'collection');
       const chips = [];
-      if (projects.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovShortTitle(projects[0].subject.name, 3))}</span>`);
-      else if (others.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovShortTitle(others[0].subject.name, 3))}</span>`);
+      if (projects.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovCleanTitle(projects[0].subject.name))}</span>`);
+      else if (others.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovCleanTitle(others[0].subject.name))}</span>`);
       else {
+        // Only tasks finished: one check per task (max 12), then "+N".
         const t = list.find((x) => x.subject.kind === 'tasks');
-        if (t) chips.push(`<span class="ov-check">✓ ${ovPlural(t.c, 'task')}</span>`);
+        if (t) {
+          const marks = Array.from({ length: Math.min(12, t.c) }, () => '<span class="ov-tick-mark">✓</span>').join('');
+          return `<div class="ov-mini ov-mini--ticks" aria-hidden="true">${marks}${t.c > 12 ? `<span class="ov-tick-more">+${t.c - 12}</span>` : ''}</div>`;
+        }
       }
       const rest = projects.length + others.length - 1;
       if (rest > 0) chips.push(`<span class="ov-check">✓ +${rest}</span>`);
@@ -20930,6 +20962,19 @@
     }
     if (ch === 'Connected') {
       const k = f.subject.kind;
+      if (k === 'tagDomains') {
+        // The tag's dot linked to a chip per domain, in domain colors.
+        const lk = ovLookups(ovState.index);
+        const domColor = new Map();
+        f.noteIds.forEach((id) => { const n = lk.noteById.get(id); if (n && n.domain && n.domain.code && !domColor.has(n.domain.code)) domColor.set(n.domain.code, n.domain); });
+        (lk.projectById || new Map()).forEach((pr) => { if (pr.domain && pr.domain.code && !domColor.has(pr.domain.code)) domColor.set(pr.domain.code, pr.domain); });
+        const codes = (f.text.match(/\(([^)]*)\)\s*$/) || [])[1] || '';
+        const chips = codes.split(',').map((c) => c.trim()).filter(Boolean).map((c) => {
+          const d = domColor.get(c);
+          return `<span class="ov-dom-chip"${d ? ` style="background:${d.fill};color:${d.text}"` : ''}>${escapeHtml(c)}</span>`;
+        }).join('');
+        return `<div class="ov-mini ov-mini--doms" aria-hidden="true"><span class="ov-dom-dot" style="background:${color}"></span><span class="ov-dom-link"></span><span class="ov-dom-chips">${chips}</span></div>`;
+      }
       const a = k === 'pair' ? ovSubjectColor(res, f, 0) : k === 'person' ? '#3A4410' : color;
       const b = k === 'pair' ? ovSubjectColor(res, f, 1) : OV_ELSE_COLOR;
       const n = k === 'pair' ? f.c : (f.text.match(/spanned (\d+)/) || [])[1] || f.c;
@@ -21012,10 +21057,10 @@
         detail = `<div class="ov-card-detail"><ul class="ov-sents">${sentences}</ul>${more}${sel ? ovRenderDrill(res, sel, s.card.all) : ''}</div>`;
       }
       return `<section class="ov-card${open ? ' ov-card--open' : ''}" data-ov-card="${ch}">
-        <button type="button" class="ov-card-face" data-ov-card-toggle="${ch}" aria-expanded="${open}">
-          <span class="ov-card-label">${ch.toUpperCase()}</span>
-          <span class="ov-card-graphic">${ovMiniGraphic(res, ch, head)}</span>
-        </button>
+        <div class="ov-card-face" role="button" tabindex="0" data-ov-card-toggle="${ch}" aria-expanded="${open}">
+          <div class="ov-card-label">${ch.toUpperCase()}</div>
+          <div class="ov-card-graphic">${ovMiniGraphic(res, ch, head)}</div>
+        </div>
         <div class="ov-card-caption">${ovCaption(res, ch, head)}</div>
         ${detail}
       </section>`;
@@ -21321,7 +21366,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if (currentRoute() !== 'overview') return;
-    const season = e.target.closest && e.target.closest('[data-ov-season]');
+    const season = e.target.closest && e.target.closest('[data-ov-season], .ov-hl[role="button"], [data-ov-card-toggle]');
     if (season && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); season.dispatchEvent(new MouseEvent('click', { bubbles: true })); return; }
     if (e.key !== 'Escape') return;
     if (ovState.pop || ovState.pinOpen != null) { ovState.pop = null; ovState.pinOpen = null; ovPaintHero(); return; }
