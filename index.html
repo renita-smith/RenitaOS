@@ -2777,13 +2777,15 @@
   .ov-cmp-opt.active { font-weight: 600; }
   .ov-cmp-pick { border-top: 1px solid #DED8CA; margin-top: 4px; padding-top: 4px; display: grid; grid-template-columns: 1fr 1fr; }
   .ov-body { padding-top: 22px; }
-  .ov-lede { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.3; color: #2A3408; margin: 0 0 8px; max-width: 760px; }
+  .ov-lede { font-family: 'Newsreader', serif; font-size: 24px; line-height: 1.3; color: #2A3408; margin: 0 0 8px; }
   .ov-totals { font: 12px 'IBM Plex Sans', sans-serif; color: #4A5230; margin-bottom: 22px; }
   .ov-totals-vs { color: oklch(0.55 0.012 75); margin-left: 6px; }
   .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
   .ov-placeholder--hero { min-height: 160px; display: flex; flex-direction: column; justify-content: space-between; }
   .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
   .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
+  .ov-placeholder-list { margin: 0; padding-left: 18px; font: 13px/1.7 'IBM Plex Sans', sans-serif; color: #4A5230; }
+  .ov-placeholder-list b { font-weight: 600; color: #2A3408; }
   .ov-chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .ov-chip { display: inline-flex; align-items: center; gap: 6px; font: 12px 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #DED8CA; border-radius: 999px; padding: 4px 10px; }
   .ov-chip-dot { width: 9px; height: 9px; border-radius: 50%; }
@@ -19606,19 +19608,28 @@
 
   // Stayed — a tag present in ≥ 75% of sub-periods; pinned items that were
   // pinned through the period; Revisits that came back in it.
+  // Steady tags (Nita, Dec 21): present in ≥ 75% of sub-periods AND
+  // roughly level vs the comparison — r = (c+1)/(p+1) between 0.67 and
+  // 1.5 — and never a subject that also qualifies as Rising or Fading.
+  // With Compare Off there's no change to test, so presence alone counts.
   function ovNoticeSteady(ctx) {
-    const { cur, lk, index } = ctx;
+    const { cur, cmp, lk, index } = ctx;
+    const moving = new Set((ctx.moving || []).map((f) => `${f.subject.kind}:${f.subject.id}`));
     const out = [];
     const subs = cur.subs;
     if (subs.length >= 2) {
       cur.total.tags.forEach((c, id) => {
+        if (moving.has(`tag:${id}`)) return;
         const present = subs.filter((sp) => sp.tags.get(id)).length;
         const share = present / subs.length;
         if (share < 0.75) return;
+        const p = cmp ? (cmp.total.tags.get(id) || 0) : null;
+        const r = cmp ? homeStrength(c, p).r : null;
+        if (cmp && (r < 0.67 || r > 1.5)) return;
         const name = ovTagName(lk, id);
         if (!name) return;
         out.push(ovFinding('steady', 'Stayed', { kind: 'tag', id, name }, {
-          c, p: null, present, of: subs.length, strength: Math.round(c * share * 100) / 100,
+          c, p, r: r == null ? null : Math.round(r * 100) / 100, present, of: subs.length, strength: Math.round(c * share * 100) / 100,
           text: `#${name} showed up in ${present} of ${subs.length} ${cur.range.kind === 'week' || cur.range.kind === 'month' ? 'days' : 'weeks'}`,
           noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(id)),
         }));
@@ -19839,20 +19850,67 @@
   // strength within each chapter.
   function ovRunNoticers(ctx) {
     const began = ovNoticeFirstAppearances(ctx);
+    const rising = ovNoticeRising({ ...ctx, began });
+    const fading = ovNoticeFading(ctx);
     const all = [
       ...began,
-      ...ovNoticeRising({ ...ctx, began }),
-      ...ovNoticeSteady(ctx),
-      ...ovNoticeFading(ctx),
+      ...rising,
+      ...ovNoticeSteady({ ...ctx, moving: [...rising, ...fading] }),
+      ...fading,
       ...ovNoticeCompletions(ctx),
       ...ovNoticeNewPairings(ctx),
     ];
     const byChapter = {};
     OV_CHAPTERS.forEach((ch) => { byChapter[ch] = all.filter((f) => f.chapter === ch).sort((a, b) => b.strength - a.strength); });
-    return { findings: all.sort((a, b) => b.strength - a.strength), byChapter, moments: ovNoticeMoments(ctx).sort((a, b) => (a.date < b.date ? -1 : 1)) };
+    const headlines = ovAssignHeadlines(byChapter);
+    // Each card's list leads with its headline, then the rest by strength.
+    OV_CHAPTERS.forEach((ch) => {
+      const h = headlines[ch];
+      if (h) byChapter[ch] = [h, ...byChapter[ch].filter((f) => f !== h)];
+    });
+    return { findings: all.sort((a, b) => b.strength - a.strength), byChapter, headlines, moments: ovNoticeMoments(ctx).sort((a, b) => (a.date < b.date ? -1 : 1)) };
   }
 
-  // --- Lede: tone words from simple rules + the 2–3 strongest findings.
+  // The tags / people / projects (etc.) a finding is about. A tag pair is
+  // about both its tags; a tag-across-domains finding is about its tag.
+  function ovFindingEntities(f) {
+    const s = f.subject;
+    if (s.kind === 'pair') return s.id.split('|').map((id) => `tag:${id}`);
+    if (s.kind === 'tagDomains') return [`tag:${s.id}`];
+    return [`${s.kind}:${s.id}`];
+  }
+  // Headline dedupe (Nita, Dec 21): a tag / person / project may be the
+  // TOP finding of only one card. Every finding is scored by its strength
+  // normalized within its own card (score ÷ that card's max); taking them
+  // best-first, a card takes the first finding none of whose subjects is
+  // already some card's headline. Cards that run out fall back to their
+  // own top finding (marked dup in the debug dump). Lower-ranked mentions
+  // inside a card's list are unaffected.
+  function ovAssignHeadlines(byChapter) {
+    const cands = [];
+    OV_CHAPTERS.forEach((ch) => {
+      const list = byChapter[ch];
+      if (!list.length) return;
+      const max = list[0].strength || 1;
+      list.forEach((f, i) => cands.push({ ch, f, norm: f.strength / max, i }));
+    });
+    cands.sort((a, b) => b.norm - a.norm || a.i - b.i);
+    const headlines = {};
+    const taken = new Set();
+    cands.forEach(({ ch, f }) => {
+      if (headlines[ch]) return;
+      const ents = ovFindingEntities(f);
+      if (ents.some((e) => taken.has(e))) return;
+      headlines[ch] = f;
+      ents.forEach((e) => taken.add(e));
+    });
+    OV_CHAPTERS.forEach((ch) => {
+      if (!headlines[ch] && byChapter[ch].length) headlines[ch] = { ...byChapter[ch][0], dupHeadline: true };
+    });
+    return headlines;
+  }
+
+  // --- Lede tone: simple rules.
   // Volume vs compare → fuller / quieter (±15%); reflective share
   // (Reflection / Prayer / Teaching) up ≥ 5 points → "more reflective";
   // tasks done up ≥ 15% → "busy".
@@ -19877,47 +19935,21 @@
     if (!words.length) words.push('steady');
     return { words, volume, reflNow, reflBefore };
   }
-  const OV_LEDE_VERB = { Began: 'began', Grew: 'grew', Stayed: 'stayed', Faded: 'faded', Finished: 'finished', Connected: 'came together' };
-  function ovFindingPhrase(f) {
-    const s = f.subject;
-    if (s.kind === 'tasks') return `${f.c} task${f.c === 1 ? '' : 's'} got done`;
-    if (s.kind === 'revisits') return `${f.c} revisit${f.c === 1 ? '' : 's'} came back`;
-    if (s.kind === 'pinnedNote' || s.kind === 'pinnedCollection') return `${s.name} stayed pinned`;
-    if (s.kind === 'person') return `${s.name} linked ${f.c} projects`;
-    if (s.kind === 'tagDomains') return `${s.name} crossed domains`;
-    if (s.kind === 'collection') return `${s.name} came to a close`;
-    if (s.kind === 'tag' && f.chapter === 'Began') return `#${s.name} began`;
-    if (s.kind === 'tag') return `#${s.name} ${OV_LEDE_VERB[f.chapter]}`;
-    if (s.kind === 'type') return `${s.name} ${f.chapter === 'Grew' ? 'grew' : 'faded'}`;
-    return `${s.name} ${OV_LEDE_VERB[f.chapter]}`;
-  }
-  function ovJoin(parts) {
-    if (parts.length <= 1) return parts.join('');
-    return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
-  }
-  function ovBuildLede(range, tone, findings) {
+  // One short headline line (Nita, Dec 21): the period + its tone words,
+  // e.g. "Q4 2026 so far — a fuller, more reflective quarter." No tag
+  // names: those belong to the chapter cards. With Compare Off there's
+  // nothing to be fuller or quieter than, so it states the volume instead.
+  function ovBuildLede(range, tone, cur) {
     const noun = OV_KIND_NOUN[range.kind];
     const title = `${range.label}${range.isCurrent ? ' so far' : ''}`;
-    // One finding per chapter, strongest first, up to 3. Type shifts are
-    // left out here: the tone words ("more reflective") already say them.
-    const picked = [];
-    const seen = new Set();
-    findings.forEach((f) => {
-      if (picked.length >= 3 || seen.has(f.chapter) || f.subject.kind === 'type') return;
-      seen.add(f.chapter);
-      picked.push(f);
-    });
-    // With Compare Off there's nothing to be fuller or quieter than, so
-    // the line is just the period and its strongest findings.
-    let head = title;
     if (tone.words.length) {
       const w = tone.words;
       const toneText = (w[0] === 'quieter' && w[1] === 'busy') ? 'quieter but busy' : w.join(', ');
-      head = `${title} — a ${toneText} ${noun}`;
+      return { text: `${title} — a ${toneText} ${noun}.` };
     }
-    if (!picked.length) return { text: `${head}.`, picked };
-    const tail = ovJoin(picked.map(ovFindingPhrase));
-    return { text: `${head}: ${tail}.`, picked };
+    const n = cur.notes.length;
+    const t = cur.tasks.length;
+    return { text: `${title} — ${n} note${n === 1 ? '' : 's'} and ${t} task${t === 1 ? '' : 's'} done.` };
   }
 
   // --- The whole computation for a (period, compare) pair, memoized per
@@ -19940,7 +19972,7 @@
     const ctx = { kind, cur, cmp, index, lk, themes: themesTop };
     const noticed = ovRunNoticers(ctx);
     const tone = ovTone(cur, cmp);
-    const lede = ovBuildLede(range, tone, noticed.findings);
+    const lede = ovBuildLede(range, tone, cur);
     const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, thresholds: ovThresholds(kind) };
     memo.set(key, result);
     return result;
@@ -19980,11 +20012,13 @@
     OV_CHAPTERS.forEach((ch) => {
       const list = res.noticed.byChapter[ch];
       lines.push(`${ch.toUpperCase()} (${list.length})`);
-      list.slice(0, 10).forEach((f) => lines.push(`  ${String(Math.round(f.strength * 10) / 10).padStart(6)}  ${f.text}`));
+      const head = res.noticed.headlines[ch];
+      list.slice(0, 10).forEach((f, i) => lines.push(`${i === 0 && head ? (head.dupHeadline ? '!' : '★') : ' '} ${String(Math.round(f.strength * 10) / 10).padStart(6)}  ${f.text}${f.r != null && f.chapter === 'Stayed' ? ` (r ${f.r})` : ''}`));
       if (list.length > 10) lines.push(`  … +${list.length - 10} more`);
     });
     lines.push(`MOMENTS (${res.noticed.moments.length})`);
     res.noticed.moments.forEach((m) => lines.push(`  ${m.date}  ${m.text}`));
+    lines.push('★ = card headline (deduped across cards) · ! = no unique headline left, fell back to its top');
     lines.push(`LEDE: ${res.lede.text}`);
     return lines.join('\n');
   }
@@ -20059,9 +20093,11 @@
   function ovRenderBody(res) {
     const isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
     const themes = isMobile ? res.themes.slice(0, 3) : res.themes;
+    const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
+    const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
     const totals = res.cmp
-      ? `${res.cur.notes.length} notes · ${res.cur.tasks.length} tasks done <span class="ov-totals-vs">vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}</span>`
-      : `${res.cur.notes.length} notes · ${res.cur.tasks.length} tasks done`;
+      ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}</span>`
+      : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
     const chips = themes.length
       ? themes.map((t) => `<span class="ov-chip"><span class="ov-chip-dot" style="background:${t.color}"></span>#${escapeHtml(t.name)} <span class="ov-chip-n">${t.count}</span></span>`).join('')
         + `<span class="ov-chip ov-chip--else"><span class="ov-chip-dot" style="background:${OV_ELSE_COLOR}"></span>everything else</span>`
@@ -20076,7 +20112,7 @@
       </div>
       <div class="ov-placeholder">
         <div class="ov-placeholder-label">Chapter cards · coming in O3</div>
-        <div class="ov-placeholder-note">${fired.length ? `Would show: ${fired.map((ch) => `${ch} (${res.noticed.byChapter[ch].length})`).join(' · ')}` : 'Nothing fired this period.'}</div>
+        ${fired.length ? `<ul class="ov-placeholder-list">${fired.map((ch) => `<li><b>${ch}</b> (${res.noticed.byChapter[ch].length}) — ${escapeHtml(res.noticed.headlines[ch].text)}</li>`).join('')}</ul>` : '<div class="ov-placeholder-note">Nothing fired this period.</div>'}
       </div>
       <div class="ov-placeholder">
         <div class="ov-placeholder-label">Closing reflection · coming in O4</div>
