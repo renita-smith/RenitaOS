@@ -438,7 +438,7 @@ Act headers are a numbered olive ring (1/2/3) + serif act title + muted serif su
 Two panels replace the standalone's separate "Completed/Needing attention" split and Note Station, each with its own **Notes / Tasks toggle**:
 
 - **Inbox panel** — unprocessed items needing a first pass. Notes track = Notes with Status = Inbox (Backend Notes §5's "unprocessed" marker); Tasks track = active tasks overdue or due this week.
-- **Review panel** — the retrospective look-back. Notes track = Active-status notes; Tasks track = tasks completed this week.
+- **Review panel** — the retrospective look-back. Notes track = Active-status notes **created or edited in the viewed week** (*amended Dec 2026, Addendum 18 — was every Active note, which piled up week after week*); Tasks track = tasks completed this week.
 
 The Tag Station stays a separate section below both panels, unchanged.
 
@@ -448,6 +448,7 @@ The Tag Station stays a separate section below both panels, unchanged.
 - Each tab shows the **first 10 rows + "Show all N"**, expanding in place (per tab and track).
 - **Revisit on a past week:** the tab is disabled with the tooltip "Live — view the current week"; a remembered Revisit choice shows that line plus a "Jump to this week" link.
 - **Revisit with 0 due:** "Nothing waiting." plus the "{N} coming back next week" line if any.
+- **Review → Notes, Pinned (Dec 2026, Addendum 18):** on the current week a **Pinned** group sits on top, then **This week**; the switch reads "Review N · M pinned". Past weeks hide the Pinned group.
 
 ## Freeze-on-save + week-over-week
 
@@ -628,7 +629,7 @@ Debounced (~1.5s idle) + save-on-blur + save-on-route-away, diffed against a `la
 *Written from the code on `main` during the Oct 3 2026 reconciliation. **Live-verified Nov 12 2026** — Nita confirmed the drift flags match reality. **Visual refresh Nov 2026** (see "Visual refresh" below) — computation unchanged except the catch-all exclusion.*
 
 ## Role — noticing, not seeking
-Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026).
+Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026). The **Pinned strip** (Addendum 18) is navigation only and doesn't change this rule.
 
 ## Frame
 Shared chrome (rail + wordmark + Capture), **no `.shell` grid**, rail-less single column per Addendum 6 — same trade as Find and Weekly Review. Header: long date (ID-line position) · serif **HOME** title · Pulse line; header actions = **New** (Compose) + **Capture**. Every row reuses the shipped dense row (`.pf-row`); the only Home-specific piece is the right-zone reason/evidence text.
@@ -658,6 +659,7 @@ Approved from a rendered mock. Presentation only; every rule above stands except
 - **Header:** long date · serif HOME · italic sub "What's shifted in the last 14 days". The Pulse *line* is retired.
 - **Metric tiles** (sage, `.wr-metric` treatment): Inbox · Projects drifting · Domains drifting · Shifts — **always shown, zero included** (a tile row reads zero as information). A non-zero drift count renders in amber `#8a5a1f`, Home's single "look here" accent.
 - **Domain strip:** all six domains in their own colors, each tile linking to its Domain. **Drifting** = outlined + dot; **Dormant** = faded; otherwise **Active**. This *replaces* the "Domains drifting" and "Dormant" row lists.
+- **Pinned strip** (Dec 2026, Addendum 18): a quiet **PINNED** strip below the tiles and domain strip, above the numbered acts. Unnumbered; hides when empty; never affects All quiet.
 - **Sections** are numbered serif acts (`.wr-act` treatment), numbered only among those that render: **Revisit** ("notes you set aside for now", Addendum 17) → Needs attention ("what's gone quiet") → Trends ("what's rising") → On this day ("from past years").
 - **Project cards** (Projects drifting, Worth closing): sage card, 4px left edge in the domain's text color, title + handle, domain chip + evidence, and a **4-week completion sparkline** (weekly buckets ending today). Evidence = "last done N days ago" (most recent completion *ever*, not just in-window) or "no completions yet"; Worth closing = "all N tasks done · quiet 14d".
 - **Trend cards:** kind label (Emerging theme / Rising tag / Rising domain / Mode shift / Showing up together), a plain-language name, and two bars — last 14d vs prior — scaled to the larger.
@@ -885,3 +887,41 @@ Amends Addendum 4. In Act 1, the **Revisit** tab of the Act 1 switcher (Addendum
 - Quiet line: "{N} coming back next week" (next Sunday ≤ Revisit ≤ next Saturday); hides at zero. With nothing due the tab shows "Nothing waiting." (plus that line if any). First 10 rows + "Show all N".
 - **Revisit data is re-read on every visit** (`wrLoadRevisit`), while the rest of WR's data still loads once per session. Typed reflection drafts survive the repaint.
 
+---
+
+# Addendum 18 — Pinned (Dec 2026)
+
+*From the Pinned + Review Tab build brief (Dec 20 2026). Built one slice per PR, each merged and checked live before the next: **P1** Pin / Unpin on the Note and Collection profiles (#145), **P2** Weekly Review Review tab (#146), **P3** Home Pinned strip (#147). Schema: `Pinned` (Checkbox) + `Pinned On` (Date) on Notes and Collections — Backend Notes §2. Name settled by Nita Dec 20 from her office corkboard ("things I don't want to forget or get lost on my desk"); considered and dropped: Selah, Nightstand, Shelf, Board, Pinboard.*
+
+## The model
+- **Pinned** is a small, deliberate set of **Notes and Collections** Nita is still chewing on ("open in mind"). It stays week to week until she unpins it.
+- **Independent of Status:** an Active or Closed note can be pinned.
+- **Not Revisit.** Revisit is *time* (bring it back later); Pinned is *attention* (keep it close now).
+- **Age, no reminders.** Each pinned item shows how long it's been pinned ("today" · "4 days" · "3 wks" · "2 mos", `pinAgeLabel`), from `Pinned On`.
+- **Soft limit:** pinning when 7+ items are already pinned still pins; the toast adds "· your Pinned list is getting full". Never blocks.
+- Properties are found by type + keyword "pinned" (checkbox / date). Every write has Undo in the app-level toast slot.
+
+## Pin / Unpin on profiles (P1)
+- A **Pin** toggle in the title row of the Note and Collection profiles — an outlined action (Home Revisit's button shape), never a property pill. Pinned: filled, "**Pinned · 3 wks** ⌄". On phone it sits under the title.
+- **Pin** writes `Pinned = true` + `Pinned On = today`. Toast "Pinned · Undo".
+- **Unpin** opens a small menu: **Unpin** (clears both) · **Unpin and close** (also Status → Closed) · **Unpin and revisit later** (clears both, then opens R1's Revisit popover; setting a date folds into one Undo that re-pins and clears the date). Close and revisit are **Notes only**: Collections have no Status-close rule or Revisit property. Close is hidden on a note that's already Closed.
+- **A Collection replaces its notes:** pinning a Collection that holds pinned notes asks "Replace {n} pinned notes from this collection?" — **Replace** (default focus; unpins those notes) / **Keep both**. Undo re-pins those notes with their original `Pinned On`.
+
+## Weekly Review — Review tab (P2)
+Amends Addendum 4.
+- **Week scope (the pile-up fix):** Review → Notes lists Active notes **created or edited within the viewed week** (Sun 00:00 → Sat 23:59, local; `created_time` or `last_edited_time` in the window). Older Active notes stay findable everywhere else. Review → Tasks is unchanged.
+- **Pinned group** at the top, **current week only** (live state, like Revisit): pinned Notes and Collections, oldest pinned first. Borderless rows: age · a "Collection" label for collections · title + handle (opens the profile) · the note's Revisit line if set · actions **Unpin** (P1's menu) · **Revisit** (R1 popover; Notes only, stays pinned). A pinned note never also shows in the week list. Empty → the group hides.
+- In WR, **Unpin and revisit later** opens the Revisit popover first and saves the unpin and the date together on **Set**, so the row keeps its anchor until a date is chosen. One Undo restores both.
+- **Pin** (outlined, with the pin icon) on this week's Review → Notes rows. Pinning moves the row up into Pinned. Shown on the **current week only** (confirmed with Nita Dec 21).
+- Switch count: "**Review N · M pinned**" (notes track; M omitted at zero).
+- **Past weeks:** no Pinned group and no Pin button; the list shows that week's scoped notes, pinned ones included.
+- Pinned data is re-read on every visit (`wrLoadPinned`), like Revisit.
+
+## Home — Pinned strip (P3)
+Amends Addendum 8.
+- A quiet strip **below the metric tiles and domain strip, above the numbered acts**: label **PINNED**, then up to **7** compact items (the database's icon · title · age), oldest pinned first; "+N more" past 7. Wraps on desktop, stacks on phone.
+- **Navigation only:** tapping opens the profile, where pin and unpin happen. Home's read-only rule holds.
+- Hidden when nothing is pinned. Doesn't affect All quiet (pinned items aren't "needs attention").
+
+## Out of scope (later)
+Pin from Find rows (with Find select / shared `bulkSelect`); bulk pin (with WR select); the Collection Story view (January); Home's "Start a collection?" suggestion on emerging themes.
