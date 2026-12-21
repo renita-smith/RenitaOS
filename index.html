@@ -1043,6 +1043,29 @@
   .rv-confirm-line { font-size: 12.5px; color: var(--text); }
   .rv-set { align-self: flex-end; border: none; background: var(--text); color: var(--cream); font: inherit; font-size: 12px; font-weight: 600; padding: 6px 14px; border-radius: var(--radius-sm); cursor: pointer; }
   .rv-set:hover { background: #3A4410; }
+  /* Pinned P1 — the Pin toggle in the profile title row. Outlined action
+     (Home Revisit's .hrv-btn shape), filled once pinned; never a pill. */
+  .dmn-title-actions { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex: none; }
+  .pin-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: var(--radius-sm); border: 1px solid var(--text); background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .pin-btn:hover, .pin-btn.on { background: #DBE2C1; }
+  .pin-btn--on { background: var(--text); color: var(--cream); }
+  .pin-btn--on:hover, .pin-btn--on.on { background: #3A4410; }
+  .pin-btn:disabled { opacity: .5; cursor: default; }
+  .pin-btn svg { flex-shrink: 0; }
+  .pin-caret { opacity: .7; font-size: 10px; margin-left: 2px; }
+  .pin-pop { width: 252px; padding: 6px; }
+  .pin-pop .rv-preset { padding: 9px 10px; }
+  .pin-q { font-size: 13.5px; line-height: 1.35; color: var(--text); padding: 6px 6px 10px; }
+  .pin-actions { display: flex; justify-content: flex-end; gap: 6px; padding: 0 4px 4px; }
+  .pin-keep { border: 1px solid var(--hairline); background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; }
+  .pin-keep:hover { background: oklch(0.96 0.006 75); }
+  .pin-actions .rv-set { align-self: auto; }
+  .pin-actions button:focus-visible { outline: 2px solid #9AAB6E; outline-offset: 2px; }
+  /* Phone: the toggle drops under the title so the title keeps its width. */
+  @media (max-width: 820px) {
+    .dmn-title-row:has(.dmn-title-actions) { flex-wrap: wrap; row-gap: 10px; }
+    .dmn-title-actions { margin-left: 0; flex-basis: 100%; }
+  }
   .pf-pill-caret[data-pfe-action] { cursor: pointer; padding: 2px; }
   .pf-pill-caret[data-pfe-action]:hover { opacity: .9; }
   .pf-pill--value[data-pfe-action] { cursor: pointer; }
@@ -2942,7 +2965,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-d4-project';
+  const BUILD_STAMP = '2026-12-21-p1-pinned';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -6670,6 +6693,7 @@
     else if (name === 'weekly-review') paintWeeklyReview();
     else if (name === 'find') paintFind();
     else if (name === 'compose') paintCompose();
+    else if (name === 'collection' || name === 'person' || name === 'tag') paintRelationProfile();
     adjustPfePopoverPosition();
   }
 
@@ -6696,7 +6720,7 @@
       popEl.style.left = '0px';
       // Revisit R1 — its popover hangs from a right-aligned rail value, so
       // it aligns to that value's right edge instead of its left.
-      if (popEl.classList.contains('rv-pop') && popEl.parentElement) {
+      if ((popEl.classList.contains('rv-pop') || popEl.classList.contains('pin-pop')) && popEl.parentElement) {
         popEl.style.left = `${popEl.parentElement.getBoundingClientRect().width - popEl.getBoundingClientRect().width}px`;
       }
       popEl.classList.remove('tg-popover--up');
@@ -8880,6 +8904,8 @@
       // Revisit R1 — resolved by type + keyword, like Date.
       getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit'),
     ]);
+    // Pinned P1 — Pinned (checkbox) + Pinned On (date), type + keyword.
+    const pin = await readPinState(CONFIG.DB.NOTES, page);
     // No CONFIG-literal fallback here — a genuine resolution miss should
     // leave the field null (read as empty, write aborts with a toast)
     // rather than risk sending a name that might not exist on the live
@@ -8949,7 +8975,7 @@
     if (domainRel.length) domainName = domainRel[0].name;
 
     return {
-      id: page.id, title, uniqueId, statusName, types, date, revisit,
+      id: page.id, title, uniqueId, statusName, types, date, revisit, pin,
       domainId, domainName,
       projects, people, tags, collections, resources,
       icons: { projects: projectsIcon, people: peopleIcon, tags: tagsIcon, collections: collectionsIcon, resources: resourcesIcon, domains: domainsIcon },
@@ -9053,7 +9079,7 @@
   function renderNoteHeader(n) {
     return `<div class="dmn-head">${renderBackButton()}
       <div class="dmn-idline"><span class="dmn-crumb-id">${n.uniqueId ? escapeHtml(n.uniqueId) : '—'}</span></div>
-      <div class="dmn-title-row">${renderEditableTitleHtml('note', n.title)}</div>
+      <div class="dmn-title-row">${renderEditableTitleHtml('note', n.title)}${renderPinControl('note', n)}</div>
     </div>`;
   }
 
@@ -11129,6 +11155,8 @@
     const uniqueIdVal = uniqueIdProp ? (page.properties[uniqueIdProp] || {}).unique_id : null;
     const uniqueId = uniqueIdVal ? formatUniqueId(uniqueIdVal.prefix, uniqueIdVal.number) : null;
     const typeName = typeProp ? (((page.properties[typeProp] || {}).select || {}).name || null) : null;
+    // Pinned P1 — Collections carry Pinned / Pinned On too.
+    const pin = entityKey === 'collection' ? await readPinState(consumer.dbId, page) : null;
 
     const tabKeys = RELATION_TAB_SETS[entityKey];
     const tabs = await Promise.all(tabKeys.map(async (tabKey, idx) => {
@@ -11156,7 +11184,7 @@
     // right-rail Log section, which this trio didn't have before.
     return {
       id: page.id, title, uniqueId, consumerLabel: consumer.label, tabs,
-      typeName, hasTypeProp: !!typeProp,
+      typeName, hasTypeProp: !!typeProp, pin,
       createdTime: page.created_time, lastEditedTime: page.last_edited_time,
     };
   }
@@ -11322,7 +11350,7 @@
     const kind = RP_KIND_LABEL[relationProfileState.entityKey] || d.consumerLabel;
     return `<div class="dmn-head">${renderBackButton()}
       <div class="dmn-idline"><span class="dmn-crumb-id">${d.uniqueId ? escapeHtml(d.uniqueId) : '—'}</span><span class="rp-kind">· ${escapeHtml(kind.toUpperCase())}</span></div>
-      <div class="dmn-title-row"><h1 class="dmn-title">${escapeHtml(d.title || 'Untitled')}</h1></div>
+      <div class="dmn-title-row"><h1 class="dmn-title">${escapeHtml(d.title || 'Untitled')}</h1>${relationProfileState.entityKey === 'collection' ? renderPinControl('collection', d) : ''}</div>
       ${summary ? `<div class="rp-summary">${escapeHtml(summary)}</div>` : ''}
     </div>`;
   }
@@ -12972,7 +13000,15 @@
       await patchProperties(id, datePropertyPatch(prop, iso));
       if (s.id === id && s.data) { s.data.revisit = iso || null; paintActiveProfile(); }
       if (opts.isUndo) return;
-      const message = iso ? `Revisit set · ${revisitDates.label(iso).replace(/^Week of/, 'week of')}` : 'Revisit cleared';
+      let message = iso ? `Revisit set · ${revisitDates.label(iso).replace(/^Week of/, 'week of')}` : 'Revisit cleared';
+      // Pinned P1 — "Unpin and revisit later": one Undo restores both.
+      if (opts.afterUnpin) {
+        message = `Unpinned · ${revisitDates.label(iso).replace(/^Week of/, 'revisit week of')}`;
+        if (!revisitDates.isWeekStart(iso)) message = `Unpinned · revisit ${formatDate(iso, { year: 'auto' })}`;
+        const restore = opts.afterUnpin;
+        showAppUndo(message, async () => { await undoNoteRevisit(id, prop, prior); await restore(); });
+        return;
+      }
       showAppUndo(message, () => undoNoteRevisit(id, prop, prior));
     } catch (err) {
       console.error('Failed to update Revisit', err);
@@ -12990,6 +13026,233 @@
       showAppUndo('Could not undo Revisit — try again.', null, 4000);
     }
   }
+
+  // ==========================================================================
+  // Pinned P1 — Pin / Unpin on the Note and Collection profiles.
+  // Pinned (checkbox) + Pinned On (date) on Notes and Collections, resolved
+  // by type + keyword. Pinned is attention, independent of Status. Every
+  // write leaves Undo in the app-level slot. Collections have no Revisit
+  // property, so "Unpin and revisit later" is offered on Notes only (as is
+  // "Unpin and close").
+  // ==========================================================================
+  const PIN_SOFT_LIMIT = 7;
+  const PIN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 17v5"/><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"/></svg>';
+
+  async function pinProps(dbId) {
+    const [pinnedProp, pinnedOnProp] = await Promise.all([
+      getCheckboxPropByKeyword(dbId, 'pinned'),
+      getDatePropByKeyword(dbId, 'pinned'),
+    ]);
+    return { pinnedProp, pinnedOnProp };
+  }
+  // null when the database has no Pinned checkbox yet — the toggle hides.
+  async function readPinState(dbId, page) {
+    const { pinnedProp, pinnedOnProp } = await pinProps(dbId);
+    if (!pinnedProp) return null;
+    const on = pinnedOnProp ? (page.properties[pinnedOnProp] || {}).date : null;
+    return {
+      dbId, pinnedProp, pinnedOnProp,
+      pinned: !!(page.properties[pinnedProp] || {}).checkbox,
+      pinnedOn: on && on.start ? on.start.slice(0, 10) : null,
+    };
+  }
+  function pinPatch(props, pinned, iso) {
+    const patch = { [props.pinnedProp]: { checkbox: !!pinned } };
+    if (props.pinnedOnProp) Object.assign(patch, datePropertyPatch(props.pinnedOnProp, pinned ? (iso || null) : null));
+    return patch;
+  }
+  // "today" · "1 day" · "4 days" · "3 wks" · "2 mos" — the age shown on
+  // the Pinned toggle (and later the Review tab and Home strip).
+  function pinAgeLabel(iso) {
+    if (!iso) return '';
+    const days = Math.round((revisitDates.parse(todayIsoLocal()) - revisitDates.parse(iso)) / 86400000);
+    if (days <= 0) return 'today';
+    if (days < 7) return days === 1 ? '1 day' : `${days} days`;
+    if (days < 60) { const w = Math.floor(days / 7); return w === 1 ? '1 wk' : `${w} wks`; }
+    const m = Math.floor(days / 30);
+    return m === 1 ? '1 mo' : `${m} mos`;
+  }
+
+  // The record the Pin toggle acts on — whichever profile is mounted.
+  function pinTarget() {
+    const route = currentRoute();
+    if (route === 'note' && noteProfileState.data && noteProfileState.data.pin) {
+      return { kind: 'note', id: noteProfileState.id, data: noteProfileState.data, pin: noteProfileState.data.pin };
+    }
+    const rs = relationProfileState;
+    if (route === 'collection' && rs.entityKey === 'collection' && rs.data && rs.data.pin) {
+      return { kind: 'collection', id: rs.id, data: rs.data, pin: rs.data.pin };
+    }
+    return null;
+  }
+  // Writes a pin state onto the mounted profile's copy, if it's still the
+  // same record, and repaints.
+  function syncPinState(id, pinned, pinnedOn, extra = {}) {
+    const t = pinTarget();
+    if (!t || t.id !== id) return;
+    t.pin.pinned = pinned;
+    t.pin.pinnedOn = pinned ? pinnedOn : null;
+    if (t.kind === 'note' && extra.statusName !== undefined) t.data.statusName = extra.statusName;
+    paintActiveProfile();
+  }
+
+  function renderPinControl(kind, d) {
+    const pin = d && d.pin;
+    if (!pin) return '';
+    const menuOpen = pfeOpenFor('pin', 'menu');
+    const replaceOpen = pfeOpenFor('pin', 'replace');
+    let pop = '';
+    if (menuOpen && pin.pinned) pop = renderUnpinMenu(kind, d);
+    else if (replaceOpen && !pin.pinned) pop = renderPinReplacePrompt(pfeState.popover.notes.length);
+    const age = pinAgeLabel(pin.pinnedOn);
+    const btn = pin.pinned
+      ? `<button type="button" class="pin-btn pin-btn--on${menuOpen ? ' on' : ''}" data-pin-open aria-haspopup="menu" aria-expanded="${menuOpen}" title="Unpin">${PIN_SVG}<span>Pinned${age ? ` · ${escapeHtml(age)}` : ''}</span><span class="pin-caret" aria-hidden="true">⌄</span></button>`
+      : `<button type="button" class="pin-btn${replaceOpen ? ' on' : ''}" data-pin-pin title="Keep this close">${PIN_SVG}<span>Pin</span></button>`;
+    return `<span class="dmn-title-actions"><span class="tg-pop-wrap pin-wrap">${btn}${pop}</span></span>`;
+  }
+  function renderUnpinMenu(kind, d) {
+    const isNote = kind === 'note';
+    const closed = isNote && (d.statusName || '').toLowerCase() === 'closed';
+    const rows = [`<button type="button" class="rv-preset" role="menuitem" data-pin-unpin="plain"><span>Unpin</span></button>`];
+    if (isNote && !closed && d.statusPropName) rows.push(`<button type="button" class="rv-preset" role="menuitem" data-pin-unpin="close"><span>Unpin and close</span><span class="rv-hint">Closed</span></button>`);
+    if (isNote && d.revisitPropName) rows.push(`<button type="button" class="rv-preset" role="menuitem" data-pin-unpin="revisit"><span>Unpin and revisit later</span><span class="rv-hint">›</span></button>`);
+    return `<div class="tg-popover pin-pop" role="menu" aria-label="Unpin"><div class="rv-presets">${rows.join('')}</div></div>`;
+  }
+  function renderPinReplacePrompt(n) {
+    return `<div class="tg-popover pin-pop" role="alertdialog" aria-label="Replace pinned notes">
+      <div class="pin-q">Replace ${n} pinned note${n === 1 ? '' : 's'} from this collection?</div>
+      <div class="pin-actions">
+        <button type="button" class="pin-keep" data-pin-replace="keep">Keep both</button>
+        <button type="button" class="rv-set" data-pin-replace="replace" data-pin-default>Replace</button>
+      </div>
+    </div>`;
+  }
+
+  // Notes in this collection that are pinned — the ones a pinned
+  // collection can stand in for.
+  async function pinnedNotesInCollection(collectionId) {
+    const [{ pinnedProp, pinnedOnProp }, relProp] = await Promise.all([
+      pinProps(CONFIG.DB.NOTES),
+      relationPropertyName(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS).catch(() => null),
+    ]);
+    if (!pinnedProp || !relProp) return [];
+    const pages = await queryAllPages(CONFIG.DB.NOTES, { and: [
+      { property: pinnedProp, checkbox: { equals: true } },
+      { property: relProp, relation: { contains: collectionId } },
+    ] });
+    return pages.map((p) => {
+      const on = pinnedOnProp ? (p.properties[pinnedOnProp] || {}).date : null;
+      return { id: p.id, pinnedOn: on && on.start ? on.start.slice(0, 10) : null };
+    });
+  }
+  // Pinned Notes + Collections, for the soft "getting full" note.
+  async function countPinned() {
+    const counts = await Promise.all([CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS].map(async (dbId) => {
+      const { pinnedProp } = await pinProps(dbId);
+      if (!pinnedProp) return 0;
+      return (await queryAllPages(dbId, { property: pinnedProp, checkbox: { equals: true } })).length;
+    }));
+    return counts[0] + counts[1];
+  }
+
+  const applyPin = withPfeBusy(async (opts = {}) => {
+    const t = pinTarget();
+    if (!t || t.pin.pinned) return;
+    const { id, kind, pin } = t;
+    const today = todayIsoLocal();
+    try {
+      if (kind === 'collection' && !opts.decided) {
+        const notes = await pinnedNotesInCollection(id);
+        if (notes.length) {
+          if (pinTarget() && pinTarget().id === id) {
+            pfeState.popover = { entity: 'pin', field: 'replace', notes };
+            paintActiveProfile();
+            const def = framedRoot.querySelector('[data-pin-default]');
+            if (def) def.focus();
+          }
+          return;
+        }
+      }
+      const replaced = opts.replaceNotes || [];
+      const already = await countPinned().catch(() => null);
+      const notesProps = replaced.length ? await pinProps(CONFIG.DB.NOTES) : null;
+      await patchProperties(id, pinPatch(pin, true, today));
+      syncPinState(id, true, today);
+      for (const n of replaced) {
+        // eslint-disable-next-line no-await-in-loop
+        await patchProperties(n.id, pinPatch(notesProps, false));
+      }
+      let message = 'Pinned';
+      if (replaced.length) message += ` · ${replaced.length} note${replaced.length === 1 ? '' : 's'} unpinned`;
+      if (already != null && already - replaced.length >= PIN_SOFT_LIMIT) message += ' · your Pinned list is getting full';
+      showAppUndo(message, async () => {
+        try {
+          await patchProperties(id, pinPatch(pin, false));
+          syncPinState(id, false, null);
+          for (const n of replaced) {
+            // eslint-disable-next-line no-await-in-loop
+            await patchProperties(n.id, pinPatch(notesProps, true, n.pinnedOn || today));
+          }
+        } catch (err) {
+          console.error('Failed to undo Pin', err);
+          showAppUndo('Could not undo Pin — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('Failed to pin', err);
+      paintActiveProfile();
+      showAppUndo(err.message || 'Could not pin — try again.', null, 4000);
+    }
+  });
+
+  // mode: 'plain' | 'close' (Notes: Status → Closed) | 'revisit' (Notes:
+  // then R1's Revisit popover; setting a date folds into the same Undo).
+  const applyUnpin = withPfeBusy(async (mode = 'plain') => {
+    const t = pinTarget();
+    if (!t || !t.pin.pinned) return;
+    const { id, kind, pin, data } = t;
+    const priorOn = pin.pinnedOn;
+    const priorStatus = kind === 'note' ? data.statusName : undefined;
+    const closing = mode === 'close' && kind === 'note' && data.statusPropName;
+    try {
+      const patch = pinPatch(pin, false);
+      let closedName;
+      if (closing) {
+        closedName = await resolveOptionValue(CONFIG.DB.NOTES, data.statusPropName, 'Closed');
+        Object.assign(patch, statusPropertyPatch(data.statusPropName, closedName));
+      }
+      await patchProperties(id, patch);
+      syncPinState(id, false, null, closing ? { statusName: closedName } : {});
+      const restore = async () => {
+        try {
+          const back = pinPatch(pin, true, priorOn || todayIsoLocal());
+          if (closing && priorStatus) Object.assign(back, statusPropertyPatch(data.statusPropName, priorStatus));
+          await patchProperties(id, back);
+          syncPinState(id, true, priorOn || todayIsoLocal(), closing ? { statusName: priorStatus } : {});
+        } catch (err) {
+          console.error('Failed to undo Unpin', err);
+          showAppUndo('Could not undo — try again.', null, 4000);
+        }
+      };
+      showAppUndo(closing ? 'Unpinned and closed' : 'Unpinned', restore);
+      if (mode === 'revisit' && kind === 'note' && data.revisitPropName) {
+        const cur = pinTarget();
+        if (cur && cur.id === id) {
+          pfeState.popover = { entity: 'note', field: 'revisit', afterUnpin: restore };
+          paintActiveProfile();
+        }
+      }
+    } catch (err) {
+      console.error('Failed to unpin', err);
+      paintActiveProfile();
+      showAppUndo(err.message || 'Could not unpin — try again.', null, 4000);
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !pfeState.popover || pfeState.popover.entity !== 'pin') return;
+    pfeState.popover = null;
+    paintActiveProfile();
+  });
 
   const applyNoteTitleEdit = withPfeBusy(async (text) => {
     const s = noteProfileState;
@@ -14105,6 +14368,22 @@
       paintActiveProfile();
       return;
     }
+    // Pinned P1 — Pin toggle, the Unpin menu, the Replace prompt.
+    const pinEl = e.target.closest('[data-pin-pin], [data-pin-open], [data-pin-unpin], [data-pin-replace]');
+    if (pinEl) {
+      e.stopPropagation();
+      if (pfeState.busy) return;
+      if (pinEl.matches('[data-pin-pin]')) { applyPin(); return; }
+      if (pinEl.matches('[data-pin-open]')) { pfeTogglePopover('pin', 'menu'); return; }
+      if (pinEl.matches('[data-pin-unpin]')) { const mode = pinEl.dataset.pinUnpin; pfeState.popover = null; applyUnpin(mode); return; }
+      if (pinEl.matches('[data-pin-replace]')) {
+        const pop = pfeState.popover;
+        if (!pop || pop.field !== 'replace') return;
+        pfeState.popover = null;
+        applyPin({ decided: true, replaceNotes: pinEl.dataset.pinReplace === 'replace' ? pop.notes : [] });
+        return;
+      }
+    }
     // Revisit R1 — the rail row and its preset popover.
     const rvEl = e.target.closest('[data-rv-open], [data-rv-clear], [data-rv-pick], [data-rv-mode], [data-rv-back], [data-rv-year], [data-rv-set]');
     if (rvEl) {
@@ -14118,7 +14397,7 @@
       else if (rvEl.matches('[data-rv-mode]')) { pop.rvMode = rvEl.dataset.rvMode; pop.rvPending = null; }
       else if (rvEl.matches('[data-rv-back]')) { pop.rvMode = 'presets'; pop.rvPending = null; }
       else if (rvEl.matches('[data-rv-year]')) pop.rvYear = Number(rvEl.dataset.rvYear);
-      else if (rvEl.matches('[data-rv-set]')) { const iso = pop.rvPending; if (iso) { pfeState.popover = null; applyNoteRevisit(iso); } return; }
+      else if (rvEl.matches('[data-rv-set]')) { const iso = pop.rvPending; if (iso) { pfeState.popover = null; applyNoteRevisit(iso, { afterUnpin: pop.afterUnpin }); } return; }
       paintActiveProfile();
       return;
     }
