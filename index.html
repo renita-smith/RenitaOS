@@ -3085,7 +3085,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o2-hero-r2';
+  const BUILD_STAMP = '2026-12-21-o2-hero-r3';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19958,20 +19958,27 @@
     const hits = agg.notes.filter((n) => (n.types || []).some((t) => OV_REFLECTIVE_TYPES.includes(ovTypeName(t).toLowerCase()))).length;
     return hits / agg.notes.length;
   }
+  // Tone words (Nita, O2 rev 3): notes set the volume word, "fuller" /
+  // "quieter" only at ≥15% either way, else "steady"; tasks add "busy" /
+  // "lighter" on the same ±15% band. "more reflective" takes the second
+  // slot when it fires, so the line stays short.
+  function ovChange(now, before) {
+    if (before === 0) return now > 0 ? 1 : 0;
+    if (now >= before * 1.15) return 1;
+    if (now <= before * 0.85) return -1;
+    return 0;
+  }
   function ovTone(cur, cmp) {
     if (!cmp) return { words: [], volume: null };
-    const vNow = cur.notes.length + cur.tasks.length;
-    const vBefore = cmp.notes.length + cmp.tasks.length;
-    const words = [];
-    let volume = 'steady';
-    if (vBefore === 0 ? vNow > 0 : vNow >= vBefore * 1.15) volume = 'fuller';
-    else if (vNow <= vBefore * 0.85) volume = 'quieter';
-    if (volume !== 'steady') words.push(volume);
+    const nv = ovChange(cur.notes.length, cmp.notes.length);
+    const volume = nv > 0 ? 'fuller' : nv < 0 ? 'quieter' : 'steady';
+    const words = [volume];
     const reflNow = ovReflectiveShare(cur);
     const reflBefore = ovReflectiveShare(cmp);
+    const tv = ovChange(cur.tasks.length, cmp.tasks.length);
     if (reflNow - reflBefore >= 0.05) words.push('more reflective');
-    else if (cur.tasks.length >= Math.max(1, cmp.tasks.length * 1.15) && cur.tasks.length > cmp.tasks.length) words.push('busy');
-    if (!words.length) words.push('steady');
+    else if (tv > 0) words.push('busy');
+    else if (tv < 0) words.push('lighter');
     return { words, volume, reflNow, reflBefore };
   }
   // One short headline line (Nita, Dec 21): the period + its tone words,
@@ -19983,7 +19990,8 @@
     const title = `${range.label}${range.isCurrent ? ' so far' : ''}`;
     if (tone.words.length) {
       const w = tone.words;
-      const toneText = (w[0] === 'quieter' && w[1] === 'busy') ? 'quieter but busy' : w.join(', ');
+      const contrast = (w[0] === 'quieter' && w[1] === 'busy') || (w[0] === 'fuller' && w[1] === 'lighter');
+      const toneText = contrast ? `${w[0]} but ${w[1]}` : w.join(', ');
       return { text: `${title} — a ${toneText} ${noun}.` };
     }
     const n = cur.notes.length;
