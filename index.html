@@ -2757,11 +2757,11 @@
   .ov-head-row .dmn-capture { width: 230px; }
   .ov-head-main { flex: 1; min-width: 240px; }
   .ov-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; margin-top: 12px; }
-  .ov-seg { display: inline-flex; border: 1px solid #DED8CA; border-radius: 8px; overflow: hidden; background: #F6F2E9; }
-  .ov-seg-btn { font: 500 12px 'IBM Plex Sans', sans-serif; color: #4A5230; background: transparent; border: 0; padding: 6px 12px; cursor: pointer; }
-  .ov-seg-btn + .ov-seg-btn { border-left: 1px solid #DED8CA; }
-  .ov-seg-btn:hover { background: #E7ECD6; }
-  .ov-seg-btn.active { background: #3A4410; color: #F6F2E9; }
+  /* Period switch (mock): a sage pill, the active period a cream tab. */
+  .ov-seg { display: inline-flex; gap: 2px; padding: 4px; border-radius: 10px; background: #E7ECD6; }
+  .ov-seg-btn { font: 14px 'IBM Plex Sans', sans-serif; color: #4A5230; background: transparent; border: 0; border-radius: 7px; padding: 6px 14px; cursor: pointer; }
+  .ov-seg-btn:hover { color: #2A3408; }
+  .ov-seg-btn.active { background: #F6F2E9; color: #2A3408; font-weight: 600; box-shadow: 0 1px 2px rgba(42,52,8,.08); }
   .ov-nav { display: flex; align-items: center; gap: 8px; }
   .ov-nav .wr-week-nav-btn:disabled { opacity: .35; cursor: default; }
   .ov-nav-label { font-family: 'Newsreader', serif; font-size: 17px; color: #2A3408; min-width: 104px; text-align: center; }
@@ -2795,29 +2795,34 @@
   .ov-axis--sub { font-size: 10px; }
   .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
   .ov-cmp-bar { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
-  .ov-pin-line { stroke: #2A3408; stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
-  .ov-pin-dot { fill: #2A3408; stroke: #F6F2E9; stroke-width: 2; }
+  .ov-pin-line { stroke: #2A3408; stroke-opacity: .7; stroke-width: 1.2; stroke-dasharray: 2 3; pointer-events: none; }
+  .ov-pin-dot { fill: #2A3408; }
   .ov-hit { fill: transparent; cursor: pointer; }
-  .ov-pin-label { font: 500 11px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
+  .ov-pin-label { font: 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
+  .ov-axis--day { font-size: 12px; }
   .ov-pin-tip { fill: #2A3408; }
   .ov-pin-tip-text { font: 500 11px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; pointer-events: none; }
   .ov-season { cursor: pointer; }
-  .ov-season:hover rect:first-of-type, .ov-season:focus rect:first-of-type { fill-opacity: .45; }
+  .ov-season:hover rect, .ov-season:focus rect { filter: brightness(.94); }
   .ov-season:focus { outline: none; }
   .ov-season--off { cursor: default; }
-  .ov-season-text { font: 600 11px 'IBM Plex Sans', sans-serif; fill: #2A3408; pointer-events: none; }
+  .ov-season-text { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #FBF9F4; pointer-events: none; }
+  .ov-season--off .ov-season-text { fill: #2A3408; opacity: .5; }
   .ov-day-total { font: 600 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
   .ov-badge { fill: #3A4410; }
-  .ov-badge-text { font: 600 10px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; letter-spacing: .03em; }
+  .ov-badge-text { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; }
+  /* Legend (mock): square swatches in a plain row above the river. */
+  .ov-hero-wrap .ov-chips { gap: 4px 18px; margin: 0 0 10px; }
+  .ov-hero-wrap .ov-chip { background: none; border: 0; border-radius: 6px; padding: 3px 4px; font-size: 13px; gap: 7px; }
+  .ov-hero-wrap .ov-chip-dot { width: 13px; height: 13px; border-radius: 3px; }
   .ov-chip--btn { cursor: pointer; transition: opacity .15s ease; }
-  .ov-chip--btn:hover { background: #E7ECD6; }
-  .ov-chip--btn.active { background: #E7ECD6; border-color: #3A4410; }
+  .ov-hero-wrap .ov-chip--btn:hover { background: #E7ECD6; }
+  .ov-hero-wrap .ov-chip--btn.active { background: #E7ECD6; box-shadow: inset 0 0 0 1px #3A4410; }
   .ov-pop { position: absolute; transform: translateX(-50%); z-index: 12; min-width: 160px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.14); padding: 10px 12px; font-family: 'IBM Plex Sans', sans-serif; }
   .ov-pop-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #2A3408; }
   .ov-pop-n { font-size: 12px; color: #4A5230; margin: 2px 0 8px; }
   .ov-pop-see { font: 500 12px 'IBM Plex Sans', sans-serif; border: 1px solid #3A4410; background: #F6F2E9; color: #3A4410; border-radius: 6px; padding: 4px 10px; }
   .ov-pop-see:disabled { opacity: .55; cursor: default; }
-  .ov-chips { margin-top: 12px; }
   .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
   .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
   .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
@@ -20161,12 +20166,12 @@
     const unit = res.kind === 'month' ? 'day' : 'week';
     const label = (m) => {
       const k = m.subject.kind;
-      if (k === 'busiest') return `Busiest ${unit}`;
-      if (k === 'quiet') return 'Quiet stretch';
+      if (k === 'busiest') return `busiest ${unit}`;
+      if (k === 'quiet') return 'quiet stretch';
       if (k === 'projectFinish') return `${ovShortTitle(m.subject.name, 2)} done`;
       if (k === 'projectStart') return `${ovShortTitle(m.subject.name, 2)} starts`;
       if (k === 'collectionCreated') return `${ovShortTitle(m.subject.name, 2)} begins`;
-      if (k === 'themeFirst') return `${m.subject.name} appears`;
+      if (k === 'themeFirst') return `${m.subject.name} begins`;
       return ovShortTitle(m.subject.name, 3);
     };
     return res.noticed.moments.slice()
@@ -20174,6 +20179,30 @@
       .slice(0, max)
       .map((m) => ({ date: m.date, label: label(m), text: m.text }))
       .sort((a, b) => (a.date < b.date ? -1 : 1));
+  }
+
+  // Places each pin's label on the first row (up to 4) where it fits, to
+  // the right of its dot or else to the left, never overlapping another
+  // label or dot. A label that fits nowhere is dropped (its dot stays and
+  // its title tooltip still names it).
+  function ovPlacePinLabels(xs, labels, width, padL, padR) {
+    const rows = [];
+    const free = (r, a, b) => !(rows[r] || []).some(([c, d]) => a < d + 6 && b > c - 6);
+    return xs.map((x, i) => {
+      const w = labels[i].length * 7 + 14;
+      for (let r = 0; r < 4; r++) {
+        const opts = [['right', x - 6, x + w], ['left', x - w, x + 6]].filter(([, a, b]) => a >= padL && b <= width - padR);
+        const hit = opts.find(([, a, b]) => free(r, a, b));
+        if (hit) {
+          (rows[r] = rows[r] || []).push([hit[1], hit[2]]);
+          return { row: r, side: hit[0] };
+        }
+      }
+      for (let r = 0; r < 4; r++) {
+        if (free(r, x - 6, x + 6)) { (rows[r] = rows[r] || []).push([x - 6, x + 6]); return { row: r, side: null }; }
+      }
+      return { row: 0, side: null };
+    });
   }
 
   function ovHeroThemes(res, isMobile) { return isMobile ? res.themes.slice(0, 3) : res.themes; }
@@ -20191,27 +20220,27 @@
     const isYear = res.kind === 'year';
     const padL = 8;
     const padR = 8;
-    const seasonsH = isYear ? 34 : 0;
+    const seasonsH = isYear ? 26 : 0;
     const pins = ovPins(res);
-    const pinRows = isMobile ? 0 : 3;
-    const pinRowH = 16;
-    const pinsH = pins.length ? (isMobile ? 12 : pinRows * pinRowH + 6) : 0;
+    const pinRowH = 20;
     const riverH = isMobile ? 190 : 280;
     const axisH = 22;
+    const xOfEarly = (u) => padL + (u / nFull) * (width - padL - padR);
+    const pinPlaces = isMobile ? pins.map(() => ({ row: 0, side: null })) : ovPlacePinLabels(pins.map((p) => xOfEarly(ovPosOf(fullSubs, p.date))), pins.map((p) => p.label), width, padL, padR);
+    const pinRows = pinPlaces.reduce((m, pl) => Math.max(m, pl.row + 1), 0);
+    const pinsH = pins.length ? (isMobile ? 18 : pinRows * pinRowH + 8) : 0;
     const top = seasonsH + (seasonsH ? 8 : 0) + pinsH;
     const H = top + riverH + axisH;
     const mid = top + riverH / 2;
     const xOf = (u) => padL + (u / nFull) * (width - padL - padR);
 
-    // Layer order, bottom → top, inside-out: biggest theme in the middle,
-    // then alternating above / below; "everything else" at the bottom.
-    const order = [];
-    themes.forEach((t, i) => { if (i % 2 === 0) order.push(t.id); else order.unshift(t.id); });
-    // i=0 center; i=1 below; i=2 above … — flip so #2 sits above #1.
-    order.reverse();
-    order.unshift('else');
+    // Layer order, bottom → top (Nita's mock): the top theme at the
+    // bottom, then #2 … #5, with "everything else" as the neutral top band.
+    const order = [...themes.map((t) => t.id), 'else'];
     const valsOf = (rs, id) => rs.map((r) => (id === 'else' ? r.else : r.themes[id] || 0));
-    const smooth = res.kind === 'month' ? ovSmooth3 : (a) => a;
+    // Light 3-point smoothing on the daily (Month) and 52-week (Year)
+    // rivers, matching the mocks; Quarter's 13 weekly points flow as is.
+    const smooth = (res.kind === 'month' || res.kind === 'year') ? ovSmooth3 : (a) => a;
     const knotsX = (len) => [0, ...Array.from({ length: len }, (_, i) => i + 0.5), len];
     const withEnds = (a) => [a[0], ...a, a[a.length - 1]];
     const per = n > 40 ? 4 : 8;
@@ -20232,11 +20261,16 @@
     // Axis: month labels (Quarter / Year), week ticks (Month).
     const axisY = top + riverH + 14;
     if (res.kind === 'month') {
+      // Week lines underneath, labelled "wk 1" … (mock). Week 1 starts on
+      // the 1st; each Sunday after it begins the next.
+      let wk = 1;
       fullSubs.forEach((sp, i) => {
-        if (tdParseDateStr(sp.start).getDay() !== WEEK_START_DAY) return;
+        const isSun = tdParseDateStr(sp.start).getDay() === WEEK_START_DAY;
+        if (i > 0 && !isSun) return;
+        if (i > 0) wk += 1;
         const x = xOf(i);
-        parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
-        parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${escapeHtml(formatDate(sp.start, { year: 'never' }))}</text>`);
+        if (i > 0) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
+        if (!(i > 0 && i < 3)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">wk ${wk}</text>`);
       });
     } else {
       const [y0, m0] = ovYmd(res.range.start);
@@ -20244,9 +20278,9 @@
       for (let i = 0; i < months; i++) {
         const ms = isoOf(new Date(y0, m0 - 1 + i, 1));
         const x = xOf(ovPosOf(fullSubs, ms) - 0.5 / 7);
-        if (i > 0) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
+        if (i > 0 && !(isYear && i % 3 !== 0)) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
         const lbl = OV_MONTHS_SHORT[Number(ms.slice(5, 7)) - 1];
-        if (!(isMobile && isYear && i % 3 !== 0)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${lbl}</text>`);
+        if (!(isYear && i % 3 !== 0)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">${lbl}</text>`);
       }
     }
     // Compare outline: the comparison's total volume, faint, behind.
@@ -20288,7 +20322,6 @@
     // Turning-point pins: dashed line, dot on the river's top edge, label
     // in a staggered row above (desktop); dots only on mobile, label on tap.
     const pinTop = top - pinsH;
-    const rowsEnd = Array.from({ length: Math.max(pinRows, 1) }, () => -Infinity);
     pins.forEach((p, i) => {
       const u = ovPosOf(fullSubs, p.date);
       const x = xOf(u);
@@ -20296,24 +20329,24 @@
       layerSamples[0].forEach((pt, jj) => { if (Math.abs(pt.x - u) < Math.abs(layerSamples[0][j].x - u)) j = jj; });
       const yTop = mid - (totals[j] * k) / 2;
       const yBot = mid + (totals[j] * k) / 2;
-      let labelY = pinTop + 12;
+      // Mock: the dot sits on the pin's label row above the river, the
+      // label to its right (left near the edge), the dashed line runs
+      // down through the river. Rows stagger so labels never collide.
+      let dotY = pinTop + 8;
       let labelHtml = '';
       if (!isMobile) {
-        const w = p.label.length * 6.2 + 8;
-        let row = rowsEnd.findIndex((end) => x - w / 2 > end);
-        if (row === -1) row = rowsEnd.indexOf(Math.min(...rowsEnd));
-        rowsEnd[row] = x + w / 2;
-        labelY = pinTop + 12 + row * pinRowH;
-        const lx = Math.min(Math.max(x, padL + w / 2), width - padR - w / 2);
-        labelHtml = `<text x="${lx.toFixed(1)}" y="${labelY}" text-anchor="middle" class="ov-pin-label"><title>${escapeHtml(p.text)}</title>${escapeHtml(p.label)}</text>`;
+        const pl = pinPlaces[i];
+        const flip = pl.side === 'left';
+        dotY = pinTop + 8 + pl.row * pinRowH;
+        if (pl.side) labelHtml = `<text x="${(flip ? x - 9 : x + 9).toFixed(1)}" y="${dotY + 4}" text-anchor="${flip ? 'end' : 'start'}" class="ov-pin-label"><title>${escapeHtml(p.text)}</title>${escapeHtml(p.label)}</text>`;
       } else if (s.pinOpen === i) {
         const w = p.label.length * 6.2 + 12;
         const lx = Math.min(Math.max(x, padL + w / 2), width - padR - w / 2);
-        labelHtml = `<rect x="${(lx - w / 2).toFixed(1)}" y="${(yTop - 30).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" class="ov-pin-tip"/><text x="${lx.toFixed(1)}" y="${(yTop - 17).toFixed(1)}" text-anchor="middle" class="ov-pin-tip-text">${escapeHtml(p.label)}</text>`;
+        labelHtml = `<rect x="${(lx - w / 2).toFixed(1)}" y="${(dotY + 10).toFixed(1)}" width="${w.toFixed(1)}" height="18" rx="4" class="ov-pin-tip"/><text x="${lx.toFixed(1)}" y="${(dotY + 23).toFixed(1)}" text-anchor="middle" class="ov-pin-tip-text">${escapeHtml(p.label)}</text>`;
       }
-      parts.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${isMobile ? yTop : labelY + 4}" y2="${yBot.toFixed(1)}" class="ov-pin-line"/>`);
-      parts.push(`<circle cx="${x.toFixed(1)}" cy="${yTop.toFixed(1)}" r="${isMobile ? 5 : 4}" class="ov-pin-dot" data-ov-pin="${i}"/>`);
-      if (isMobile) parts.push(`<circle cx="${x.toFixed(1)}" cy="${yTop.toFixed(1)}" r="14" class="ov-hit" data-ov-pin="${i}"/>`);
+      parts.push(`<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${dotY}" y2="${Math.max(yBot, mid + 8).toFixed(1)}" class="ov-pin-line"/>`);
+      parts.push(`<circle cx="${x.toFixed(1)}" cy="${dotY}" r="${isMobile ? 5 : 4.5}" class="ov-pin-dot" data-ov-pin="${i}"/>`);
+      if (isMobile) parts.push(`<circle cx="${x.toFixed(1)}" cy="${dotY}" r="14" class="ov-hit" data-ov-pin="${i}"/>`);
       parts.push(labelHtml);
     });
     // Year: the seasons band — each quarter named by its strongest theme.
@@ -20323,12 +20356,12 @@
         const x1 = xOf(Math.min(nFull, ovPosOf(fullSubs, q.end) + 0.5 / 7)) - 2;
         const tag = q.top ? res.themes.find((t) => t.id === q.top.id) : null;
         const color = q.top ? ((tag && tag.color) || ovThemeColorState.map.get(q.top.id) || OV_ELSE_COLOR) : OV_ELSE_COLOR;
-        const name = q.top ? `#${q.top.name}` : '';
+        const name = q.top ? q.top.name : '';
         const full = name ? `${q.label} · ${name}` : q.label;
-        const fits = full.length * 6.4 + 22 < x1 - x0;
+        const fits = full.length * 7 + 16 < x1 - x0;
         const txt = fits ? full : q.label;
         const attrs = q.future || !q.top ? ' class="ov-season ov-season--off"' : ` class="ov-season" data-ov-season="${q.start}" role="button" tabindex="0"`;
-        parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, x1 - x0).toFixed(1)}" height="${seasonsH}" rx="6" fill="${color}" fill-opacity="${q.future ? 0.12 : 0.28}"/><rect x="${x0.toFixed(1)}" y="0" width="4" height="${seasonsH}" rx="2" fill="${color}"/><text x="${(x0 + 12).toFixed(1)}" y="${seasonsH / 2 + 4}" class="ov-season-text">${escapeHtml(txt)}</text></g>`);
+        parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, x1 - x0).toFixed(1)}" height="${seasonsH}" rx="6" fill="${color}" fill-opacity="${q.future ? 0.25 : 1}"/><text x="${(x0 + 10).toFixed(1)}" y="${seasonsH / 2 + 4.5}" class="ov-season-text">${escapeHtml(txt)}</text></g>`);
       });
     }
     const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Theme river for ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
@@ -20342,8 +20375,8 @@
     const rows = ovPrimarySeries(res.cur, themes);
     const cmpRows = res.cmp ? ovPrimarySeries(res.cmp, themes) : null;
     const chartH = isMobile ? 170 : 230;
-    const topPad = 40;
-    const axisH = 34;
+    const topPad = 50;
+    const axisH = 28;
     const H = topPad + chartH + axisH;
     const slot = width / 7;
     const barW = Math.min(64, slot * 0.58);
@@ -20351,15 +20384,16 @@
     const k = (chartH - 4) / maxTotal;
     const base = topPad + chartH;
     const busiest = rows.reduce((b, r, i) => (r.total > (b ? rows[b.i].total : 0) ? { i } : b), null);
-    const order = [...themes.map((t) => t.id), 'else'];
+    // Mock: the neutral "everything else" block at the bottom, themes
+    // stacked above it, each segment its own rounded block with a gap.
+    const order = ['else', ...themes.map((t) => t.id)];
     const colorOf = (id) => (id === 'else' ? OV_ELSE_COLOR : themes.find((t) => t.id === id).color);
-    const parts = [`<line x1="0" x2="${width}" y1="${base + 0.5}" y2="${base + 0.5}" class="ov-baseline"/>`];
+    const parts = [];
     fullSubs.forEach((sp, i) => {
       const cx = slot * i + slot / 2;
       const x = cx - barW / 2;
       const dt = tdParseDateStr(sp.start);
-      parts.push(`<text x="${cx}" y="${base + 16}" text-anchor="middle" class="ov-axis">${TD_WEEKDAY_NAMES[dt.getDay()].slice(0, 3)}</text>`);
-      parts.push(`<text x="${cx}" y="${base + 29}" text-anchor="middle" class="ov-axis ov-axis--sub">${dt.getDate()}</text>`);
+      parts.push(`<text x="${cx}" y="${base + 20}" text-anchor="middle" class="ov-axis ov-axis--day"><title>${escapeHtml(formatDate(sp.start, { year: 'auto' }))}</title>${TD_WEEKDAY_NAMES[dt.getDay()].slice(0, 3)}</text>`);
       if (cmpRows && cmpRows[i] && cmpRows[i].total) {
         const h = cmpRows[i].total * k;
         parts.push(`<rect x="${(x - 3).toFixed(1)}" y="${(base - h).toFixed(1)}" width="${(barW + 6).toFixed(1)}" height="${h.toFixed(1)}" rx="5" class="ov-cmp-bar"/>`);
@@ -20373,26 +20407,19 @@
         const last = gi === segs.length - 1;
         const fade = s.highlight && s.highlight !== g.id ? ' ov-faded' : '';
         const yTop = y - h;
-        const gap = gi === 0 ? 0 : 2;
-        parts.push(`<path d="${ovBarSeg(x, yTop, barW, h - gap, last)}" fill="${colorOf(g.id)}" class="ov-bar-seg${fade}" data-ov-layer="${escapeHtml(g.id)}" data-ov-sub="${i}"/>`);
+        const gap = gi === segs.length - 1 ? 0 : 3;
+        parts.push(`<rect x="${x.toFixed(1)}" y="${(yTop + gap).toFixed(1)}" width="${barW.toFixed(1)}" height="${Math.max(1, h - gap).toFixed(1)}" rx="${Math.min(3, Math.max(0.5, (h - gap) / 2)).toFixed(1)}" fill="${colorOf(g.id)}" class="ov-bar-seg${fade}" data-ov-layer="${escapeHtml(g.id)}" data-ov-sub="${i}"/>`);
         y = yTop;
       });
       const ty = base - r.total * k - 8;
       parts.push(`<text x="${cx}" y="${ty.toFixed(1)}" text-anchor="middle" class="ov-day-total">${r.total}</text>`);
       if (busiest && busiest.i === i && r.total > 0) {
-        parts.push(`<rect x="${(cx - 26).toFixed(1)}" y="${(ty - 30).toFixed(1)}" width="52" height="16" rx="8" class="ov-badge"/><text x="${cx}" y="${(ty - 19).toFixed(1)}" text-anchor="middle" class="ov-badge-text">busiest</text>`);
+        parts.push(`<rect x="${(cx - 40).toFixed(1)}" y="${(ty - 34).toFixed(1)}" width="80" height="22" rx="11" class="ov-badge"/><text x="${cx}" y="${(ty - 19).toFixed(1)}" text-anchor="middle" class="ov-badge-text">busiest day</text>`);
       }
     });
     const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Notes per day, ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
     return { svg, model: { kind: 'week', rows, themes } };
   }
-  // A bar segment; only the top one gets the 4px rounded data-end.
-  function ovBarSeg(x, y, w, h, roundTop) {
-    if (h <= 0) return '';
-    const r = roundTop ? Math.min(4, h, w / 2) : 0;
-    return `M${x},${y + h}V${y + r}${r ? `Q${x},${y} ${x + r},${y}` : ''}H${x + w - r}${r ? `Q${x + w},${y} ${x + w},${y + r}` : ''}V${y + h}Z`;
-  }
-
   function ovRenderChips(res, isMobile) {
     const themes = ovHeroThemes(res, isMobile);
     if (!themes.length) return '<div class="ov-chips"><span class="ov-placeholder-note">No tagged notes in this period.</span></div>';
@@ -20520,8 +20547,8 @@
       <p class="ov-lede">${escapeHtml(res.lede.text)}</p>
       <div class="ov-totals">${totals}</div>
       <div class="ov-hero-wrap">
-        <div class="ov-hero" data-ov-hero></div>
         <div data-ov-chips></div>
+        <div class="ov-hero" data-ov-hero></div>
       </div>
       <div class="ov-placeholder">
         <div class="ov-placeholder-label">Chapter cards · coming in O3</div>
