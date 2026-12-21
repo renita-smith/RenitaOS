@@ -2797,7 +2797,7 @@
   .ov-baseline { stroke: #DED8CA; stroke-width: 1; }
   .ov-axis { font: 11px 'IBM Plex Sans', sans-serif; fill: oklch(0.55 0.012 75); }
   .ov-axis--sub { font-size: 10px; }
-  .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .38; stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
   .ov-cmp-tick { stroke: #2A3408; stroke-opacity: .45; stroke-width: 1.5; stroke-dasharray: 4 3; }
   .ov-today { stroke: #2A3408; stroke-opacity: .22; stroke-width: 1; }
   .ov-cmp-label { font: italic 500 11px 'IBM Plex Sans', sans-serif; fill: #4A5230; paint-order: stroke; stroke: #F6F2E9; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
@@ -2882,6 +2882,15 @@
   .ov-hero-drill { position: relative; margin-top: 12px; }
   .ov-hero-drill .ov-drill { border: 1px solid #DED8CA; }
   .ov-drill-close { position: absolute; top: 6px; right: 8px; z-index: 1; font: 18px 'IBM Plex Sans', sans-serif; color: #4A5230; background: none; border: 0; cursor: pointer; padding: 2px 8px; }
+  .ov-reflect { border-top: 1px solid #DED8CA; padding: 20px 0 8px; margin: 8px 0 24px; }
+  .ov-reflect-q { display: block; font: italic 400 20px 'Newsreader', serif; color: #2A3408; margin-bottom: 10px; }
+  .ov-reflect-text { font-size: 14px; min-height: 110px; }
+  .ov-reflect-text:disabled { opacity: .6; }
+  .ov-reflect-foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 10px; }
+  .ov-reflect-status { font: 12px 'IBM Plex Sans', sans-serif; color: oklch(0.55 0.012 75); margin-right: auto; }
+  .ov-reflect-save { padding: 8px 22px; border-radius: 8px; border: none; background: #3A4410; color: #F6F2E9; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer; }
+  .ov-reflect-save:hover:not(:disabled) { background: #2A3408; }
+  .ov-reflect-save:disabled { background: #DED8CA; color: oklch(0.55 0.012 75); cursor: default; }
   .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
   .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
   .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
@@ -3144,7 +3153,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o3-live-r1';
+  const BUILD_STAMP = '2026-12-21-o4-reflection';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -20462,7 +20471,10 @@
     if (res.kind === 'month') {
       // Week lines underneath, labelled "wk 1" … (mock). Week 1 starts on
       // the 1st; each Sunday after it begins the next.
+      // Every week tick gets its label; when a short first week leaves no
+      // room, the next label slides right just past the one before it.
       let wk = 1;
+      let labelEnd = -Infinity;
       fullSubs.forEach((sp, i) => {
         if (i >= spanDays) return;
         const isSun = tdParseDateStr(sp.start).getDay() === WEEK_START_DAY;
@@ -20470,7 +20482,11 @@
         if (i > 0) wk += 1;
         const x = xOf(i);
         if (i > 0) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
-        if (!(i > 0 && i < 3)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">wk ${wk}</text>`);
+        const txt = `wk ${wk}`;
+        const lw = txt.length * 6.2;
+        const lx = Math.min(Math.max(x + 3, labelEnd + 6), width - padR - lw);
+        parts.push(`<text x="${lx.toFixed(1)}" y="${axisY}" class="ov-axis">${txt}</text>`);
+        labelEnd = lx + lw;
       });
     } else {
       const [y0, m0] = ovYmd(res.range.start);
@@ -20505,7 +20521,10 @@
       parts.push(`<defs><clipPath id="${uid}c"><rect x="0" y="${fy0}" width="${width}" height="${riverH}"/></clipPath>
         <linearGradient id="${uid}g" x1="0" y1="${fy0}" x2="0" y2="${fy1}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${(18 / riverH).toFixed(3)}" stop-color="#fff" stop-opacity="1"/><stop offset="${(1 - 18 / riverH).toFixed(3)}" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <mask id="${uid}m" maskUnits="userSpaceOnUse" x="0" y="${fy0}" width="${width}" height="${riverH}"><rect x="0" y="${fy0}" width="${width}" height="${riverH}" fill="url(#${uid}g)"/></mask></defs>`);
-      parts.push(`<path d="M${upper.join('L')}L${lower.join('L')}Z" class="ov-cmp-outline" clip-path="url(#${uid}c)" mask="url(#${uid}m)"/>`);
+      // Above the bands at low opacity, so it reads across the whole
+      // period, not only where it rises past the river (Nita, O4 fixes).
+      // Top and bottom edges only (no closing verticals at the frame ends).
+      overlay.push(`<path d="M${upper.join('L')}M${lower.join('L')}" class="ov-cmp-outline" clip-path="url(#${uid}c)" mask="url(#${uid}m)"/>`);
       const name = ovShortPeriodLabel(res.cmpRange, res.range);
       // Where it runs off the top, mark the furthest point; otherwise
       // label it where it stands clearest above the river.
@@ -20518,11 +20537,18 @@
         const gap = p.hi - riverTopAt(p.u);
         if (!clear || gap > clear.gap) clear = { ...p, gap };
       });
+      // The label always sits wholly inside the chart frame: its centre
+      // is clamped by its own half-width, never clipped at an edge.
+      const labelAt = (u, txt, y) => {
+        const half = (txt.length * 6.4) / 2 + 3;
+        const x = Math.min(Math.max(xOf(u), half + 2), width - half - 2);
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(txt)}</text>`;
+      };
       if (name && off) {
-        overlay.push(`<text x="${xOf(off.u).toFixed(1)}" y="${fy0 + 11}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(name)} ↑</text>`);
+        overlay.push(labelAt(off.u, `${name} ↑`, fy0 + 12));
       } else if (name && clear) {
-        const ly = Math.max(fy0 + 11, Y(clear.hi) - 5);
-        overlay.push(`<text x="${xOf(clear.u).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(name)}</text>`);
+        const ly = Math.min(fy1 - 6, Math.max(fy0 + 12, Y(clear.hi) - 5));
+        overlay.push(labelAt(clear.u, name, ly));
       }
     }
     // Bands.
@@ -21129,6 +21155,163 @@
       : '';
   }
 
+  // --- O4 closing reflection. -------------------------------------------
+  // The screen's only write. One Reflection note per period, found by its
+  // exact title; a re-save replaces the body. Entries are cached per title
+  // for the page session so a draft survives repaints and period hops.
+  const OV_REFLECT_COLLECTION = 'Overview Reflections';
+  const ovReflect = new Map();
+  function ovReflectionTitle(period) { return `Overview Reflection — ${ovPeriodLabel(period)}`; }
+  async function ovFindReflection(title) {
+    const titleProp = await titlePropertyName(CONFIG.DB.NOTES);
+    const pages = await queryAllPages(CONFIG.DB.NOTES, { property: titleProp, title: { equals: title } });
+    return pages.find((pg) => !pg.archived && plainTitle(pg, titleProp) === title) || null;
+  }
+  function ovReflectBlocks(text) {
+    return text.replace(/\s+$/, '').split('\n').map((line) => ({ object: 'block', type: 'paragraph', paragraph: wrRtVal(line) }));
+  }
+  // Same archive-then-append body swap the Weekly Review reflection uses.
+  async function ovReplaceBody(pageId, text) {
+    let cursor;
+    const old = [];
+    do {
+      // eslint-disable-next-line no-await-in-loop
+      const pg = await notionRequest(`/v1/blocks/${pageId}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`);
+      old.push(...(pg.results || []));
+      cursor = pg.has_more ? pg.next_cursor : null;
+    } while (cursor);
+    for (const block of old) {
+      // eslint-disable-next-line no-await-in-loop
+      await notionRequest(`/v1/blocks/${block.id}`, { method: 'PATCH', body: { archived: true } });
+    }
+    const children = ovReflectBlocks(text);
+    if (children.length) await notionRequest(`/v1/blocks/${pageId}/children`, { method: 'PATCH', body: { children } });
+  }
+  async function ovUpsertReflection(title, period, text) {
+    const existing = await ovFindReflection(title);
+    if (existing) {
+      const priorText = await fetchPageBodyText(existing.id);
+      await ovReplaceBody(existing.id, text);
+      return { id: existing.id, created: false, priorText, priorSavedOn: wrLocalDateOf(existing.last_edited_time) };
+    }
+    const [titleProp, dateProp, typeOptions, activeOpt, domainProp, collRelProp, coll] = await Promise.all([
+      titlePropertyName(CONFIG.DB.NOTES),
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'date'),
+      getMultiSelectOptions(CONFIG.DB.NOTES, CONFIG.NOTES_PROP.TYPE),
+      getStatusTarget(CONFIG.DB.NOTES, 'active'),
+      getNotesDomainProp(CONFIG.DB.NOTES),
+      relationPropertyNameSafe(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS),
+      wrFindCollectionByName(OV_REFLECT_COLLECTION),
+    ]);
+    const props = {};
+    props[titleProp] = { title: [{ type: 'text', text: { content: title } }] };
+    const reflectionOpt = typeOptions.find((o) => normalizePropKeyword(o.name).includes('reflection'));
+    if (reflectionOpt) props[CONFIG.NOTES_PROP.TYPE] = { multi_select: [{ name: reflectionOpt.name }] };
+    if (activeOpt) props[activeOpt.name] = { status: { name: activeOpt.value } };
+    if (dateProp) props[dateProp] = { date: { start: period.end } };
+    const rcbs = DOMAIN_META.find((d) => d.code === 'RCBS');
+    if (domainProp && domainProp.type === 'relation' && rcbs) props[domainProp.name] = { relation: [{ id: rcbs.pageId }] };
+    else if (domainProp && domainProp.type === 'select') props[domainProp.name] = { select: { name: 'RCBS' } };
+    if (collRelProp && coll) props[collRelProp] = { relation: [{ id: coll.id }] };
+    const created = await notionRequest('/v1/pages', { method: 'POST', body: { parent: { database_id: CONFIG.DB.NOTES }, properties: props, children: ovReflectBlocks(text) } });
+    return { id: created.id, created: true, noCollection: !(collRelProp && coll) };
+  }
+  function ovReflectEntry(title) {
+    if (!ovReflect.has(title)) {
+      const entry = { state: 'loading', id: null, text: '', savedOn: null, draft: null, saving: false };
+      ovReflect.set(title, entry);
+      (async () => {
+        try {
+          const page = await ovFindReflection(title);
+          if (page) {
+            entry.id = page.id;
+            entry.text = await fetchPageBodyText(page.id);
+            entry.savedOn = wrLocalDateOf(page.last_edited_time);
+          }
+          entry.state = 'ready';
+        } catch (err) {
+          console.error('Overview reflection lookup failed', err);
+          entry.state = 'error';
+        }
+        ovSyncReflection(title);
+      })();
+    }
+    return ovReflect.get(title);
+  }
+  function ovReflectValue(entry) { return entry.draft != null ? entry.draft : entry.text; }
+  function ovReflectStatus(entry) {
+    if (entry.saving) return 'Saving…';
+    if (entry.state === 'loading') return 'Checking for a saved reflection…';
+    if (entry.state === 'error') return 'Couldn’t check for a saved reflection. Saving still works.';
+    const dirty = entry.draft != null && entry.draft !== entry.text;
+    if (entry.savedOn) return `Saved ${formatDate(entry.savedOn, { year: 'auto' })}${dirty ? ' · unsaved edits' : ''}`;
+    return '';
+  }
+  function ovReflectCanSave(entry) {
+    const v = ovReflectValue(entry);
+    return !entry.saving && entry.state !== 'loading' && v.trim() !== '' && v !== entry.text;
+  }
+  function ovRenderReflection(res) {
+    const title = ovReflectionTitle(res.range);
+    const entry = ovReflectEntry(title);
+    const noun = OV_KIND_NOUN[res.kind];
+    return `<section class="ov-reflect" data-ov-reflect="${escapeHtml(title)}">
+      <label class="ov-reflect-q" for="ov-reflect-text">What do you make of this ${noun}?</label>
+      <textarea id="ov-reflect-text" class="wr-textarea ov-reflect-text" data-ov-reflect-text rows="5"${entry.state === 'loading' ? ' disabled' : ''}>${escapeHtml(ovReflectValue(entry))}</textarea>
+      <div class="ov-reflect-foot">
+        <span class="ov-reflect-status" data-ov-reflect-status>${escapeHtml(ovReflectStatus(entry))}</span>
+        <button type="button" class="ov-reflect-save" data-ov-reflect-save${ovReflectCanSave(entry) ? '' : ' disabled'}>Save</button>
+      </div>
+    </section>`;
+  }
+  // Patch the box in place (keeps focus and the caret while typing); the
+  // textarea's text is only replaced when there's no draft in it.
+  function ovSyncReflection(title) {
+    if (currentRoute() !== 'overview') return;
+    const box = dmnMain.querySelector('[data-ov-reflect]');
+    if (!box || box.dataset.ovReflect !== title) return;
+    const entry = ovReflect.get(title);
+    const ta = box.querySelector('[data-ov-reflect-text]');
+    if (entry.draft == null && ta.value !== entry.text) ta.value = entry.text;
+    ta.disabled = entry.state === 'loading';
+    box.querySelector('[data-ov-reflect-status]').textContent = ovReflectStatus(entry);
+    box.querySelector('[data-ov-reflect-save]').disabled = !ovReflectCanSave(entry);
+  }
+  async function ovSaveReflection(title, period) {
+    const entry = ovReflect.get(title);
+    if (!entry || !ovReflectCanSave(entry)) return;
+    const text = ovReflectValue(entry);
+    entry.saving = true;
+    ovSyncReflection(title);
+    try {
+      const out = await ovUpsertReflection(title, period, text);
+      const before = { id: out.created ? null : out.id, text: out.created ? '' : out.priorText, savedOn: out.created ? null : out.priorSavedOn };
+      Object.assign(entry, { id: out.id, text, draft: null, savedOn: todayIsoLocal(), saving: false, state: 'ready' });
+      findIndexPromise = null; // the next index build lists it in drill-downs
+      ovSyncReflection(title);
+      const msg = out.created ? `Reflection saved${out.noCollection ? ' · “Overview Reflections” collection not found' : ''}` : 'Reflection updated';
+      showAppUndo(msg, async () => {
+        try {
+          if (out.created) await notionRequest(`/v1/pages/${out.id}`, { method: 'PATCH', body: { archived: true } });
+          else await ovReplaceBody(out.id, before.text);
+          // Undo puts the note back as it was; what you wrote stays in the
+          // box as an unsaved draft.
+          Object.assign(entry, { id: before.id, text: before.text, savedOn: before.savedOn, draft: text });
+          findIndexPromise = null;
+          ovSyncReflection(title);
+        } catch (err) {
+          console.error('Undo reflection failed', err);
+          showAppUndo('Could not undo — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('Overview reflection save failed', err);
+      entry.saving = false;
+      ovSyncReflection(title);
+      showAppUndo(err.message || 'Could not save the reflection — try again.', null, 4000);
+    }
+  }
+
   // --- Screen state + render. ------------------------------------------
   const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null };
 
@@ -21210,10 +21393,7 @@
         <div data-ov-hero-drill></div>
       </div>
       <div class="ov-cards-wrap" data-ov-cards></div>
-      <div class="ov-placeholder">
-        <div class="ov-placeholder-label">Closing reflection · coming in O4</div>
-        <div class="ov-placeholder-note">What do you make of this ${OV_KIND_NOUN[res.kind]}?</div>
-      </div>
+      ${ovRenderReflection(res)}
     </div>`;
   }
 
@@ -21287,12 +21467,30 @@
     paintOverview();
   }
 
+  framedRoot.addEventListener('input', (e) => {
+    if (currentRoute() !== 'overview') return;
+    const ta = e.target.closest('[data-ov-reflect-text]');
+    if (!ta) return;
+    const title = ta.closest('[data-ov-reflect]').dataset.ovReflect;
+    const entry = ovReflect.get(title);
+    if (!entry) return;
+    entry.draft = ta.value;
+    ovSyncReflection(title);
+  });
+
   framedRoot.addEventListener('click', (e) => {
     if (currentRoute() !== 'overview') return;
     const s = ovState;
     // O3 cards + drill-downs. Rows in a drill list navigate through the
     // shared data-pf-nav handler.
     if (e.target.closest('[data-pf-nav]')) return;
+    const saveBtn = e.target.closest('[data-ov-reflect-save]');
+    if (saveBtn) {
+      const box = saveBtn.closest('[data-ov-reflect]');
+      if (box && s.result) ovSaveReflection(box.dataset.ovReflect, s.result.range);
+      return;
+    }
+    if (e.target.closest('[data-ov-reflect]')) return;
     const see = e.target.closest('[data-ov-see]');
     if (see) {
       s.heroDrill = { target: see.dataset.ovSee, all: false };
