@@ -51,6 +51,9 @@
      five items; Weekly Review is desktop-rail-only, reached on mobile via
      Today's own header link instead. */
   .dmn-rail a[data-route="weekly-review"] { display: none; }
+  /* Overview Build Brief — not in the bottom bar either; a quiet header
+     link on Home and Weekly Review reaches it instead. */
+  .dmn-rail a[data-route="overview"] { display: none; }
 }
 
 /* ---- Capture's reduced footer nav (item 7) — same component, same

@@ -14,6 +14,8 @@
     explore: '<svg class="dmn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="M11 6l2.5 5L11 11l-5 2.5z" fill="currentColor" stroke="none"/></svg>',
     search: '<svg class="dmn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>',
     capture: '<svg class="dmn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 5v14M5 12h14"/></svg>',
+    // Overview O1 — a small stream of three bands (the theme river's shape).
+    overview: '<svg class="dmn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 8c4-3 6 2 9 0s5-3 9 0M3 13c4-2 6 2 9 0s5-2 9 0M3 18c4-2 6 1 9 0s5-1 9 0"/></svg>',
     weeklyReview: '<svg class="dmn-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 4v6h6M3.5 13a8.5 8.5 0 1 0 2.5-6"/></svg>',
   };
 
@@ -34,6 +36,9 @@
     { route: 'today', href: '#/today', icon: ICONS.today, label: 'Today' },
     { route: 'inbox', href: '#/inbox', icon: ICONS.inbox, label: 'Inbox', countAttr: 'data-nav-inbox-count' },
     { route: 'find', href: '#/find', icon: ICONS.search, label: 'Find' },
+    // Overview Build Brief — before Weekly Review (WR stays last). Desktop
+    // rail only, like WR: mobile reaches it from Home's and WR's headers.
+    { route: 'overview', href: '#/overview', icon: ICONS.overview, label: 'Overview' },
     { route: 'weekly-review', href: '#/weekly-review', icon: ICONS.weeklyReview, label: 'Weekly Review' },
   ];
 
