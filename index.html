@@ -3172,7 +3172,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-22-ov-tuning-r3';
+  const BUILD_STAMP = '2026-12-22-themes-t1';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -17566,6 +17566,89 @@
     try { return await relationPropertyName(sourceDbId, targetDbId); } catch (err) { return null; }
   }
 
+  // --- Themes T1: the Tags → Tags parent relation ----------------------
+  // Tags has sub-items on, so it carries TWO relations to itself (Parent
+  // item, Sub-item) plus rollups with "Parent" in their names. The shared
+  // relationPropertyName would return whichever self-relation comes first,
+  // so this resolver also needs type 'relation' AND the keyword "parent".
+  // Sub-item is never read (inline relations stop at 25): children come from
+  // inverting every tag's parent in buildTagTree. Resolves to
+  // { name, matches }: name is null when nothing matches OR when more than
+  // one relation matches (themes stay off and the debug dump reports it).
+  async function tagsParentRelationProp() {
+    try {
+      const db = await getSchema(CONFIG.DB.TAGS);
+      const self = normalizeDbId(CONFIG.DB.TAGS);
+      const matches = Object.entries(db.properties)
+        .filter(([name, prop]) => prop.type === 'relation'
+          && normalizeDbId(prop.relation && prop.relation.database_id) === self
+          && normalizePropKeyword(name).includes('parent'))
+        .map(([name]) => name);
+      if (matches.length > 1) console.warn(`Themes: ${matches.length} relations on Tags match "parent" (${matches.join(', ')}); themes stay off`);
+      return { name: matches.length === 1 ? matches[0] : null, matches };
+    } catch (err) {
+      return { name: null, matches: [] };
+    }
+  }
+
+  // Builds the tag → theme map from each tag's own parent id. A theme is a
+  // top-level tag (Rule 2). A parent that wasn't returned (trashed, missing)
+  // counts as no parent (Rule 5). A chain deeper than two levels walks to
+  // the top; a loop (A ⇄ B) leaves each tag in the loop as its own theme.
+  // `rawParent` is id → the parent id as Notion holds it (or absent).
+  function buildTagTree(tagIds, rawParent, propInfo) {
+    const known = new Set(tagIds);
+    const parentOf = new Map();
+    let missingParents = 0;
+    tagIds.forEach((id) => {
+      const pid = rawParent.get(id);
+      if (!pid || pid === id) return;
+      if (known.has(pid)) parentOf.set(id, pid); else missingParents += 1;
+    });
+    const themeOf = new Map();
+    const inLoop = new Set();
+    tagIds.forEach((id) => {
+      const seen = new Set([id]);
+      let cur = id;
+      while (parentOf.has(cur)) {
+        const next = parentOf.get(cur);
+        if (seen.has(next)) { inLoop.add(id); cur = id; break; }
+        seen.add(next);
+        cur = next;
+      }
+      themeOf.set(id, cur);
+    });
+    const children = new Map();
+    themeOf.forEach((themeId, id) => {
+      if (themeId === id) return;
+      if (!children.has(themeId)) children.set(themeId, []);
+      children.get(themeId).push(id);
+    });
+    return {
+      propName: propInfo ? propInfo.name : null, propMatches: propInfo ? propInfo.matches : [],
+      parentOf, themeOf, children, missingParents, loops: inLoop.size,
+    };
+  }
+
+  // Shared helpers (Overview now; profiles and pills from T3). They read the
+  // tree of the most recently built index unless one is passed. With no
+  // tree, or no parent relation, every tag is its own theme — today's app.
+  let currentTagTree = null;
+  // The theme a tag belongs to: its top-level ancestor, or itself.
+  function tagThemeId(id, tree = currentTagTree) {
+    return (tree && tree.themeOf.get(id)) || id;
+  }
+  // Every tag nested under a theme (any depth), never read from Sub-item.
+  // A tag that is not a theme has none.
+  function tagChildren(id, tree = currentTagTree) {
+    return (tree && tree.children.get(id)) ? tree.children.get(id).slice() : [];
+  }
+  // A note's unique theme ids, in first-seen order (Rule 4: one note counts
+  // once per theme). An untagged note has none (Rule 6).
+  function noteThemeIds(note, tree = currentTagTree) {
+    return findDedupe((note.tagIds || []).map((id) => tagThemeId(id, tree)));
+  }
+
   // Resources' own Type field isn't assumed multi_select vs select (unlike
   // Notes, where CONFIG.NOTES_PROP.TYPE is a known fixed name) — resolved
   // generically by type + a "type" keyword match, same principle as every
@@ -17649,6 +17732,7 @@
       // Revisit state. Each is optional: a missing property resolves null.
       tasksCompletedProp, projectsCompletedProp, notesProjectsProp,
       notesPinProps, collectionsPinProps, notesRevisitProp,
+      tagsParentInfo,
     ] = await Promise.all([
       Promise.all(FIND_TAB_ORDER.map(async (k) => {
         const dbId = REL_DB_META[k].dbId;
@@ -17686,6 +17770,7 @@
       pinProps(CONFIG.DB.NOTES).catch(() => null),
       pinProps(CONFIG.DB.COLLECTIONS).catch(() => null),
       getDatePropByKeyword(CONFIG.DB.NOTES, 'revisit').catch(() => null),
+      tagsParentRelationProp(),
     ]);
     const basics = {};
     FIND_TAB_ORDER.forEach((k, i) => { basics[k] = basicsList[i]; });
@@ -17874,6 +17959,7 @@
           ...base, types, status: null, priorityName: null, doneRollup: null,
           domain: null, tagNames: [], peopleNames: [], collectionNames: [], projectNames: [],
           ...(key === 'collections' ? pinOf(p, collectionsPinProps) : {}),
+          ...(key === 'tags' ? { parentId: null } : {}),
           metaBlob: findMetaBlob(base.title, types, null, null, [], base.handle),
           body: '',
         });
@@ -17882,9 +17968,19 @@
 
     const tagById = new Map(byEntity.get('tags').map((r) => [r.id, r]));
 
+    // Themes T1 — each tag's parent, read from its own Parent relation
+    // (first entry; Notion's Parent item holds one). parentId stays null
+    // when the relation didn't resolve or the parent wasn't returned.
+    const rawParent = new Map();
+    const tagsParentProp = tagsParentInfo && tagsParentInfo.name;
+    if (tagsParentProp) pages.tags.forEach((p) => { const ids = relIdsOf(p, tagsParentProp); if (ids[0]) rawParent.set(p.id, ids[0]); });
+    const tagTree = buildTagTree(Array.from(tagById.keys()), rawParent, tagsParentInfo);
+    tagById.forEach((r, id) => { r.parentId = tagTree.parentOf.get(id) || null; });
+    currentTagTree = tagTree;
+
     const records = FIND_TAB_ORDER.flatMap((k) => byEntity.get(k));
     return {
-      records, byEntity, tagById, resourcesTypeProp,
+      records, byEntity, tagById, tagTree, resourcesTypeProp,
       notesByTagId, notesByPersonId, projectsByPersonId,
       tagMemberCount, collectionMemberCount,
     };
@@ -19588,7 +19684,7 @@
     });
     projectById.forEach((p, id) => earliest(projectFirst, id, p.createdTime ? homeCreatedLocalDate(p.createdTime) : null));
     collectionNotes.forEach((arr) => arr.sort());
-    const out = { projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
+    const out = { tagTree: index.tagTree || null, projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
     ovLookupCache.set(index, out);
     return out;
   }
@@ -20241,6 +20337,7 @@
     lines.push(`Types now:    ${typeLine(res.cur.total.types) || '—'}`);
     if (c) lines.push(`Types before: ${typeLine(res.cmp.total.types) || '—'}`);
     lines.push(`Themes: ${res.themes.map((t) => `#${t.name} ${t.count} ${t.color}`).join(' · ') || '—'}`);
+    lines.push(ovDebugTagTreeLine(lk));
     lines.push(`Tone: ${res.tone.words.join(', ') || '(no compare)'}${res.tone.reflNow != null ? ` · reflective share ${Math.round(res.tone.reflNow * 100)}% vs ${Math.round(res.tone.reflBefore * 100)}%` : ''}`);
     lines.push(`Thresholds (${res.kind}): ${Object.entries(res.thresholds).map(([k, v]) => `${k}=${v}`).join(' ')}`);
     OV_CHAPTERS.forEach((ch) => {
@@ -20255,6 +20352,23 @@
     lines.push('★ = card headline (deduped across cards) · ! = no unique headline left, fell back to its top');
     lines.push(`LEDE: ${res.lede.text}`);
     return lines.join('\n');
+  }
+  // Themes T1 — counts Nita can check against Notion's Tags database.
+  function ovDebugTagTreeLine(lk) {
+    const tree = lk && lk.tagTree;
+    if (!tree) return 'Tag themes: index has no tag tree';
+    if (tree.propMatches.length > 1) return `Tag themes: OFF, ${tree.propMatches.length} relations on Tags match "parent" (${tree.propMatches.join(', ')})`;
+    if (!tree.propName) return 'Tag themes: OFF, no parent relation found on Tags';
+    let withParent = 0, themesWithChildren = 0, themesAlone = 0;
+    tree.themeOf.forEach((themeId, id) => {
+      if (tree.parentOf.has(id)) withParent += 1;
+      else if (tree.children.has(id)) themesWithChildren += 1;
+      else themesAlone += 1;
+    });
+    const extras = [];
+    if (tree.missingParents) extras.push(`${tree.missingParents} parent${tree.missingParents === 1 ? '' : 's'} not found (treated as top-level)`);
+    if (tree.loops) extras.push(`${tree.loops} tag${tree.loops === 1 ? '' : 's'} in a parent loop (each its own theme)`);
+    return `Tag themes ("${tree.propName}"): ${withParent} tags with a parent · ${themesWithChildren} top-level tags with children · ${themesAlone} top-level tags without children${extras.length ? ' · ' + extras.join(' · ') : ''}`;
   }
   function ovDebugDump(res, lk) {
     const text = ovDebugText(res, lk);
