@@ -2814,7 +2814,9 @@
   .ov-season:hover rect, .ov-season:focus rect { filter: brightness(.94); }
   .ov-season:focus { outline: none; }
   .ov-season--off { cursor: default; }
+  .ov-season-outline { fill: none; stroke: #BDB49C; stroke-width: 1.25; }
   .ov-season-text { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #FBF9F4; pointer-events: none; }
+  .ov-season-text--ink { fill: #2A3408; }
   .ov-season--off .ov-season-text { fill: #2A3408; opacity: .5; }
   .ov-day-total { font: 600 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; }
   .ov-badge { fill: #3A4410; }
@@ -3157,7 +3159,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o4-reflection';
+  const BUILD_STAMP = '2026-12-22-ov-tuning-r1';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19531,14 +19533,21 @@
   // System reflections (Nita, O4 tuning): the Overview and Weekly Review
   // reflection notes, and their two collections, never feed Overview's
   // counts, themes, noticers or pins — no feedback loop.
-  const OV_SYSTEM_COLLECTIONS = ['overview reflections', 'weekly review'];
+  // App machinery (Nita, tuning 17): the Weekly Review project(s) and
+  // collection(s), both reflection collections, and their notes.
+  const OV_SYSTEM_NAME = /^\s*(?:[A-Za-z]{2,5}\s*\|\s*)?(?:overview reflections?|weekly reviews?)\b/i;
   const OV_SYSTEM_NOTE_TITLE = /^\s*(Overview Reflection|Weekly Review Reflection) —/;
   function ovLookups(index) {
     if (ovLookupCache.has(index)) return ovLookupCache.get(index);
     const byId = (key) => new Map((index.byEntity.get(key) || []).map((r) => [r.id, r]));
     const systemCollections = new Set((index.byEntity.get('collections') || [])
-      .filter((c) => OV_SYSTEM_COLLECTIONS.includes((c.title || '').trim().toLowerCase())).map((c) => c.id));
-    const isSystemNote = (n) => OV_SYSTEM_NOTE_TITLE.test(n.title || '') || (n.collectionIds || []).some((id) => systemCollections.has(id));
+      .filter((c) => OV_SYSTEM_NAME.test(c.title || '')).map((c) => c.id));
+    const systemProjects = new Set((index.byEntity.get('projects') || [])
+      .filter((p) => OV_SYSTEM_NAME.test(p.title || '')).map((p) => p.id));
+    const isSystemNote = (n) => OV_SYSTEM_NOTE_TITLE.test(n.title || '')
+      || (n.collectionIds || []).some((id) => systemCollections.has(id))
+      || (n.projectIds || []).some((id) => systemProjects.has(id));
+    const projects = (index.byEntity.get('projects') || []).filter((p) => !systemProjects.has(p.id));
     const notesAll = (index.byEntity.get('notes') || []).filter((n) => !isSystemNote(n));
     const collections = (index.byEntity.get('collections') || []).filter((c) => !systemCollections.has(c.id));
     const projectById = byId('projects');
@@ -19566,7 +19575,7 @@
     });
     projectById.forEach((p, id) => earliest(projectFirst, id, p.createdTime ? homeCreatedLocalDate(p.createdTime) : null));
     collectionNotes.forEach((arr) => arr.sort());
-    const out = { projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections };
+    const out = { projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
     ovLookupCache.set(index, out);
     return out;
   }
@@ -19620,26 +19629,52 @@
   }
 
   // --- Themes: the shown period's top-5 tags by note count + everything
-  // else. Colors are deterministic, the same on every viewport, period and
-  // visit: the five most-used tags of all time own the five palette colors
-  // in rank order, everywhere. A tag outside those five that makes a
-  // period's top 5 borrows, in all-time rank order, a color whose owner
-  // isn't on screen in that period.
+  // else. Colors (Nita, tuning 16 — year-anchored): each calendar year's
+  // top-5 tags own the five palette colors in every view inside that year
+  // (Year, its quarters, months and weeks; a week belongs to the year it
+  // starts in). A tag that was top-5 the year before keeps its color;
+  // newcomers take the freed colors in rank order. Any other tag has a
+  // stable preferred spare color and takes the next free one only when
+  // that would clash with a color already on screen.
   const ovColorRankCache = new WeakMap();
-  function ovColorOwners(index) {
-    let owners = ovColorRankCache.get(index);
-    if (owners) return owners;
+  function ovYearTop(index, year) {
     const lk = ovLookups(index);
     const counts = new Map();
-    lk.notesAll.forEach((n) => (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)));
-    const ranked = Array.from(counts.entries())
+    const y = String(year);
+    lk.notesAll.forEach((n) => { if (n.dateStr && n.dateStr.slice(0, 4) === y) (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)); });
+    return Array.from(counts.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
       .filter((t) => t.name)
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
-    owners = { map: new Map(ranked.slice(0, OV_PALETTE.length).map((t, i) => [t.id, OV_PALETTE[i]])), rank: new Map(ranked.map((t, i) => [t.id, i])) };
-    ovColorRankCache.set(index, owners);
-    return owners;
   }
+  function ovColorOwners(index, year) {
+    if (!ovColorRankCache.has(index)) ovColorRankCache.set(index, new Map());
+    const cache = ovColorRankCache.get(index);
+    if (cache.has(year)) return cache.get(year);
+    const lk = ovLookups(index);
+    let firstYear = cache.firstYear;
+    if (firstYear == null) {
+      firstYear = lk.notesAll.reduce((m, n) => (n.dateStr && Number(n.dateStr.slice(0, 4)) < m ? Number(n.dateStr.slice(0, 4)) : m), year);
+      cache.firstYear = firstYear;
+    }
+    // Walk forward from the first year so carry-over is computed in order.
+    let prev = new Map();
+    for (let y = firstYear; y <= year; y++) {
+      if (cache.has(y)) { prev = cache.get(y).map; continue; }
+      const ranked = ovYearTop(index, y);
+      const top = ranked.slice(0, OV_PALETTE.length);
+      const map = new Map();
+      const used = new Set();
+      top.forEach((t) => { const c = prev.get(t.id); if (c) { map.set(t.id, c); used.add(c); } });
+      top.filter((t) => !map.has(t.id)).forEach((t) => { const c = OV_PALETTE.find((x) => !used.has(x)); map.set(t.id, c); used.add(c); });
+      const owners = { map, rank: new Map(ranked.map((t, i) => [t.id, i])) };
+      cache.set(y, owners);
+      prev = map;
+    }
+    return cache.get(year);
+  }
+  function ovPreferredSpare(id) { return OV_PALETTE[ovHash(String(id)) % OV_PALETTE.length]; }
+  function ovYearOf(range) { return Number(range.start.slice(0, 4)); }
   function ovSelectThemes(agg, lk, n = 5) {
     return Array.from(agg.total.tags.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
@@ -19647,20 +19682,33 @@
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, n);
   }
-  function ovAssignColors(index, themes) {
-    const owners = ovColorOwners(index);
+  function ovAssignColors(index, themes, year) {
+    const owners = ovColorOwners(index, year);
     const out = new Map();
     const used = new Set();
     themes.forEach((t) => { const c = owners.map.get(t.id); if (c) { out.set(t.id, c); used.add(c); } });
+    // Spares resolve in the year's own rank order, so a clash settles the
+    // same way in every view of that year.
     themes.filter((t) => !out.has(t.id))
       .sort((a, b) => (owners.rank.get(a.id) ?? 1e9) - (owners.rank.get(b.id) ?? 1e9))
-      .forEach((t) => { const c = OV_PALETTE.find((x) => !used.has(x)) || OV_ELSE_COLOR; out.set(t.id, c); used.add(c); });
+      .forEach((t) => {
+      const pref = ovPreferredSpare(t.id);
+      let c = used.has(pref) ? null : pref;
+      if (!c) {
+        const i0 = OV_PALETTE.indexOf(pref);
+        for (let k = 1; k <= OV_PALETTE.length && !c; k++) { const x = OV_PALETTE[(i0 + k) % OV_PALETTE.length]; if (!used.has(x)) c = x; }
+      }
+      c = c || OV_ELSE_COLOR;
+      out.set(t.id, c);
+      used.add(c);
+    });
     return themes.map((t) => ({ ...t, color: out.get(t.id) }));
   }
-  // Color for a tag outside the shown themes (the Year seasons band).
-  function ovTagColor(index, themes, id) {
+  // Color for a tag outside the shown themes (cards): the year's owner
+  // color, else neutral.
+  function ovTagColor(index, themes, id, year) {
     const t = themes.find((x) => x.id === id);
-    return t ? t.color : (ovColorOwners(index).map.get(id) || OV_ELSE_COLOR);
+    return t ? t.color : (ovColorOwners(index, year).map.get(id) || OV_ELSE_COLOR);
   }
   // --- Noticers (pure). Each takes ctx = { kind, cur, cmp, index, lk,
   // themes } and returns findings: { id, noticer, chapter, subject, c, p,
@@ -19699,6 +19747,7 @@
     // A project's uses = its notes + its tasks completed in the period.
     const projUses = new Map(cur.total.projects);
     cur.total.taskProjects.forEach((c, id) => ovBump(projUses, id, c));
+    lk.systemProjects.forEach((id) => projUses.delete(id));
     check(projUses, lk.projectFirst, 'project', (id) => (lk.projectById.get(id) || {}).title, 'projectIds');
     return out;
   }
@@ -19837,7 +19886,7 @@
     const { kind, cur, cmp, lk, index } = ctx;
     const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
     const out = [];
-    (index.byEntity.get('projects') || []).forEach((p) => {
+    lk.projects.forEach((p) => {
       if (!inR(p.completedDate)) return;
       const done = cur.total.taskProjects.get(p.id) || 0;
       out.push(ovFinding('completions', 'Finished', { kind: 'project', id: p.id, name: p.title }, {
@@ -19978,7 +20027,7 @@
       }
     }
     const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
-    (index.byEntity.get('projects') || []).forEach((p) => {
+    lk.projects.forEach((p) => {
       const created = p.createdTime ? homeCreatedLocalDate(p.createdTime) : null;
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'projectStart', id: p.id, name: p.title }, { c: 1, p: null, strength: 1, date: created, text: `${p.title} started`, noteIds: [] }));
       if (inR(p.completedDate)) out.push(ovFinding('moments', null, { kind: 'projectFinish', id: p.id, name: p.title }, { c: 1, p: null, strength: 2, date: p.completedDate, text: `${p.title} finished`, noteIds: [] }));
@@ -20083,7 +20132,10 @@
   // "quieter" only at ≥15% either way, else "steady"; tasks add "busy" /
   // "lighter" on the same ±15% band. "more reflective" takes the second
   // slot when it fires, so the line stays short.
-  function ovChange(now, before) {
+  // A change counts only when it is BOTH ≥ 15% AND at least `minDiff`
+  // (Nita, tuning 18: 3 notes, 2 tasks); otherwise it reads "steady".
+  function ovChange(now, before, minDiff = 1) {
+    if (Math.abs(now - before) < minDiff) return 0;
     if (before === 0) return now > 0 ? 1 : 0;
     if (now >= before * 1.15) return 1;
     if (now <= before * 0.85) return -1;
@@ -20091,12 +20143,12 @@
   }
   function ovTone(cur, cmp) {
     if (!cmp) return { words: [], volume: null };
-    const nv = ovChange(cur.notes.length, cmp.notes.length);
+    const nv = ovChange(cur.notes.length, cmp.notes.length, 3);
     const volume = nv > 0 ? 'fuller' : nv < 0 ? 'quieter' : 'steady';
     const words = [volume];
     const reflNow = ovReflectiveShare(cur);
     const reflBefore = ovReflectiveShare(cmp);
-    const tv = ovChange(cur.tasks.length, cmp.tasks.length);
+    const tv = ovChange(cur.tasks.length, cmp.tasks.length, 2);
     if (reflNow - reflBefore >= 0.05) words.push('more reflective');
     else if (tv > 0) words.push('busy');
     else if (tv < 0) words.push('lighter');
@@ -20323,17 +20375,29 @@
   // dropped, and on desktop so is one whose label can't be placed without
   // touching another label, dot or pin line. Returned by date.
   const OV_PIN_PRIO = { projectFinish: 0, projectStart: 0, themeFirst: 1, collectionCreated: 1, busiest: 2, quiet: 3 };
+  // A pin's name is never empty (Nita, tuning 14): the prefix-stripped
+  // title, else the full original title, else "Untitled {kind}".
+  function ovPinName(raw, words, noun) {
+    const short = ovShortTitle(raw || '', words);
+    if (short.replace(/[…\s#]/g, '')) return short;
+    const full = (raw || '').replace(/\s+/g, ' ').trim();
+    if (full.replace(/[#\s]/g, '')) {
+      const parts = full.split(' ');
+      return parts.slice(0, words).join(' ') + (parts.length > words ? '…' : '');
+    }
+    return `Untitled ${noun}`;
+  }
   function ovPinCandidates(res) {
     const unit = res.kind === 'month' ? 'day' : 'week';
     const label = (m) => {
       const k = m.subject.kind;
       if (k === 'busiest') return `busiest ${unit}`;
       if (k === 'quiet') return 'quiet stretch';
-      if (k === 'projectFinish') return `${ovShortTitle(m.subject.name, 2)} done`;
-      if (k === 'projectStart') return `${ovShortTitle(m.subject.name, 2)} starts`;
-      if (k === 'collectionCreated') return `${ovShortTitle(m.subject.name, 2)} begins`;
-      if (k === 'themeFirst') return `${m.subject.name} begins`;
-      return ovShortTitle(m.subject.name, 3);
+      if (k === 'projectFinish') return `${ovPinName(m.subject.name, 2, 'project')} done`;
+      if (k === 'projectStart') return `${ovPinName(m.subject.name, 2, 'project')} starts`;
+      if (k === 'collectionCreated') return `${ovPinName(m.subject.name, 2, 'collection')} begins`;
+      if (k === 'themeFirst') { const t = (m.subject.name || '').replace(/^#/, '').trim(); return `${t ? `#${t}` : 'Untitled tag'} begins`; }
+      return ovPinName(m.subject.name, 3, 'item');
     };
     return res.noticed.moments.slice()
       .sort((a, b) => (OV_PIN_PRIO[a.subject.kind] ?? 9) - (OV_PIN_PRIO[b.subject.kind] ?? 9) || b.strength - a.strength)
@@ -20640,13 +20704,18 @@
         if (dayOf(q.start) >= spanDays) return; // after today: off the axis
         const x0 = xOf(dayOf(q.start)) + 2;
         const x1 = xOf(Math.min(spanDays, dayOf(q.end) + 1)) - 2;
-        const color = q.top ? ovTagColor(ovState.index, res.themes, q.top.id) : OV_ELSE_COLOR;
+        // A season led by a tag outside the river's five colored themes is
+        // an outlined block (Nita, tuning 15).
+        const themed = q.top && res.themes.find((t) => t.id === q.top.id);
+        const color = themed ? themed.color : null;
         const name = q.top ? q.top.name : '';
         const full = name ? `${q.label} · ${name}` : q.label;
         const fits = full.length * 7 + 16 < x1 - x0;
         const txt = fits ? full : q.label;
         const attrs = q.future || !q.top ? ' class="ov-season ov-season--off"' : ` class="ov-season" data-ov-season="${q.start}" role="button" tabindex="0"`;
-        parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title><rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, x1 - x0).toFixed(1)}" height="${seasonsH}" rx="6" fill="${color}" fill-opacity="${q.future ? 0.25 : 1}"/><text x="${(x0 + 10).toFixed(1)}" y="${seasonsH / 2 + 4.5}" class="ov-season-text">${escapeHtml(txt)}</text></g>`);
+        parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title>${!q.future && !color
+          ? `<rect x="${(x0 + 0.75).toFixed(1)}" y="0.75" width="${Math.max(0, x1 - x0 - 1.5).toFixed(1)}" height="${seasonsH - 1.5}" rx="6" class="ov-season-outline"/>`
+          : `<rect x="${x0.toFixed(1)}" y="0" width="${Math.max(0, x1 - x0).toFixed(1)}" height="${seasonsH}" rx="6" fill="${q.future ? OV_ELSE_COLOR : color}" fill-opacity="${q.future ? 0.25 : 1}"/>`}<text x="${(x0 + 10).toFixed(1)}" y="${seasonsH / 2 + 4.5}" class="ov-season-text${!q.future && !color ? ' ov-season-text--ink' : ''}">${escapeHtml(txt)}</text></g>`);
       });
     }
     const svg = `<svg class="ov-river" width="${width}" height="${H}" viewBox="0 0 ${width} ${H}" role="img" aria-label="Theme river for ${escapeHtml(res.range.label)}">${parts.join('')}</svg>`;
@@ -20800,7 +20869,7 @@
     if (s.kind === 'tag' || s.kind === 'tagDomains') id = s.id;
     if (s.kind === 'pair') id = s.id.split('|')[which || 0];
     if (!id) return OV_NEUTRAL_MARK;
-    const c = ovTagColor(idx, res.themes, id);
+    const c = ovTagColor(idx, res.themes, id, ovYearOf(res.range));
     return c === OV_ELSE_COLOR ? OV_NEUTRAL_MARK : c;
   }
   // A highlighted noun: tap → drill-down. `target` is "f:<finding id>",
@@ -21487,7 +21556,7 @@
     const s = ovState;
     if (!s.index) { s.result = null; return; }
     const res = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, todayIsoLocal());
-    s.result = { ...res, themes: ovAssignColors(s.index, res.themesTop) };
+    s.result = { ...res, themes: ovAssignColors(s.index, res.themesTop, ovYearOf(res.range)) };
     if (ovDebugOn()) ovDebugDump(s.result, ovLookups(s.index));
   }
 
