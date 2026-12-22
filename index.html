@@ -2895,6 +2895,11 @@
   .ov-drill-group + .ov-drill-group { margin-top: 12px; }
   .ov-hero-drill { position: relative; margin-top: 12px; }
   .ov-hero-drill .ov-drill { border: 1px solid #DED8CA; }
+  .ov-drill-head { margin-bottom: 8px; }
+  .ov-drill-back { font: 500 13px 'IBM Plex Sans', sans-serif; color: #3A4410; background: none; border: 0; padding: 2px 0; cursor: pointer; }
+  .ov-drill-back:hover { text-decoration: underline; }
+  .ov-drill-h { font: 500 18px/1.3 'Newsreader', serif; color: #2A3408; margin-top: 4px; padding-right: 28px; }
+  @media (min-width: 821px) { .ov-hero-drill .ov-drill-close { display: none; } }
   .ov-drill-close { position: absolute; top: 6px; right: 8px; z-index: 1; font: 18px 'IBM Plex Sans', sans-serif; color: #4A5230; background: none; border: 0; cursor: pointer; padding: 2px 8px; }
   .ov-reflect { border-top: 1px solid #DED8CA; padding: 20px 0 8px; margin: 8px 0 24px; }
   .ov-reflect-q { display: block; font: italic 400 20px 'Newsreader', serif; color: #2A3408; margin-bottom: 10px; }
@@ -3167,7 +3172,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-22-ov-tuning-r2';
+  const BUILD_STAMP = '2026-12-22-ov-tuning-r3';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -21330,16 +21335,25 @@
     }
     return { title: ovSubjectName(f), groups };
   }
-  function ovRenderDrill(res, target, showAll) {
+  function ovRenderDrill(res, target, showAll, opts = {}) {
     const { title, groups } = ovDrillGroups(res, target);
+    let head = `<div class="ov-drill-title">${escapeHtml(title)}</div>`;
+    if (opts.header) {
+      // "See notes" lists (Nita, tuning 21): "{subject} · {period} · {n}
+      // notes" with a way back to the storyline.
+      const total = groups.reduce((a, g) => a + g.items.length, 0);
+      const span = target.startsWith('seg:') ? (() => { const [, , a, b] = target.split('|'); return a === b ? formatDate(a, { year: 'always' }) : `${formatDate(a, { year: 'auto' })} – ${formatDate(b, { year: 'always' })}`; })() : res.range.label;
+      head = `<div class="ov-drill-head"><button type="button" class="ov-drill-back" data-ov-hero-drill-close>‹ Back to storyline</button><div class="ov-drill-h">${escapeHtml(`${title} · ${span} · ${ovPlural(total, 'note')}`)}</div></div>`;
+    }
+    const oneGroup = opts.header && groups.length === 1;
     const body = groups.map((g) => {
       const items = showAll ? g.items : g.items.slice(0, OV_DRILL_CAP);
       // Library rows already show each note's tags ("everything else").
       const rows = items.map(({ r, d }) => renderFindLibraryRow({ ...r, createdTime: d || r.createdTime }, ovState.index)).join('');
       const more = !showAll && g.items.length > OV_DRILL_CAP ? `<button type="button" class="find-show-all" data-ov-drill-all>Show all ${g.items.length}</button>` : '';
-      return `<div class="ov-drill-group"><div class="find-group-head"><span class="find-group-label">${escapeHtml(g.label)}</span></div>${rows ? `<div class="pf-row-list">${rows}</div>` : '<div class="ov-placeholder-note">None.</div>'}${more}</div>`;
+      return `<div class="ov-drill-group">${oneGroup ? '' : `<div class="find-group-head"><span class="find-group-label">${escapeHtml(g.label)}</span></div>`}${rows ? `<div class="pf-row-list">${rows}</div>` : '<div class="ov-placeholder-note">None.</div>'}${more}</div>`;
     }).join('');
-    return `<div class="ov-drill" data-ov-drill-panel><div class="ov-drill-title">${escapeHtml(title)}</div>${body || '<div class="ov-placeholder-note">Nothing to list.</div>'}</div>`;
+    return `<div class="ov-drill" data-ov-drill-panel>${head}${body || '<div class="ov-placeholder-note">Nothing to list.</div>'}</div>`;
   }
   function ovRenderCards(res) {
     const s = ovState;
@@ -21377,7 +21391,7 @@
     if (!slot) return;
     const s = ovState;
     slot.innerHTML = s.heroDrill && s.result
-      ? `<div class="ov-hero-drill"><button type="button" class="ov-drill-close" data-ov-hero-drill-close aria-label="Close">×</button>${ovRenderDrill(s.result, s.heroDrill.target, s.heroDrill.all)}</div>`
+      ? `<div class="ov-hero-drill"><button type="button" class="ov-drill-close" data-ov-hero-drill-close aria-label="Close">×</button>${ovRenderDrill(s.result, s.heroDrill.target, s.heroDrill.all, { header: true })}</div>`
       : '';
   }
 
@@ -21537,6 +21551,65 @@
       showAppUndo(err.message || 'Could not save the reflection — try again.', null, 4000);
     }
   }
+
+  // --- "See notes" list open / close (Nita, tuning 21). Opening keeps the
+  // Overview scroll position and adds a history entry, so Back, Esc and
+  // the browser's back button all close it and return to the same spot
+  // with period, compare and highlight untouched.
+  function ovScroller() {
+    let el = dmnMain;
+    while (el && el !== document.body) {
+      const oy = getComputedStyle(el).overflowY;
+      if (el.scrollHeight > el.clientHeight + 2 && (oy === 'auto' || oy === 'scroll')) return el;
+      el = el.parentElement;
+    }
+    return document.scrollingElement || document.documentElement;
+  }
+  function ovOpenHeroDrill(target) {
+    const s = ovState;
+    if (!s.heroDrill) {
+      const sc = ovScroller();
+      s.drillReturn = { el: sc, top: sc.scrollTop };
+      try { history.pushState({ ovDrill: true }, '', location.href); } catch (err) { /* ignore */ }
+    }
+    s.heroDrill = { target, all: false };
+    s.pop = null;
+    s.chipPop = null;
+    ovPaintHero();
+    ovPaintHeroDrill();
+    const panel = dmnMain.querySelector('[data-ov-hero-drill]');
+    if (panel && panel.scrollIntoView) {
+      panel.scrollIntoView({ block: 'start' });
+      // Clear the sticky header so the list's own header shows.
+      const head = dmnMain.querySelector('.ov-head');
+      const hb = head ? head.getBoundingClientRect().bottom : 0;
+      const pt = panel.getBoundingClientRect().top;
+      if (pt < hb + 8) ovScroller().scrollTop -= (hb + 8 - pt);
+    }
+  }
+  function ovCloseHeroDrill(fromHistory) {
+    const s = ovState;
+    if (!s.heroDrill) return;
+    s.heroDrill = null;
+    ovPaintHeroDrill();
+    const back = s.drillReturn;
+    s.drillReturn = null;
+    if (back && back.el) back.el.scrollTop = back.top;
+    if (!fromHistory && history.state && history.state.ovDrill) {
+      s.drillPopSkip = true;
+      history.back();
+    }
+  }
+  window.addEventListener('popstate', () => {
+    const s = ovState;
+    if (s.drillPopSkip) { s.drillPopSkip = false; return; }
+    if (currentRoute() === 'overview' && s.heroDrill) ovCloseHeroDrill(true);
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || currentRoute() !== 'overview' || !ovState.heroDrill) return;
+    if (e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) return;
+    ovCloseHeroDrill(false);
+  });
 
   // --- Screen state + render. ------------------------------------------
   const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0 };
@@ -21725,26 +21798,9 @@
       ovPaintHero();
     }
     const see = e.target.closest('[data-ov-see]');
-    if (see) {
-      s.heroDrill = { target: see.dataset.ovSee, all: false };
-      s.pop = null;
-      s.chipPop = null;
-      ovPaintHero();
-      ovPaintHeroDrill();
-      const panel = dmnMain.querySelector('[data-ov-hero-drill]');
-      if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      return;
-    }
-    if (e.target.closest('[data-ov-hero-drill-close]')) { s.heroDrill = null; ovPaintHeroDrill(); return; }
-    if (e.target.closest('[data-ov-layer="untagged"]')) {
-      s.heroDrill = { target: 'untagged', all: false };
-      s.pop = null;
-      ovPaintHero();
-      ovPaintHeroDrill();
-      const panel = dmnMain.querySelector('[data-ov-hero-drill]');
-      if (panel && panel.scrollIntoView) panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-      return;
-    }
+    if (see) { ovOpenHeroDrill(see.dataset.ovSee); return; }
+    if (e.target.closest('[data-ov-hero-drill-close]')) { ovCloseHeroDrill(false); return; }
+    if (e.target.closest('[data-ov-layer="untagged"]')) { ovOpenHeroDrill('untagged'); return; }
     const cardEl = e.target.closest('[data-ov-card]');
     const heroDrillEl = e.target.closest('[data-ov-hero-drill]');
     if (e.target.closest('[data-ov-drill-all]')) {
