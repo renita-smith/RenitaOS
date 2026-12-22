@@ -2831,6 +2831,14 @@
   .ov-pop { position: absolute; transform: translateX(-50%); z-index: 12; min-width: 160px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.14); padding: 10px 12px; font-family: 'IBM Plex Sans', sans-serif; }
   .ov-pop-title { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: #2A3408; }
   .ov-pop-n { font-size: 12px; color: #4A5230; margin: 2px 0 8px; }
+  .ov-pop-range { color: oklch(0.55 0.012 75); white-space: nowrap; }
+  .ov-pop-exact { font-size: 11px; color: oklch(0.55 0.012 75); margin: -5px 0 8px; }
+  .ov-pop { max-width: 260px; }
+  .ov-hero-wrap { position: relative; }
+  .ov-chip-pop { position: absolute; z-index: 12; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.14); padding: 8px 12px; font: 13px 'IBM Plex Sans', sans-serif; color: #2A3408; }
+  .ov-chip-pop-name { font-weight: 600; }
+  .ov-chip-pop-n { color: #4A5230; }
+  .ov-chip-pop .ov-pop-see { margin: 0; }
   .ov-pop-see { font: 500 12px 'IBM Plex Sans', sans-serif; border: 1px solid #3A4410; background: #F6F2E9; color: #3A4410; border-radius: 6px; padding: 4px 10px; }
   .ov-pop-see { cursor: pointer; }
   .ov-pop-see:disabled { opacity: .55; cursor: default; }
@@ -3159,7 +3167,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-22-ov-tuning-r1';
+  const BUILD_STAMP = '2026-12-22-ov-tuning-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -20785,7 +20793,38 @@
     const themes = ovHeroThemes(res, isMobile);
     if (!themes.length) return '<div class="ov-chips"><span class="ov-placeholder-note">No tagged notes in this period.</span></div>';
     const hl = ovState.highlight;
-    return `<div class="ov-chips">${themes.map((t) => `<button type="button" class="ov-chip ov-chip--btn${hl === t.id ? ' active' : ''}${hl && hl !== t.id ? ' ov-faded' : ''}" data-ov-chip="${escapeHtml(t.id)}" aria-pressed="${hl === t.id}"><span class="ov-chip-dot" style="background:${t.color}"></span>#${escapeHtml(t.name)}</button>`).join('')}<span class="ov-chip ov-chip--else"><span class="ov-chip-dot" style="background:${OV_ELSE_COLOR}"></span>everything else</span>${res.cur.notes.some((n) => !(n.tagIds || []).length) ? `<button type="button" class="ov-chip ov-chip--btn ov-chip--else" data-ov-untagged><span class="ov-chip-dot ov-chip-dot--untagged" style="background:${OV_UNTAGGED_COLOR}"></span>untagged</button>` : ''}</div>`;
+    const chip = (id, label, dot, extra = '') => `<button type="button" class="ov-chip ov-chip--btn${extra}${hl === id ? ' active' : ''}${hl && hl !== id ? ' ov-faded' : ''}" data-ov-chip="${escapeHtml(id)}" aria-pressed="${hl === id}" aria-expanded="${ovState.chipPop === id}"><span class="ov-chip-dot${id === 'untagged' ? ' ov-chip-dot--untagged' : ''}" style="background:${dot}"></span>${escapeHtml(label)}</button>`;
+    const hasElse = ovChipNotes(res, 'else', themes).length > 0;
+    const hasUntagged = res.cur.notes.some((n) => !(n.tagIds || []).length);
+    return `<div class="ov-chips">${themes.map((t) => chip(t.id, `#${t.name}`, t.color)).join('')}${hasElse ? chip('else', 'everything else', OV_ELSE_COLOR, ' ov-chip--else') : ''}${hasUntagged ? chip('untagged', 'untagged', OV_UNTAGGED_COLOR, ' ov-chip--else') : ''}</div>${ovRenderChipPop(res, themes)}`;
+  }
+  // The notes behind a legend chip, for the whole shown period: a tag's
+  // notes, "everything else" (tagged, but none of the shown themes), or
+  // the untagged notes.
+  function ovChipNotes(res, id, themes) {
+    if (id === 'untagged') return res.cur.notes.filter((n) => !(n.tagIds || []).length);
+    if (id === 'else') {
+      const ids = new Set(themes.map((t) => t.id));
+      return res.cur.notes.filter((n) => (n.tagIds || []).length && !(n.tagIds || []).some((t) => ids.has(t)));
+    }
+    return res.cur.notes.filter((n) => (n.tagIds || []).includes(id));
+  }
+  // Tap a chip → highlight + a small popover under the chip row with the
+  // period's exact count and "See notes" (Nita, tuning 20).
+  function ovRenderChipPop(res, themes) {
+    const id = ovState.chipPop;
+    if (!id) return '';
+    const t = themes.find((x) => x.id === id);
+    const name = t ? `#${t.name}` : id === 'else' ? 'everything else' : 'untagged';
+    const dot = t ? t.color : id === 'else' ? OV_ELSE_COLOR : OV_UNTAGGED_COLOR;
+    const n = ovChipNotes(res, id, themes).length;
+    const target = t ? `tag:${id}` : id;
+    const x = Math.round(ovState.chipPopX || 0);
+    return `<div class="ov-chip-pop" data-ov-chip-pop style="left:${x}px">
+      <span class="ov-chip-dot" style="background:${dot}"></span><span class="ov-chip-pop-name">${escapeHtml(name)}</span>
+      <span class="ov-chip-pop-n">· ${ovPlural(n, 'note')} this ${OV_KIND_NOUN[res.kind]}${res.range.isCurrent ? ' so far' : ''} ·</span>
+      <button type="button" class="ov-pop-see ov-chip-pop-see" data-ov-see="${escapeHtml(target)}"${n ? '' : ' disabled'}>See notes</button>
+    </div>`;
   }
 
   function ovRenderPopover() {
@@ -20793,8 +20832,11 @@
     if (!p) return '';
     return `<div class="ov-pop" style="left:${p.x}px;top:${p.y}px">
       <div class="ov-pop-title">${p.color ? `<span class="ov-chip-dot" style="background:${p.color}"></span>` : ''}${escapeHtml(p.name)}</div>
-      <div class="ov-pop-n">${p.count} note${p.count === 1 ? '' : 's'} · ${escapeHtml(p.when)}</div>
-      <button type="button" class="ov-pop-see" data-ov-see="${escapeHtml(`seg:|${p.layer}|${p.start}|${p.end}`)}"${p.count ? '' : ' disabled'}>See notes</button>
+      ${p.window
+    ? `<div class="ov-pop-n">${ovPlural(p.window.n, 'note')} around ${escapeHtml(p.when)} <span class="ov-pop-range">(${escapeHtml(p.window.label)})</span></div>
+      <div class="ov-pop-exact">${p.count} this ${p.unit}</div>`
+    : `<div class="ov-pop-n">${p.count} note${p.count === 1 ? '' : 's'} · ${escapeHtml(p.when)}</div>`}
+      <button type="button" class="ov-pop-see" data-ov-see="${escapeHtml(`seg:|${p.layer}|${p.window ? p.window.start : p.start}|${p.window ? p.window.end : p.end}`)}"${(p.window ? p.window.n : p.count) ? '' : ' disabled'}>See notes</button>
     </div>`;
   }
 
@@ -20834,8 +20876,30 @@
     const theme = m.themes.find((t) => t.id === layerId);
     const count = layerId === 'else' ? row.else : layerId === 'untagged' ? row.untagged : (row.themes[layerId] || 0);
     const day = res.kind === 'week' || res.kind === 'month';
-    const when = day ? formatDate(row.start, { year: 'auto' }) : `week of ${formatDate(row.start, { year: 'auto' })}`;
-    return { name: theme ? `#${theme.name}` : 'everything else', color: theme ? theme.color : OV_ELSE_COLOR, count, when, layer: layerId, start: row.start, end: row.end };
+    const countAt = (r) => (layerId === 'else' ? r.else : layerId === 'untagged' ? r.untagged : (r.themes[layerId] || 0));
+    const name = theme ? `#${theme.name}` : layerId === 'untagged' ? 'untagged' : 'everything else';
+    const color = theme ? theme.color : layerId === 'untagged' ? OV_UNTAGGED_COLOR : OV_ELSE_COLOR;
+    if (res.kind === 'week') {
+      const when = formatDate(row.start, { year: 'auto' });
+      return { name, color, count, when, layer: layerId, start: row.start, end: row.end };
+    }
+    // The river is drawn from a rolling window (Nita, tuning 19): describe
+    // that window — same width as the drawing — with the exact count of
+    // the tapped day / week as the second line. If smoothing alone makes
+    // the band visible, widen the window until it holds a note.
+    const w = OV_ROLL[res.kind] || 1;
+    let h = Math.floor(w / 2);
+    let i0; let i1; let n;
+    do {
+      i0 = Math.max(0, i - h); i1 = Math.min(m.rows.length - 1, i + h);
+      n = 0;
+      for (let j = i0; j <= i1; j++) n += countAt(m.rows[j]);
+      h += 1;
+    } while (n === 0 && h <= w && (i0 > 0 || i1 < m.rows.length - 1));
+    const ws = m.rows[i0].start;
+    const we = m.rows[i1].end;
+    const label = `${formatDate(ws, { year: 'auto' })} – ${formatDate(we, { year: 'auto' })}`;
+    return { name, color, count, when: formatDate(row.start, { year: 'auto' }), unit: day ? 'day' : 'week', layer: layerId, start: row.start, end: row.end, window: { n, start: ws, end: we, label } };
   }
 
   // --- O3 chapter cards --------------------------------------------------
@@ -21228,6 +21292,11 @@
       const ns = res.cur.notes.filter((n) => (n.tagIds || []).includes(id)).map((r) => ({ r, d: r.dateStr }));
       return { title: `#${name}`, groups: [{ label: `Notes this ${noun} · ${ns.length}`, items: sort(ns) }] };
     }
+    if (target === 'else') {
+      const themes = ovHeroThemes(res, ovState.heroModel && ovState.heroModel.isMobile);
+      const ns = ovChipNotes(res, 'else', themes).map((r) => ({ r, d: r.dateStr }));
+      return { title: 'everything else', groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+    }
     if (target === 'untagged') {
       // A plain list of the period's untagged notes (no "needs tags" framing).
       const ns = res.cur.notes.filter((n) => !(n.tagIds || []).length).map((r) => ({ r, d: r.dateStr }));
@@ -21240,7 +21309,8 @@
       const primary = (n) => { if (!(n.tagIds || []).length) return 'untagged'; let best = null; (n.tagIds || []).forEach((id) => { if (rank.has(id) && (best == null || rank.get(id) < rank.get(best))) best = id; }); return best == null ? 'else' : best; };
       const ns = res.cur.notes.filter((n) => n.dateStr >= a && n.dateStr <= b && primary(n) === layer).map((r) => ({ r, d: r.dateStr }));
       const t = themes.find((x) => x.id === layer);
-      return { title: t ? `#${t.name}` : 'everything else', groups: [{ label: `${a === b ? formatDate(a, { year: 'auto' }) : `Week of ${formatDate(a, { year: 'auto' })}`} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+      const span = a === b ? formatDate(a, { year: 'auto' }) : `${formatDate(a, { year: 'auto' })} – ${formatDate(b, { year: 'auto' })}`;
+      return { title: t ? `#${t.name}` : layer === 'untagged' ? 'Untagged notes' : 'everything else', groups: [{ label: `${span} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     const f = ovFindingById(res, target.slice(2));
     if (!f) return { title: '', groups: [] };
@@ -21264,6 +21334,7 @@
     const { title, groups } = ovDrillGroups(res, target);
     const body = groups.map((g) => {
       const items = showAll ? g.items : g.items.slice(0, OV_DRILL_CAP);
+      // Library rows already show each note's tags ("everything else").
       const rows = items.map(({ r, d }) => renderFindLibraryRow({ ...r, createdTime: d || r.createdTime }, ovState.index)).join('');
       const more = !showAll && g.items.length > OV_DRILL_CAP ? `<button type="button" class="find-show-all" data-ov-drill-all>Show all ${g.items.length}</button>` : '';
       return `<div class="ov-drill-group"><div class="find-group-head"><span class="find-group-label">${escapeHtml(g.label)}</span></div>${rows ? `<div class="pf-row-list">${rows}</div>` : '<div class="ov-placeholder-note">None.</div>'}${more}</div>`;
@@ -21468,7 +21539,7 @@
   }
 
   // --- Screen state + render. ------------------------------------------
-  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null };
+  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0 };
 
   function ovSyncUrl() {
     const s = ovState;
@@ -21614,6 +21685,7 @@
     s.pinOpen = null;
     s.card = null;
     s.heroDrill = null;
+    s.chipPop = null;
     mutator(s);
     ovRecompute();
     // Keep a highlight only while that tag is still one of the themes.
@@ -21646,10 +21718,17 @@
       return;
     }
     if (e.target.closest('[data-ov-reflect]')) return;
+    // A chip popover clears on any tap outside it (and its chip).
+    if (s.chipPop && !e.target.closest('[data-ov-chip-pop]') && !e.target.closest('[data-ov-chip]')) {
+      s.chipPop = null;
+      s.highlight = null;
+      ovPaintHero();
+    }
     const see = e.target.closest('[data-ov-see]');
     if (see) {
       s.heroDrill = { target: see.dataset.ovSee, all: false };
       s.pop = null;
+      s.chipPop = null;
       ovPaintHero();
       ovPaintHeroDrill();
       const panel = dmnMain.querySelector('[data-ov-hero-drill]');
@@ -21657,7 +21736,7 @@
       return;
     }
     if (e.target.closest('[data-ov-hero-drill-close]')) { s.heroDrill = null; ovPaintHeroDrill(); return; }
-    if (e.target.closest('[data-ov-untagged], [data-ov-layer="untagged"]')) {
+    if (e.target.closest('[data-ov-layer="untagged"]')) {
       s.heroDrill = { target: 'untagged', all: false };
       s.pop = null;
       ovPaintHero();
@@ -21690,7 +21769,16 @@
     // O2 hero: chips, seasons, pins, segments, popover.
     const chip = e.target.closest('[data-ov-chip]');
     if (chip) {
-      s.highlight = s.highlight === chip.dataset.ovChip ? null : chip.dataset.ovChip;
+      const id = chip.dataset.ovChip;
+      const off = s.chipPop === id;
+      s.highlight = off ? null : id;
+      s.chipPop = off ? null : id;
+      const wrap = chip.closest('.ov-hero-wrap');
+      if (wrap) {
+        const cr = chip.getBoundingClientRect();
+        const wr = wrap.getBoundingClientRect();
+        s.chipPopX = Math.max(0, Math.min(cr.left - wr.left, wr.width - 300));
+      }
       s.pop = null;
       ovPaintHero();
       return;
