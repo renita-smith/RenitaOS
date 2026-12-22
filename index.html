@@ -2792,12 +2792,12 @@
   .ov-band:hover { filter: brightness(1.04); }
   .ov-bar-seg { cursor: pointer; transition: opacity .15s ease; }
   .ov-faded { opacity: .25; }
-  .ov-band-label { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; pointer-events: none; transition: opacity .15s ease; }
+  .ov-band-label { font: 600 12px 'IBM Plex Sans', sans-serif; fill: #2A3408; paint-order: stroke; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; transition: opacity .15s ease; }
   .ov-tick { stroke: #2A3408; stroke-opacity: .08; stroke-width: 1; }
   .ov-baseline { stroke: #DED8CA; stroke-width: 1; }
   .ov-axis { font: 11px 'IBM Plex Sans', sans-serif; fill: oklch(0.55 0.012 75); }
   .ov-axis--sub { font-size: 10px; }
-  .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .28; stroke-width: 1.2; stroke-dasharray: 4 3; }
+  .ov-cmp-outline { fill: none; stroke: #2A3408; stroke-opacity: .38; stroke-width: 1.2; stroke-dasharray: 4 3; pointer-events: none; }
   .ov-cmp-tick { stroke: #2A3408; stroke-opacity: .45; stroke-width: 1.5; stroke-dasharray: 4 3; }
   .ov-today { stroke: #2A3408; stroke-opacity: .22; stroke-width: 1; }
   .ov-cmp-label { font: italic 500 11px 'IBM Plex Sans', sans-serif; fill: #4A5230; paint-order: stroke; stroke: #F6F2E9; stroke-width: 3px; stroke-linejoin: round; pointer-events: none; }
@@ -2841,33 +2841,37 @@
   .ov-card-face { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 0; cursor: pointer; color: inherit; }
   .ov-card-face:focus-visible { outline: 2px solid #3A4410; outline-offset: 4px; border-radius: 6px; }
   .ov-card-label { display: block; font: 500 12px 'IBM Plex Sans', sans-serif; letter-spacing: .12em; color: #5B6340; }
-  .ov-card-graphic { display: flex; width: 100%; justify-content: center; align-items: center; min-height: 64px; margin: 10px 0 8px; }
+  .ov-card-graphic { display: flex; width: 100%; justify-content: flex-start; align-items: center; height: 48px; margin: 12px 0 10px; overflow: hidden; }
   .ov-card-label { width: 100%; }
   .ov-card--open .ov-card-graphic { justify-content: flex-start; }
-  .ov-mini { width: 240px; max-width: 100%; height: 56px; overflow: visible; }
+  .ov-mini { width: 240px; max-width: 100%; height: 48px; overflow: visible; }
+  .ov-mini--return { display: flex; align-items: center; gap: 8px; width: auto; }
+  .ov-return-n { font: 600 22px 'IBM Plex Sans', sans-serif; color: #3A4410; }
+  .ov-mini--done { display: flex; flex-direction: column; justify-content: center; gap: 1px; width: 100%; height: 48px; }
+  .ov-done-row { display: flex; align-items: baseline; gap: 6px; min-width: 0; font: 13px/15px 'IBM Plex Sans', sans-serif; color: #2A3408; }
+  .ov-done-mark { color: #6B7A45; font-weight: 700; flex: none; }
+  .ov-done-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .ov-done-more { flex: none; font: 12px 'IBM Plex Sans', sans-serif; color: #5B6340; margin-left: 2px; }
   .ov-spark-pre { fill: none; stroke: #CFC8B5; stroke-width: 3; stroke-linecap: round; }
   .ov-spark-dot { fill: #2A3408; }
   .ov-mini-before { fill: #BDBFA0; }
   .ov-mini-n { font: 12px 'IBM Plex Sans', sans-serif; fill: #5B6340; }
   .ov-mini-off { fill: #F6F2E9; stroke-width: 1.5; }
   .ov-mini-link { stroke: #2A3408; stroke-width: 2; stroke-dasharray: 3 4; }
-  .ov-mini--chips { display: flex; gap: 8px; align-items: center; justify-content: center; height: auto; width: 100%; }
-  .ov-check + .ov-check { flex-shrink: 0; white-space: nowrap; }
-  .ov-check { font: 14px/1.3 'IBM Plex Sans', sans-serif; color: #2A3408; background: #F6F2E9; border: 1px solid #CFC8B5; border-radius: 14px; padding: 5px 14px; white-space: normal; overflow-wrap: normal; word-break: normal; text-align: center; }
-  .ov-mini--ticks { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; justify-content: center; height: auto; max-width: 260px; }
-  .ov-tick-mark { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: #7C8A55; color: #F6F2E9; font: 600 11px 'IBM Plex Sans', sans-serif; }
-  .ov-tick-more { font: 12px 'IBM Plex Sans', sans-serif; color: #5B6340; margin-left: 4px; }
-  .ov-mini--pin { display: flex; align-items: center; gap: 10px; height: auto; width: 240px; color: #2A3408; }
+  .ov-mini--pin { display: flex; align-items: center; gap: 10px; height: 48px; width: 240px; color: #2A3408; }
   .ov-pin-ico svg { width: 22px; height: 22px; display: block; }
   .ov-pin-track { flex: 1; height: 10px; border-radius: 5px; background: #F6F2E9; overflow: hidden; }
   .ov-pin-fill { display: block; height: 100%; border-radius: 5px; background: #8FA3A3; }
   .ov-pin-age { font: 12px 'IBM Plex Sans', sans-serif; color: #5B6340; white-space: nowrap; }
-  .ov-mini--doms { display: flex; align-items: center; justify-content: center; height: auto; width: 100%; }
+  .ov-mini--doms { display: flex; align-items: center; justify-content: flex-start; height: 48px; width: 100%; }
   .ov-dom-dot { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; }
   .ov-dom-link { width: 28px; border-top: 2px dashed #2A3408; margin: 0 6px; }
   .ov-dom-chips { display: flex; flex-wrap: wrap; gap: 5px; max-width: 70%; }
   .ov-dom-chip { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .03em; padding: 4px 8px; border-radius: 6px; background: #F6F2E9; color: #2A3408; }
-  .ov-card-caption { font-family: 'Newsreader', serif; font-size: 20px; line-height: 1.3; color: #2A3408; }
+  .ov-card-caption { font-family: 'Newsreader', serif; font-size: 20px; line-height: 1.3; color: #2A3408; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: 3px; }
+  .ov-card-meta { font: 12px/1.4 'IBM Plex Sans', sans-serif; color: oklch(0.55 0.012 75); margin-top: 3px; }
+  .ov-dom-chip--hl { text-decoration: none; font-size: 13px; vertical-align: 2px; }
+  .ov-sent .ov-dom-chip { vertical-align: 1px; }
   .ov-hl { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline dotted #2A3408; text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
   .ov-hl:hover { background: rgba(42,52,8,.07); border-radius: 3px; }
   .ov-card-detail { margin-top: 14px; border-top: 1px solid #CFD6B8; padding-top: 12px; }
@@ -2882,6 +2886,15 @@
   .ov-hero-drill { position: relative; margin-top: 12px; }
   .ov-hero-drill .ov-drill { border: 1px solid #DED8CA; }
   .ov-drill-close { position: absolute; top: 6px; right: 8px; z-index: 1; font: 18px 'IBM Plex Sans', sans-serif; color: #4A5230; background: none; border: 0; cursor: pointer; padding: 2px 8px; }
+  .ov-reflect { border-top: 1px solid #DED8CA; padding: 20px 0 8px; margin: 8px 0 24px; }
+  .ov-reflect-q { display: block; font: italic 400 20px 'Newsreader', serif; color: #2A3408; margin-bottom: 10px; }
+  .ov-reflect-text { font-size: 14px; min-height: 110px; }
+  .ov-reflect-text:disabled { opacity: .6; }
+  .ov-reflect-foot { display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin-top: 10px; }
+  .ov-reflect-status { font: 12px 'IBM Plex Sans', sans-serif; color: oklch(0.55 0.012 75); margin-right: auto; }
+  .ov-reflect-save { padding: 8px 22px; border-radius: 8px; border: 1px solid #3A4410; background: #3A4410; color: #F6F2E9; font: 600 13px 'IBM Plex Sans', sans-serif; cursor: pointer; }
+  .ov-reflect-save:hover:not(:disabled) { background: #2A3408; }
+  .ov-reflect-save:disabled { background: transparent; border: 1px solid #DED8CA; color: oklch(0.55 0.012 75); cursor: default; }
   .ov-placeholder { border: 1px dashed #CFC8B5; border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
   .ov-placeholder-label { font: 11px 'IBM Plex Sans', sans-serif; text-transform: uppercase; letter-spacing: .05em; color: oklch(0.55 0.012 75); margin-bottom: 8px; }
   .ov-placeholder-note { font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
@@ -3144,7 +3157,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-21-o3-live-r1';
+  const BUILD_STAMP = '2026-12-21-o4-reflection';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19515,9 +19528,19 @@
 
   // --- Lookups over the index (memoized per index build). ---------------
   const ovLookupCache = new WeakMap();
+  // System reflections (Nita, O4 tuning): the Overview and Weekly Review
+  // reflection notes, and their two collections, never feed Overview's
+  // counts, themes, noticers or pins — no feedback loop.
+  const OV_SYSTEM_COLLECTIONS = ['overview reflections', 'weekly review'];
+  const OV_SYSTEM_NOTE_TITLE = /^\s*(Overview Reflection|Weekly Review Reflection) —/;
   function ovLookups(index) {
     if (ovLookupCache.has(index)) return ovLookupCache.get(index);
     const byId = (key) => new Map((index.byEntity.get(key) || []).map((r) => [r.id, r]));
+    const systemCollections = new Set((index.byEntity.get('collections') || [])
+      .filter((c) => OV_SYSTEM_COLLECTIONS.includes((c.title || '').trim().toLowerCase())).map((c) => c.id));
+    const isSystemNote = (n) => OV_SYSTEM_NOTE_TITLE.test(n.title || '') || (n.collectionIds || []).some((id) => systemCollections.has(id));
+    const notesAll = (index.byEntity.get('notes') || []).filter((n) => !isSystemNote(n));
+    const collections = (index.byEntity.get('collections') || []).filter((c) => !systemCollections.has(c.id));
     const projectById = byId('projects');
     const tagById = byId('tags');
     const personById = byId('people');
@@ -19528,7 +19551,7 @@
     const projectFirst = new Map();
     const collectionNotes = new Map(); // id → note dates, ascending
     const earliest = (map, id, d) => { if (d && (!map.has(id) || d < map.get(id))) map.set(id, d); };
-    (index.byEntity.get('notes') || []).forEach((n) => {
+    notesAll.forEach((n) => {
       if (!n.dateStr) return;
       (n.tagIds || []).forEach((id) => earliest(tagFirst, id, n.dateStr));
       (n.peopleIds || []).forEach((id) => earliest(personFirst, id, n.dateStr));
@@ -19543,7 +19566,7 @@
     });
     projectById.forEach((p, id) => earliest(projectFirst, id, p.createdTime ? homeCreatedLocalDate(p.createdTime) : null));
     collectionNotes.forEach((arr) => arr.sort());
-    const out = { projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes };
+    const out = { projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections };
     ovLookupCache.set(index, out);
     return out;
   }
@@ -19567,7 +19590,7 @@
   function ovAggregate(index, range) {
     const lk = ovLookups(index);
     const inR = (d) => !!d && d >= range.start && d <= range.effEnd;
-    const notes = (index.byEntity.get('notes') || []).filter((n) => inR(n.dateStr));
+    const notes = lk.notesAll.filter((n) => inR(n.dateStr));
     const tasks = (index.byEntity.get('tasks') || []).filter((t) => inR(t.completedDate));
     const total = ovEmptyBucket();
     const subs = range.subs.map((sp) => ({ ...sp, ...ovEmptyBucket() }));
@@ -19608,7 +19631,7 @@
     if (owners) return owners;
     const lk = ovLookups(index);
     const counts = new Map();
-    (index.byEntity.get('notes') || []).forEach((n) => (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)));
+    lk.notesAll.forEach((n) => (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)));
     const ranked = Array.from(counts.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
       .filter((t) => t.name)
@@ -19699,7 +19722,8 @@
       })];
     }
     // Floor c ≥ 4 scaled; never under 3 on Week / Month (no "2, up from 1").
-    const floorC = (kind === 'week' || kind === 'month') ? Math.max(3, ovScaled(4, kind)) : ovScaled(4, kind);
+    // Same floor for every subject kind (tags, Types, Domains).
+    const floorC = Math.max(3, ovScaled(4, kind));
     const out = [];
     const check = (curMap, cmpMap, subjKind, nameOf, pred) => {
       curMap.forEach((c, id) => {
@@ -19758,6 +19782,8 @@
     const pinnedFinding = (rec, subjKind) => {
       if (!rec.pinned || !rec.pinnedOn || rec.pinnedOn > cur.range.effEnd) return;
       const from = rec.pinnedOn > cur.range.start ? rec.pinnedOn : cur.range.start;
+      // Pinned at least 7 days, counted inside the period (Nita, O4 tuning).
+      if (ovDaysBetween(from, cur.range.effEnd) + 1 < 7) return;
       const weeks = Math.max(1, Math.round((ovDaysBetween(from, cur.range.effEnd) + 1) / 7));
       out.push(ovFinding('steady', 'Stayed', { kind: subjKind, id: rec.id, name: rec.title }, {
         c: weeks, p: null, strength: weeks, pinnedOn: rec.pinnedOn, pinnedDuring: rec.pinnedOn >= cur.range.start,
@@ -19765,10 +19791,11 @@
         noteIds: subjKind === 'pinnedNote' ? [rec.id] : [],
       }));
     };
-    (index.byEntity.get('notes') || []).forEach((n) => pinnedFinding(n, 'pinnedNote'));
-    (index.byEntity.get('collections') || []).forEach((c) => pinnedFinding(c, 'pinnedCollection'));
-    const back = (index.byEntity.get('notes') || []).filter((n) => n.revisit && n.revisit >= cur.range.start && n.revisit <= cur.range.effEnd);
-    if (back.length) {
+    lk.notesAll.forEach((n) => pinnedFinding(n, 'pinnedNote'));
+    lk.collections.forEach((c) => pinnedFinding(c, 'pinnedCollection'));
+    // Revisits count only when at least 3 came back in the period.
+    const back = lk.notesAll.filter((n) => n.revisit && n.revisit >= cur.range.start && n.revisit <= cur.range.effEnd);
+    if (back.length >= 3) {
       out.push(ovFinding('steady', 'Stayed', { kind: 'revisits', id: 'all', name: 'Revisits' }, {
         c: back.length, p: null, strength: back.length,
         text: `${back.length} revisit${back.length === 1 ? '' : 's'} came back`,
@@ -19854,12 +19881,12 @@
   function ovNoticeNewPairings(ctx) {
     const { kind, cur, cmp, lk, index } = ctx;
     const out = [];
-    const allNotes = index.byEntity.get('notes') || [];
+    const allNotes = lk.notesAll;
     const inRange = (agg) => (d) => !!d && d >= agg.range.start && d <= agg.range.effEnd;
     if (cmp) {
       const now = tallyTagPairs(allNotes, inRange(cur));
       const before = tallyTagPairs(allNotes, inRange(cmp));
-      const min = ovScaled(3, kind);
+      const min = Math.max(3, ovScaled(3, kind)); // ≥ 3 at every scale
       now.forEach((c, key) => {
         const p = before.get(key) || 0;
         if (c < min || p !== 0) return;
@@ -19956,7 +19983,7 @@
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'projectStart', id: p.id, name: p.title }, { c: 1, p: null, strength: 1, date: created, text: `${p.title} started`, noteIds: [] }));
       if (inR(p.completedDate)) out.push(ovFinding('moments', null, { kind: 'projectFinish', id: p.id, name: p.title }, { c: 1, p: null, strength: 2, date: p.completedDate, text: `${p.title} finished`, noteIds: [] }));
     });
-    (index.byEntity.get('collections') || []).forEach((c) => {
+    lk.collections.forEach((c) => {
       const created = c.createdTime ? homeCreatedLocalDate(c.createdTime) : null;
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'collectionCreated', id: c.id, name: c.title }, { c: 1, p: null, strength: 1, date: created, text: `${c.title} collection started`, noteIds: [] }));
     });
@@ -20375,6 +20402,13 @@
 
   // Builds the SVG for the shown period at the measured width. Returns the
   // markup plus a model the click handler uses to map a tap to a segment.
+  // Relative luminance (WCAG) of a #rrggbb color — picks cream or olive
+  // band-label ink for contrast.
+  function ovLuminance(hex) {
+    const v = (hex || '#000000').replace('#', '');
+    const ch = [0, 2, 4].map((i) => parseInt(v.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  }
   function ovRenderRiver(res, width, isMobile) {
     const s = ovState;
     const themes = ovHeroThemes(res, isMobile);
@@ -20462,7 +20496,10 @@
     if (res.kind === 'month') {
       // Week lines underneath, labelled "wk 1" … (mock). Week 1 starts on
       // the 1st; each Sunday after it begins the next.
+      // Every week tick gets its label; when a short first week leaves no
+      // room, the next label slides right just past the one before it.
       let wk = 1;
+      let labelEnd = -Infinity;
       fullSubs.forEach((sp, i) => {
         if (i >= spanDays) return;
         const isSun = tdParseDateStr(sp.start).getDay() === WEEK_START_DAY;
@@ -20470,7 +20507,15 @@
         if (i > 0) wk += 1;
         const x = xOf(i);
         if (i > 0) parts.push(`<line x1="${x}" x2="${x}" y1="${top}" y2="${top + riverH}" class="ov-tick"/>`);
-        if (!(i > 0 && i < 3)) parts.push(`<text x="${x + 3}" y="${axisY}" class="ov-axis">wk ${wk}</text>`);
+        // A partial week shorter than 3 days keeps its tick but no label.
+        let next = i + 1;
+        while (next < fullSubs.length && tdParseDateStr(fullSubs[next].start).getDay() !== WEEK_START_DAY) next += 1;
+        if (next - i < 3) return;
+        const txt = `wk ${wk}`;
+        const lw = txt.length * 6.2;
+        const lx = Math.min(Math.max(x + 3, labelEnd + 6), width - padR - lw);
+        parts.push(`<text x="${lx.toFixed(1)}" y="${axisY}" class="ov-axis">${txt}</text>`);
+        labelEnd = lx + lw;
       });
     } else {
       const [y0, m0] = ovYmd(res.range.start);
@@ -20505,7 +20550,10 @@
       parts.push(`<defs><clipPath id="${uid}c"><rect x="0" y="${fy0}" width="${width}" height="${riverH}"/></clipPath>
         <linearGradient id="${uid}g" x1="0" y1="${fy0}" x2="0" y2="${fy1}" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset="${(18 / riverH).toFixed(3)}" stop-color="#fff" stop-opacity="1"/><stop offset="${(1 - 18 / riverH).toFixed(3)}" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
         <mask id="${uid}m" maskUnits="userSpaceOnUse" x="0" y="${fy0}" width="${width}" height="${riverH}"><rect x="0" y="${fy0}" width="${width}" height="${riverH}" fill="url(#${uid}g)"/></mask></defs>`);
-      parts.push(`<path d="M${upper.join('L')}L${lower.join('L')}Z" class="ov-cmp-outline" clip-path="url(#${uid}c)" mask="url(#${uid}m)"/>`);
+      // Above the bands at low opacity, so it reads across the whole
+      // period, not only where it rises past the river (Nita, O4 fixes).
+      // Top and bottom edges only (no closing verticals at the frame ends).
+      overlay.push(`<path d="M${upper.join('L')}M${lower.join('L')}" class="ov-cmp-outline" clip-path="url(#${uid}c)" mask="url(#${uid}m)"/>`);
       const name = ovShortPeriodLabel(res.cmpRange, res.range);
       // Where it runs off the top, mark the furthest point; otherwise
       // label it where it stands clearest above the river.
@@ -20518,11 +20566,18 @@
         const gap = p.hi - riverTopAt(p.u);
         if (!clear || gap > clear.gap) clear = { ...p, gap };
       });
+      // The label always sits wholly inside the chart frame: its centre
+      // is clamped by its own half-width, never clipped at an edge.
+      const labelAt = (u, txt, y) => {
+        const half = (txt.length * 6.4) / 2 + 3;
+        const x = Math.min(Math.max(xOf(u), half + 2), width - half - 2);
+        return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(txt)}</text>`;
+      };
       if (name && off) {
-        overlay.push(`<text x="${xOf(off.u).toFixed(1)}" y="${fy0 + 11}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(name)} ↑</text>`);
+        overlay.push(labelAt(off.u, `${name} ↑`, fy0 + 12));
       } else if (name && clear) {
-        const ly = Math.max(fy0 + 11, Y(clear.hi) - 5);
-        overlay.push(`<text x="${xOf(clear.u).toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" class="ov-cmp-label">${escapeHtml(name)}</text>`);
+        const ly = Math.min(fy1 - 6, Math.max(fy0 + 12, Y(clear.hi) - 5));
+        overlay.push(labelAt(clear.u, name, ly));
       }
     }
     // Bands.
@@ -20548,7 +20603,11 @@
       const w = txt.length * 6.8;
       const fit = ovFitBandLabel(xsPx, yt, yb, w, 13, xsPx[0], xsPx[S - 1], pinXs);
       if (!fit) return;
-      parts.push(`<text x="${fit.x.toFixed(1)}" y="${(fit.y + 4).toFixed(1)}" text-anchor="middle" class="ov-band-label${fade(id)}">${escapeHtml(txt)}</text>`);
+      const bg = colorOf(id);
+      // Cream only where it reads at least about as well as olive (near-equal
+      // contrast sits at luminance ~0.23); the halo keeps edges crisp.
+      const ink = ovLuminance(bg) < 0.25 ? '#F6F2E9' : '#2A3408';
+      parts.push(`<text x="${fit.x.toFixed(1)}" y="${(fit.y + 4).toFixed(1)}" text-anchor="middle" class="ov-band-label${fade(id)}" style="fill:${ink};stroke:${bg}">${escapeHtml(txt)}</text>`);
     });
     parts.push(...overlay);
     // Turning-point pins: dot on its label row above the river, dashed
@@ -20766,7 +20825,32 @@
       return { a: ovHl(na, `tag:${a}`), b: ovHl(nb, `tag:${b}`) };
     }
     if (s.kind === 'tagDomains') return ovHl(s.name, `f:${f.id}`);
+    if (s.kind === 'domain') return ovDomChip(s.id, `f:${f.id}`);
     return ovHl(ovSubjectName(f, words), `f:${f.id}`);
+  }
+  // A domain as its colored domain chip (tappable when given a target).
+  function ovDomChip(code, target) {
+    const d = DOMAIN_META.find((m) => m.code === code) || NO_DOMAIN_META;
+    const style = `background:${d.fill};color:${d.text}`;
+    return target
+      ? `<span class="ov-hl ov-dom-chip ov-dom-chip--hl" role="button" tabindex="0" data-ov-drill="${escapeHtml(target)}" style="${style}">${escapeHtml(code)}</span>`
+      : `<span class="ov-dom-chip" style="${style}">${escapeHtml(code)}</span>`;
+  }
+  // Finished items, in list order: projects, then quiet collections, then
+  // the tasks done (by name).
+  function ovFinishedItems(res) {
+    const lk = ovLookups(ovState.index);
+    const list = res.noticed.byChapter.Finished;
+    const items = [];
+    list.filter((x) => x.subject.kind === 'project').forEach((x) => items.push({ kind: 'project', name: ovCleanTitle(x.subject.name) }));
+    list.filter((x) => x.subject.kind === 'collection').forEach((x) => items.push({ kind: 'collection', name: ovCleanTitle(x.subject.name) }));
+    const t = list.find((x) => x.subject.kind === 'tasks');
+    if (t) {
+      (t.taskIds || []).map((id) => lk.taskById.get(id)).filter(Boolean)
+        .sort((a, b) => (a.completedDate < b.completedDate ? 1 : a.completedDate > b.completedDate ? -1 : 0))
+        .forEach((r) => items.push({ kind: 'task', name: ovCleanTitle(r.title) }));
+    }
+    return items;
   }
   // Enrichment (brief): dominant Type if ≥ 50% of the finding's notes;
   // companion tag if it co-occurs on ≥ 40%. Only with ≥ 3 notes.
@@ -20868,35 +20952,37 @@
           const names = projIds.map((pid) => (lk.projectById.get(pid) || {}).title).filter(Boolean).slice(0, 3).map((t) => escapeHtml(ovCleanTitle(t))).join(', ');
           return `${X} linked ${ovPlural(f.c, 'project')} this ${noun}: ${names}${en()}.`;
         }
-        const doms = f.text.replace(/^.*\((.*)\)$/, '$1');
-        return `${X} spanned ${(f.text.match(/spanned (\d+)/) || [])[1] || ''} domains this ${noun}: ${escapeHtml(doms)}${en()}.`;
+        const doms = f.text.replace(/^.*\((.*)\)$/, '$1').split(',').map((c) => c.trim()).filter(Boolean).map((c) => ovDomChip(c)).join(' ');
+        return `${X} spanned ${(f.text.match(/spanned (\d+)/) || [])[1] || ''} domains this ${noun}: ${doms}${en()}.`;
       }
       default:
         return escapeHtml(f.text);
     }
   }
-  // ≤ 8-word caption for the card (HTML).
+  // ≤ 8-word caption for the card (HTML). Detail lives in the meta line.
   function ovCaption(res, ch, f) {
-    const date = (d) => escapeHtml(formatDate(d, { year: 'auto' }));
     const k = f.subject.kind;
     const short = () => ovSubjectHl(f, 3);
-    if (ch === 'Began') return `${short()} arrived ${date(f.first)}`;
-    if (ch === 'Grew') return f.noticer === 'topTheme' ? `${short()} led, ${ovPlural(f.c, 'note')}` : `${short()} ${f.p} → ${f.c}`;
-    if (ch === 'Faded') return `${short()} ${f.p} → ${f.c}`;
+    if (ch === 'Began') return `${short()} arrived`;
+    if (ch === 'Grew') return f.noticer === 'topTheme' ? `${short()} led the ${OV_KIND_NOUN[res.kind]}` : `${short()} grew to ${f.c}`;
+    if (ch === 'Faded') return `${short()} fell to ${f.c}`;
     if (ch === 'Stayed') {
-      if (k === 'tag') return `${short()} ${f.present} of ${f.of} ${ovUnits(res)}`;
+      if (k === 'tag') return `${short()} stayed steady`;
       if (k === 'revisits') return `${ovHl(ovPlural(f.c, 'revisit'), `f:${f.id}`)} came back`;
-      return `${ovSubjectHl(f, 3)} pinned since ${date(f.pinnedOn)}`;
+      return `${short()} stayed pinned`;
     }
     if (ch === 'Finished') {
+      // Counts what the list shows, by kind.
       const list = res.noticed.byChapter.Finished;
+      const items = ovFinishedItems(res);
       const projects = list.filter((x) => x.subject.kind === 'project');
+      const cols = list.filter((x) => x.subject.kind === 'collection');
       const tasks = list.find((x) => x.subject.kind === 'tasks');
       const parts = [];
       if (projects.length) parts.push(ovHl(ovPlural(projects.length, 'project'), projects.length === 1 ? `f:${projects[0].id}` : 'projects'));
+      if (cols.length) parts.push(ovHl(ovPlural(cols.length, 'collection'), `f:${cols[0].id}`));
       if (tasks) parts.push(ovHl(ovPlural(tasks.c, 'task'), `f:${tasks.id}`));
-      if (parts.length) return parts.join(' · ');
-      return `${short()} went quiet`;
+      return parts.length ? parts.join(' · ') : escapeHtml(ovPlural(items.length, 'item'));
     }
     if (ch === 'Connected') {
       if (k === 'pair') { const X = ovSubjectHl(f); return `${X.a} + ${X.b}, new`; }
@@ -20904,6 +20990,31 @@
       return `${short()} across ${(f.text.match(/spanned (\d+)/) || [])[1] || 2} domains`;
     }
     return escapeHtml(f.text);
+  }
+  // The small sans meta line under a caption (plain text).
+  function ovCardMeta(res, ch, f) {
+    const k = f.subject.kind;
+    const noun = OV_KIND_NOUN[res.kind];
+    const thisP = `this ${noun}${res.range.isCurrent ? ' so far' : ''}`;
+    const date = (d) => formatDate(d, { year: 'auto' });
+    const cmpShort = res.cmpRange ? ovShortPeriodLabel(res.cmpRange, res.range) : '';
+    if (ch === 'Began') return `since ${date(f.first)} · ${k === 'project' ? ovPlural(f.c, 'use') : ovPlural(f.c, 'note')}`;
+    if (ch === 'Grew') {
+      if (f.noticer === 'topTheme') return `${ovPlural(f.c, 'note')} · ${thisP}`;
+      return `vs ${f.p}${cmpShort ? ` in ${cmpShort}` : ''}${k === 'domain' ? ' · notes and tasks' : ''}`;
+    }
+    if (ch === 'Faded') return `vs ${f.p}${cmpShort ? ` in ${cmpShort}` : ''}`;
+    if (ch === 'Stayed') {
+      if (k === 'tag') return `${f.present} of ${f.of} ${ovUnits(res)} · ${ovPlural(f.c, 'note')}`;
+      if (k === 'revisits') return thisP;
+      return `since ${date(f.pinnedOn)}`;
+    }
+    if (ch === 'Finished') return thisP;
+    if (ch === 'Connected') {
+      if (k === 'pair') return `×${f.c} together · none${cmpShort ? ` in ${cmpShort}` : ' before'}`;
+      return thisP;
+    }
+    return '';
   }
   // Per-sub-period counts of the notes (and tasks) behind a finding.
   function ovSeriesFor(agg, noteIds, taskIds) {
@@ -20925,9 +21036,22 @@
     const pts = (a, b) => vals.slice(a, b + 1).map((v, j) => `${x(a + j).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
     let out = '';
     if (from > 0) out += `<polyline points="${pts(0, from)}" class="ov-spark-pre"/>`;
-    out += `<polyline points="${pts(from, n - 1)}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    if (opts.smooth && n - from > 2) {
+      // Midpoint quadratic curve through the points (the river's softness).
+      const P = vals.slice(from).map((v, j) => [x(from + j), y(v)]);
+      let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+      for (let j = 1; j < P.length - 1; j++) {
+        const mx = (P[j][0] + P[j + 1][0]) / 2; const my = (P[j][1] + P[j + 1][1]) / 2;
+        d += `Q${P[j][0].toFixed(1)},${P[j][1].toFixed(1)} ${mx.toFixed(1)},${my.toFixed(1)}`;
+      }
+      const L = P[P.length - 1];
+      d += `L${L[0].toFixed(1)},${L[1].toFixed(1)}`;
+      out += `<path d="${d}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    } else {
+      out += `<polyline points="${pts(from, n - 1)}" fill="none" stroke="${color}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`;
+    }
     if (opts.dot) out += `<circle cx="${x(from).toFixed(1)}" cy="${y(vals[from]).toFixed(1)}" r="5" class="ov-spark-dot"/>`;
-    return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" aria-hidden="true">${out}</svg>`;
+    return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${out}</svg>`;
   }
   function ovMiniGraphic(res, ch, f) {
     const color = ovSubjectColor(res, f);
@@ -20944,25 +21068,24 @@
       }
       const W = 240; const H = 56; const max = Math.max(1, f.c, f.p);
       const h = (v) => Math.max(4, (v / max) * 44);
-      return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" aria-hidden="true">
-        <rect x="88" y="${(H - h(f.p)).toFixed(1)}" width="26" height="${h(f.p).toFixed(1)}" rx="3" class="ov-mini-before"/>
-        <text x="101" y="${(H - h(f.p) - 6).toFixed(1)}" text-anchor="middle" class="ov-mini-n">${f.p}</text>
-        <rect x="126" y="${(H - h(f.c)).toFixed(1)}" width="26" height="${h(f.c).toFixed(1)}" rx="3" fill="${color}"/></svg>`;
+      return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">
+        <rect x="2" y="${(H - h(f.p)).toFixed(1)}" width="26" height="${h(f.p).toFixed(1)}" rx="3" class="ov-mini-before"/>
+        <text x="15" y="${(H - h(f.p) - 6).toFixed(1)}" text-anchor="middle" class="ov-mini-n">${f.p}</text>
+        <rect x="40" y="${(H - h(f.c)).toFixed(1)}" width="26" height="${h(f.c).toFixed(1)}" rx="3" fill="${color}"/></svg>`;
     }
     if (ch === 'Faded') {
       const pre = res.cmp ? ovSeriesFor(res.cmp, f.noteIds) : [];
       const now = ovSeriesFor(res.cur, f.curNoteIds || []);
       const all = [...pre, ...now];
-      return ovSpark(ovRolling(all, Math.max(3, Math.round(all.length / 6) | 1)), f.subject.kind === 'tag' ? color : '#B98A78', {});
+      return ovSpark(ovRolling(all, OV_ROLL[res.kind] || 1), f.subject.kind === 'tag' ? color : '#B98A78', { smooth: true });
     }
     if (ch === 'Stayed') {
       const subs = res.cur.subs;
       let present;
       if (f.subject.kind === 'tag') present = subs.map((sp) => !!sp.tags.get(f.subject.id));
       else if (f.subject.kind === 'revisits') {
-        const lk = ovLookups(ovState.index);
-        const dates = f.noteIds.map((id) => (lk.noteById.get(id) || {}).revisit).filter(Boolean);
-        present = subs.map((sp) => dates.some((d) => d >= sp.start && d <= sp.end));
+        // A return arrow + the count (Nita, O4 tuning).
+        return `<div class="ov-mini ov-mini--return" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#3A4410" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="ov-return-n">${f.c}</span></div>`;
       } else {
         // Pinned fallback: a pin and a bar for how long it's been pinned
         // (to the period's end), on a six-month scale.
@@ -20984,26 +21107,14 @@
         const cx = gap * col + gap / 2; const cy = rows === 1 ? 28 : 18 + row * 20;
         return on ? `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${r.toFixed(1)}" fill="${color}"/>` : `<circle cx="${cx.toFixed(1)}" cy="${cy}" r="${(r - 0.75).toFixed(1)}" class="ov-mini-off" stroke="${color}"/>`;
       }).join('');
-      return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" aria-hidden="true">${dot}</svg>`;
+      return `<svg class="ov-mini" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${dot}</svg>`;
     }
     if (ch === 'Finished') {
-      const list = res.noticed.byChapter.Finished;
-      const projects = list.filter((x) => x.subject.kind === 'project');
-      const others = list.filter((x) => x.subject.kind === 'collection');
-      const chips = [];
-      if (projects.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovCleanTitle(projects[0].subject.name))}</span>`);
-      else if (others.length) chips.push(`<span class="ov-check">✓ ${escapeHtml(ovCleanTitle(others[0].subject.name))}</span>`);
-      else {
-        // Only tasks finished: one check per task (max 12), then "+N".
-        const t = list.find((x) => x.subject.kind === 'tasks');
-        if (t) {
-          const marks = Array.from({ length: Math.min(12, t.c) }, () => '<span class="ov-tick-mark">✓</span>').join('');
-          return `<div class="ov-mini ov-mini--ticks" aria-hidden="true">${marks}${t.c > 12 ? `<span class="ov-tick-more">+${t.c - 12}</span>` : ''}</div>`;
-        }
-      }
-      const rest = projects.length + others.length - 1;
-      if (rest > 0) chips.push(`<span class="ov-check">✓ +${rest}</span>`);
-      return `<div class="ov-mini ov-mini--chips" aria-hidden="true">${chips.join('')}</div>`;
+      // A short check list: ✓ name, up to 3 rows, then "+N".
+      const items = ovFinishedItems(res);
+      const extra = items.length - 3;
+      const rows = items.slice(0, 3).map((it, i) => `<div class="ov-done-row"><span class="ov-done-mark">✓</span><span class="ov-done-name">${escapeHtml(it.name)}</span>${i === 2 && extra > 0 ? `<span class="ov-done-more">+${extra}</span>` : ''}</div>`).join('');
+      return `<div class="ov-mini ov-mini--done" aria-hidden="true">${rows}</div>`;
     }
     if (ch === 'Connected') {
       const k = f.subject.kind;
@@ -21023,10 +21134,10 @@
       const a = k === 'pair' ? ovSubjectColor(res, f, 0) : k === 'person' ? '#3A4410' : color;
       const b = k === 'pair' ? ovSubjectColor(res, f, 1) : OV_ELSE_COLOR;
       const n = k === 'pair' ? f.c : (f.text.match(/spanned (\d+)/) || [])[1] || f.c;
-      return `<svg class="ov-mini" viewBox="0 0 240 56" aria-hidden="true">
-        <line x1="96" x2="144" y1="32" y2="32" class="ov-mini-link"/>
-        <circle cx="78" cy="32" r="18" fill="${a}"/><circle cx="162" cy="32" r="18" fill="${b}"/>
-        <text x="120" y="24" text-anchor="middle" class="ov-mini-n">×${n}</text></svg>`;
+      return `<svg class="ov-mini" viewBox="0 0 240 56" preserveAspectRatio="xMinYMid meet" aria-hidden="true">
+        <line x1="38" x2="86" y1="32" y2="32" class="ov-mini-link"/>
+        <circle cx="20" cy="32" r="18" fill="${a}"/><circle cx="104" cy="32" r="18" fill="${b}"/>
+        <text x="62" y="24" text-anchor="middle" class="ov-mini-n">×${n}</text></svg>`;
     }
     return '';
   }
@@ -21112,6 +21223,7 @@
           <div class="ov-card-graphic">${ovMiniGraphic(res, ch, head)}</div>
         </div>
         <div class="ov-card-caption">${ovCaption(res, ch, head)}</div>
+        <div class="ov-card-meta">${escapeHtml(ovCardMeta(res, ch, head))}</div>
         ${detail}
       </section>`;
     }).join('')}</div>`;
@@ -21127,6 +21239,163 @@
     slot.innerHTML = s.heroDrill && s.result
       ? `<div class="ov-hero-drill"><button type="button" class="ov-drill-close" data-ov-hero-drill-close aria-label="Close">×</button>${ovRenderDrill(s.result, s.heroDrill.target, s.heroDrill.all)}</div>`
       : '';
+  }
+
+  // --- O4 closing reflection. -------------------------------------------
+  // The screen's only write. One Reflection note per period, found by its
+  // exact title; a re-save replaces the body. Entries are cached per title
+  // for the page session so a draft survives repaints and period hops.
+  const OV_REFLECT_COLLECTION = 'Overview Reflections';
+  const ovReflect = new Map();
+  function ovReflectionTitle(period) { return `Overview Reflection — ${ovPeriodLabel(period)}`; }
+  async function ovFindReflection(title) {
+    const titleProp = await titlePropertyName(CONFIG.DB.NOTES);
+    const pages = await queryAllPages(CONFIG.DB.NOTES, { property: titleProp, title: { equals: title } });
+    return pages.find((pg) => !pg.archived && plainTitle(pg, titleProp) === title) || null;
+  }
+  function ovReflectBlocks(text) {
+    return text.replace(/\s+$/, '').split('\n').map((line) => ({ object: 'block', type: 'paragraph', paragraph: wrRtVal(line) }));
+  }
+  // Same archive-then-append body swap the Weekly Review reflection uses.
+  async function ovReplaceBody(pageId, text) {
+    let cursor;
+    const old = [];
+    do {
+      // eslint-disable-next-line no-await-in-loop
+      const pg = await notionRequest(`/v1/blocks/${pageId}/children?page_size=100${cursor ? `&start_cursor=${cursor}` : ''}`);
+      old.push(...(pg.results || []));
+      cursor = pg.has_more ? pg.next_cursor : null;
+    } while (cursor);
+    for (const block of old) {
+      // eslint-disable-next-line no-await-in-loop
+      await notionRequest(`/v1/blocks/${block.id}`, { method: 'PATCH', body: { archived: true } });
+    }
+    const children = ovReflectBlocks(text);
+    if (children.length) await notionRequest(`/v1/blocks/${pageId}/children`, { method: 'PATCH', body: { children } });
+  }
+  async function ovUpsertReflection(title, period, text) {
+    const existing = await ovFindReflection(title);
+    if (existing) {
+      const priorText = await fetchPageBodyText(existing.id);
+      await ovReplaceBody(existing.id, text);
+      return { id: existing.id, created: false, priorText, priorSavedOn: wrLocalDateOf(existing.last_edited_time) };
+    }
+    const [titleProp, dateProp, typeOptions, activeOpt, domainProp, collRelProp, coll] = await Promise.all([
+      titlePropertyName(CONFIG.DB.NOTES),
+      getDatePropByKeyword(CONFIG.DB.NOTES, 'date'),
+      getMultiSelectOptions(CONFIG.DB.NOTES, CONFIG.NOTES_PROP.TYPE),
+      getStatusTarget(CONFIG.DB.NOTES, 'active'),
+      getNotesDomainProp(CONFIG.DB.NOTES),
+      relationPropertyNameSafe(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS),
+      wrFindCollectionByName(OV_REFLECT_COLLECTION),
+    ]);
+    const props = {};
+    props[titleProp] = { title: [{ type: 'text', text: { content: title } }] };
+    const reflectionOpt = typeOptions.find((o) => normalizePropKeyword(o.name).includes('reflection'));
+    if (reflectionOpt) props[CONFIG.NOTES_PROP.TYPE] = { multi_select: [{ name: reflectionOpt.name }] };
+    if (activeOpt) props[activeOpt.name] = { status: { name: activeOpt.value } };
+    if (dateProp) props[dateProp] = { date: { start: period.end } };
+    const rcbs = DOMAIN_META.find((d) => d.code === 'RCBS');
+    if (domainProp && domainProp.type === 'relation' && rcbs) props[domainProp.name] = { relation: [{ id: rcbs.pageId }] };
+    else if (domainProp && domainProp.type === 'select') props[domainProp.name] = { select: { name: 'RCBS' } };
+    if (collRelProp && coll) props[collRelProp] = { relation: [{ id: coll.id }] };
+    const created = await notionRequest('/v1/pages', { method: 'POST', body: { parent: { database_id: CONFIG.DB.NOTES }, properties: props, children: ovReflectBlocks(text) } });
+    return { id: created.id, created: true, noCollection: !(collRelProp && coll) };
+  }
+  function ovReflectEntry(title) {
+    if (!ovReflect.has(title)) {
+      const entry = { state: 'loading', id: null, text: '', savedOn: null, draft: null, saving: false };
+      ovReflect.set(title, entry);
+      (async () => {
+        try {
+          const page = await ovFindReflection(title);
+          if (page) {
+            entry.id = page.id;
+            entry.text = await fetchPageBodyText(page.id);
+            entry.savedOn = wrLocalDateOf(page.last_edited_time);
+          }
+          entry.state = 'ready';
+        } catch (err) {
+          console.error('Overview reflection lookup failed', err);
+          entry.state = 'error';
+        }
+        ovSyncReflection(title);
+      })();
+    }
+    return ovReflect.get(title);
+  }
+  function ovReflectValue(entry) { return entry.draft != null ? entry.draft : entry.text; }
+  function ovReflectStatus(entry) {
+    if (entry.saving) return 'Saving…';
+    if (entry.state === 'loading') return 'Checking for a saved reflection…';
+    if (entry.state === 'error') return 'Couldn’t check for a saved reflection. Saving still works.';
+    const dirty = entry.draft != null && entry.draft !== entry.text;
+    if (entry.savedOn) return `Saved ${formatDate(entry.savedOn, { year: 'auto' })}${dirty ? ' · unsaved edits' : ''}`;
+    return '';
+  }
+  function ovReflectCanSave(entry) {
+    const v = ovReflectValue(entry);
+    return !entry.saving && entry.state !== 'loading' && v.trim() !== '' && v !== entry.text;
+  }
+  function ovRenderReflection(res) {
+    const title = ovReflectionTitle(res.range);
+    const entry = ovReflectEntry(title);
+    const noun = OV_KIND_NOUN[res.kind];
+    return `<section class="ov-reflect" data-ov-reflect="${escapeHtml(title)}">
+      <label class="ov-reflect-q" for="ov-reflect-text">What do you make of this ${noun}?</label>
+      <textarea id="ov-reflect-text" class="wr-textarea ov-reflect-text" data-ov-reflect-text rows="5"${entry.state === 'loading' ? ' disabled' : ''}>${escapeHtml(ovReflectValue(entry))}</textarea>
+      <div class="ov-reflect-foot">
+        <span class="ov-reflect-status" data-ov-reflect-status>${escapeHtml(ovReflectStatus(entry))}</span>
+        <button type="button" class="ov-reflect-save" data-ov-reflect-save${ovReflectCanSave(entry) ? '' : ' disabled'}>Save</button>
+      </div>
+    </section>`;
+  }
+  // Patch the box in place (keeps focus and the caret while typing); the
+  // textarea's text is only replaced when there's no draft in it.
+  function ovSyncReflection(title) {
+    if (currentRoute() !== 'overview') return;
+    const box = dmnMain.querySelector('[data-ov-reflect]');
+    if (!box || box.dataset.ovReflect !== title) return;
+    const entry = ovReflect.get(title);
+    const ta = box.querySelector('[data-ov-reflect-text]');
+    if (entry.draft == null && ta.value !== entry.text) ta.value = entry.text;
+    ta.disabled = entry.state === 'loading';
+    box.querySelector('[data-ov-reflect-status]').textContent = ovReflectStatus(entry);
+    box.querySelector('[data-ov-reflect-save]').disabled = !ovReflectCanSave(entry);
+  }
+  async function ovSaveReflection(title, period) {
+    const entry = ovReflect.get(title);
+    if (!entry || !ovReflectCanSave(entry)) return;
+    const text = ovReflectValue(entry);
+    entry.saving = true;
+    ovSyncReflection(title);
+    try {
+      const out = await ovUpsertReflection(title, period, text);
+      const before = { id: out.created ? null : out.id, text: out.created ? '' : out.priorText, savedOn: out.created ? null : out.priorSavedOn };
+      Object.assign(entry, { id: out.id, text, draft: null, savedOn: todayIsoLocal(), saving: false, state: 'ready' });
+      findIndexPromise = null; // the next index build lists it in drill-downs
+      ovSyncReflection(title);
+      const msg = out.created ? `Reflection saved${out.noCollection ? ' · “Overview Reflections” collection not found' : ''}` : 'Reflection updated';
+      showAppUndo(msg, async () => {
+        try {
+          if (out.created) await notionRequest(`/v1/pages/${out.id}`, { method: 'PATCH', body: { archived: true } });
+          else await ovReplaceBody(out.id, before.text);
+          // Undo puts the note back as it was; what you wrote stays in the
+          // box as an unsaved draft.
+          Object.assign(entry, { id: before.id, text: before.text, savedOn: before.savedOn, draft: text });
+          findIndexPromise = null;
+          ovSyncReflection(title);
+        } catch (err) {
+          console.error('Undo reflection failed', err);
+          showAppUndo('Could not undo — try again.', null, 4000);
+        }
+      });
+    } catch (err) {
+      console.error('Overview reflection save failed', err);
+      entry.saving = false;
+      ovSyncReflection(title);
+      showAppUndo(err.message || 'Could not save the reflection — try again.', null, 4000);
+    }
   }
 
   // --- Screen state + render. ------------------------------------------
@@ -21210,10 +21479,7 @@
         <div data-ov-hero-drill></div>
       </div>
       <div class="ov-cards-wrap" data-ov-cards></div>
-      <div class="ov-placeholder">
-        <div class="ov-placeholder-label">Closing reflection · coming in O4</div>
-        <div class="ov-placeholder-note">What do you make of this ${OV_KIND_NOUN[res.kind]}?</div>
-      </div>
+      ${ovRenderReflection(res)}
     </div>`;
   }
 
@@ -21287,12 +21553,30 @@
     paintOverview();
   }
 
+  framedRoot.addEventListener('input', (e) => {
+    if (currentRoute() !== 'overview') return;
+    const ta = e.target.closest('[data-ov-reflect-text]');
+    if (!ta) return;
+    const title = ta.closest('[data-ov-reflect]').dataset.ovReflect;
+    const entry = ovReflect.get(title);
+    if (!entry) return;
+    entry.draft = ta.value;
+    ovSyncReflection(title);
+  });
+
   framedRoot.addEventListener('click', (e) => {
     if (currentRoute() !== 'overview') return;
     const s = ovState;
     // O3 cards + drill-downs. Rows in a drill list navigate through the
     // shared data-pf-nav handler.
     if (e.target.closest('[data-pf-nav]')) return;
+    const saveBtn = e.target.closest('[data-ov-reflect-save]');
+    if (saveBtn) {
+      const box = saveBtn.closest('[data-ov-reflect]');
+      if (box && s.result) ovSaveReflection(box.dataset.ovReflect, s.result.range);
+      return;
+    }
+    if (e.target.closest('[data-ov-reflect]')) return;
     const see = e.target.closest('[data-ov-see]');
     if (see) {
       s.heroDrill = { target: see.dataset.ovSee, all: false };
