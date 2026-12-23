@@ -2823,7 +2823,7 @@
   .ov-badge-text { font: 500 12px 'IBM Plex Sans', sans-serif; fill: #F6F2E9; }
   /* Legend (mock): square swatches in a plain row above the river. */
   .ov-hero-wrap .ov-chips { gap: 4px 18px; margin: 0 0 10px; }
-  .ov-hero-wrap .ov-chip { background: none; border: 0; border-radius: 6px; padding: 3px 4px; font-size: 13px; gap: 7px; }
+  .ov-hero-wrap .ov-chip { background: none; border: 0; border-radius: 6px; padding: 3px 4px; font-size: 13px; gap: 7px; max-width: 100%; text-align: left; }
   .ov-hero-wrap .ov-chip-dot { width: 13px; height: 13px; border-radius: 3px; }
   .ov-chip--btn { cursor: pointer; transition: opacity .15s ease; }
   .ov-hero-wrap .ov-chip--btn:hover { background: #E7ECD6; }
@@ -2896,6 +2896,19 @@
   .ov-hero-drill { position: relative; margin-top: 12px; }
   .ov-hero-drill .ov-drill { border: 1px solid #DED8CA; }
   .ov-drill-head { margin-bottom: 8px; }
+  .ov-inside { margin: 4px 0 14px; }
+  .ov-inside-label { font: 600 11px 'IBM Plex Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6F7550; margin-bottom: 6px; }
+  .ov-inside-row { display: grid; grid-template-columns: minmax(96px, 34%) 1fr 34px; align-items: center; gap: 10px; width: 100%; padding: 5px 6px; margin: 0; background: none; border: 0; border-radius: 6px; cursor: pointer; text-align: left; font: 500 13px 'IBM Plex Sans', sans-serif; color: #2A3408; }
+  .ov-inside-row:hover { background: #EDE8DB; }
+  .ov-inside-row.active { background: #E4DECD; }
+  .ov-inside-row.ov-faded { opacity: .5; }
+  .ov-inside-row--only .ov-inside-name { font-style: italic; color: #4A5230; }
+  .ov-inside-name { overflow-wrap: anywhere; line-height: 1.3; }
+  @media (max-width: 820px) { .ov-inside-row { grid-template-columns: minmax(0, 1.5fr) minmax(56px, 1fr) 28px; gap: 8px; } }
+  .ov-inside-bar { height: 8px; background: #E6E0D2; border-radius: 4px; overflow: hidden; }
+  .ov-inside-fill { display: block; height: 100%; background: #7C8A55; border-radius: 4px; }
+  .ov-inside-n { text-align: right; font-variant-numeric: tabular-nums; color: #4A5230; }
+  .ov-inside-cap { font: 400 12px 'IBM Plex Sans', sans-serif; color: #6F7550; margin-top: 6px; }
   .ov-drill-back { font: 500 13px 'IBM Plex Sans', sans-serif; color: #3A4410; background: none; border: 0; padding: 2px 0; cursor: pointer; }
   .ov-drill-back:hover { text-decoration: underline; }
   .ov-drill-h { font: 500 18px/1.3 'Newsreader', serif; color: #2A3408; margin-top: 4px; padding-right: 28px; }
@@ -3172,7 +3185,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-22-themes-t1';
+  const BUILD_STAMP = '2026-12-23-themes-t2-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -19684,7 +19697,23 @@
     });
     projectById.forEach((p, id) => earliest(projectFirst, id, p.createdTime ? homeCreatedLocalDate(p.createdTime) : null));
     collectionNotes.forEach((arr) => arr.sort());
-    const out = { tagTree: index.tagTree || null, projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
+    // Themes T2 — a note's theme ids (tag → top-level parent, unique per
+    // note, Rule 4), looked up from the index's tag tree; never written to
+    // a note. With no tree every tag is its own theme, as before.
+    const tagTree = index.tagTree || null;
+    const themeOf = (id) => tagThemeId(id, tagTree);
+    const noteThemeCache = new Map();
+    const noteThemes = (n) => {
+      if (!noteThemeCache.has(n.id)) noteThemeCache.set(n.id, noteThemeIds(n, tagTree));
+      return noteThemeCache.get(n.id);
+    };
+    const themeFirst = new Map();
+    notesAll.forEach((n) => { if (n.dateStr) noteThemes(n).forEach((id) => earliest(themeFirst, id, n.dateStr)); });
+    // tallyTagPairs (shared with Home) is handed notes whose tagIds are
+    // already theme ids, so two tags in one theme are never a pair.
+    const notesThemed = notesAll.map((n) => ({ ...n, tagIds: noteThemes(n) }));
+    const hasNesting = !!(tagTree && tagTree.children.size);
+    const out = { tagTree, themeOf, noteThemes, themeFirst, notesThemed, hasNesting, projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
     ovLookupCache.set(index, out);
     return out;
   }
@@ -19703,7 +19732,7 @@
   // tasks by Completed; never created_time for notes.
   function ovBump(map, key, n = 1) { if (key != null) map.set(key, (map.get(key) || 0) + n); }
   function ovEmptyBucket() {
-    return { notes: 0, tasks: 0, tags: new Map(), types: new Map(), domains: new Map(), projects: new Map(), people: new Map(), taskDomains: new Map(), taskProjects: new Map() };
+    return { notes: 0, tasks: 0, tags: new Map(), themes: new Map(), types: new Map(), domains: new Map(), projects: new Map(), people: new Map(), taskDomains: new Map(), taskProjects: new Map() };
   }
   function ovAggregate(index, range) {
     const lk = ovLookups(index);
@@ -19719,6 +19748,7 @@
         if (!b) return;
         b.notes += 1;
         (n.tagIds || []).forEach((id) => ovBump(b.tags, id));
+        lk.noteThemes(n).forEach((id) => ovBump(b.themes, id));
         (n.types || []).forEach((t) => ovBump(b.types, t));
         ovBump(b.domains, dom);
         (n.projectIds || []).forEach((id) => ovBump(b.projects, id));
@@ -19734,7 +19764,7 @@
         (t.projectIds || []).slice(0, 1).forEach((id) => ovBump(b.taskProjects, id));
       });
     });
-    return { range, notes, tasks, total, subs };
+    return { range, notes, tasks, total, subs, lk };
   }
 
   // --- Themes: the shown period's top-5 tags by note count + everything
@@ -19750,7 +19780,7 @@
     const lk = ovLookups(index);
     const counts = new Map();
     const y = String(year);
-    lk.notesAll.forEach((n) => { if (n.dateStr && n.dateStr.slice(0, 4) === y) (n.tagIds || []).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)); });
+    lk.notesAll.forEach((n) => { if (n.dateStr && n.dateStr.slice(0, 4) === y) lk.noteThemes(n).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)); });
     return Array.from(counts.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
       .filter((t) => t.name)
@@ -19784,8 +19814,10 @@
   }
   function ovPreferredSpare(id) { return OV_PALETTE[ovHash(String(id)) % OV_PALETTE.length]; }
   function ovYearOf(range) { return Number(range.start.slice(0, 4)); }
+  // Themes T2: ranked by theme (a top-level tag and everything nested in
+  // it), each note counted once per theme.
   function ovSelectThemes(agg, lk, n = 5) {
-    return Array.from(agg.total.tags.entries())
+    return Array.from(agg.total.themes.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
       .filter((t) => t.name)
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
@@ -19814,8 +19846,9 @@
     return themes.map((t) => ({ ...t, color: out.get(t.id) }));
   }
   // Color for a tag outside the shown themes (cards): the year's owner
-  // color, else neutral.
-  function ovTagColor(index, themes, id, year) {
+  // color, else neutral. A nested tag wears its theme's color (T2).
+  function ovTagColor(index, themes, rawId, year) {
+    const id = ovLookups(index).themeOf(rawId);
     const t = themes.find((x) => x.id === id);
     return t ? t.color : (ovColorOwners(index, year).map.get(id) || OV_ELSE_COLOR);
   }
@@ -19868,15 +19901,20 @@
     const { kind, cur, cmp, lk } = ctx;
     if (!cmp) return [];
     const began = new Set((ctx.began || []).map((f) => `${f.subject.kind}:${f.subject.id}`));
+    // Themes T2: Began is by specific tag, Grew by theme — a theme is
+    // Began's only when its own tag is in Began AND the theme as a whole
+    // first appeared this period (with no nesting, exactly the old rule).
+    const inCur = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
+    const themeBegan = (id) => began.has(`tag:${id}`) && inCur(lk.themeFirst.get(id));
     // Thin comparison: no "up from" claims. Grew falls back to the
     // period's own top theme (one not already Began's).
     if (ctx.thin) {
-      const top = (ctx.themes || []).find((t) => !began.has(`tag:${t.id}`));
+      const top = (ctx.themes || []).find((t) => !themeBegan(t.id));
       if (!top) return [];
-      return [ovFinding('topTheme', 'Grew', { kind: 'tag', id: top.id, name: top.name }, {
+      return [ovFinding('topTheme', 'Grew', { kind: 'tag', id: top.id, name: top.name, theme: true }, {
         c: top.count, p: null, strength: top.count,
         text: `#${top.name} was your top theme, ${top.count} notes`,
-        noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(top.id)),
+        noteIds: ovNotesWith(cur, (n) => lk.noteThemes(n).includes(top.id)),
       })];
     }
     // Floor c ≥ 4 scaled; never under 3 on Week / Month (no "2, up from 1").
@@ -19885,20 +19923,20 @@
     const out = [];
     const check = (curMap, cmpMap, subjKind, nameOf, pred) => {
       curMap.forEach((c, id) => {
-        if (began.has(`${subjKind}:${id}`)) return;
+        if (subjKind === 'tag' ? themeBegan(id) : began.has(`${subjKind}:${id}`)) return;
         const p = cmpMap.get(id) || 0;
         const { r, strength } = homeStrength(c, p);
         if (c < floorC || r < 1.5) return;
         const name = nameOf(id);
         if (!name) return;
-        out.push(ovFinding('rising', 'Grew', { kind: subjKind, id, name }, {
+        out.push(ovFinding('rising', 'Grew', { kind: subjKind, id, name, ...(subjKind === 'tag' ? { theme: true } : {}) }, {
           c, p, r: Math.round(r * 100) / 100, strength,
           text: `${subjKind === 'tag' ? '#' : ''}${name}: ${c} notes, up from ${p}`,
           noteIds: ovNotesWith(cur, (n) => pred(n, id)),
         }));
       });
     };
-    check(cur.total.tags, cmp.total.tags, 'tag', (id) => ovTagName(lk, id), (n, id) => (n.tagIds || []).includes(id));
+    check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id), (n, id) => lk.noteThemes(n).includes(id));
     check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`, (n, t) => (n.types || []).includes(t));
     const domMap = (agg) => { const m = new Map(agg.total.domains); agg.total.taskDomains.forEach((c, d) => ovBump(m, d, c)); m.delete('none'); return m; };
     check(domMap(cur), domMap(cmp), 'domain', (d) => `${d} activity`, (n, d) => ovNoteDomain(n, lk) === d);
@@ -19919,20 +19957,20 @@
     const out = [];
     const subs = cur.subs;
     if (subs.length >= 2) {
-      cur.total.tags.forEach((c, id) => {
+      cur.total.themes.forEach((c, id) => {
         if (moving.has(`tag:${id}`)) return;
-        const present = subs.filter((sp) => sp.tags.get(id)).length;
+        const present = subs.filter((sp) => sp.themes.get(id)).length;
         const share = present / subs.length;
         if (share < 0.75) return;
-        const p = cmp ? (cmp.total.tags.get(id) || 0) : null;
+        const p = cmp ? (cmp.total.themes.get(id) || 0) : null;
         const r = cmp ? homeStrength(c, p).r : null;
         if (cmp && (r < 0.67 || r > 1.5)) return;
         const name = ovTagName(lk, id);
         if (!name) return;
-        out.push(ovFinding('steady', 'Stayed', { kind: 'tag', id, name }, {
+        out.push(ovFinding('steady', 'Stayed', { kind: 'tag', id, name, theme: true }, {
           c, p, r: r == null ? null : Math.round(r * 100) / 100, present, of: subs.length, strength: Math.round(c * share * 100) / 100,
           text: `#${name} showed up in ${present} of ${subs.length} ${cur.range.kind === 'week' || cur.range.kind === 'month' ? 'days' : 'weeks'}`,
-          noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(id)),
+          noteIds: ovNotesWith(cur, (n) => lk.noteThemes(n).includes(id)),
         }));
       });
     }
@@ -19975,15 +20013,15 @@
         if (p < floorP || c > p * 0.35) return;
         const name = nameOf(id);
         if (!name) return;
-        out.push(ovFinding('fading', 'Faded', { kind: subjKind, id, name }, {
+        out.push(ovFinding('fading', 'Faded', { kind: subjKind, id, name, ...(subjKind === 'tag' ? { theme: true } : {}) }, {
           c, p, strength: homeStrength(p, c).strength,
           text: `${subjKind === 'tag' ? '#' : ''}${name}: ${c} notes, down from ${p}`,
-          noteIds: ovNotesWith(cmp, (n) => (subjKind === 'tag' ? (n.tagIds || []).includes(id) : (n.types || []).includes(id))),
-          curNoteIds: ovNotesWith(cur, (n) => (subjKind === 'tag' ? (n.tagIds || []).includes(id) : (n.types || []).includes(id))),
+          noteIds: ovNotesWith(cmp, (n) => (subjKind === 'tag' ? lk.noteThemes(n).includes(id) : (n.types || []).includes(id))),
+          curNoteIds: ovNotesWith(cur, (n) => (subjKind === 'tag' ? lk.noteThemes(n).includes(id) : (n.types || []).includes(id))),
         }));
       });
     };
-    check(cur.total.tags, cmp.total.tags, 'tag', (id) => ovTagName(lk, id));
+    check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id));
     check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`);
     return out;
   }
@@ -20039,7 +20077,8 @@
   function ovNoticeNewPairings(ctx) {
     const { kind, cur, cmp, lk, index } = ctx;
     const out = [];
-    const allNotes = lk.notesAll;
+    // Themes T2: pairs are theme pairs; two tags in one theme are not a pair.
+    const allNotes = lk.notesThemed;
     const inRange = (agg) => (d) => !!d && d >= agg.range.start && d <= agg.range.effEnd;
     if (cmp) {
       const now = tallyTagPairs(allNotes, inRange(cur));
@@ -20052,10 +20091,10 @@
         const na = ovTagName(lk, a);
         const nb = ovTagName(lk, b);
         if (!na || !nb) return;
-        out.push(ovFinding('newPairings', 'Connected', { kind: 'pair', id: key, name: `#${na} + #${nb}` }, {
+        out.push(ovFinding('newPairings', 'Connected', { kind: 'pair', id: key, name: `#${na} + #${nb}`, theme: true }, {
           c, p, strength: homeStrength(c, p).strength,
           text: `#${na} and #${nb} showed up together ${c} times (none before)`,
-          noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(a) && (n.tagIds || []).includes(b)),
+          noteIds: ovNotesWith(cur, (n) => lk.noteThemes(n).includes(a) && lk.noteThemes(n).includes(b)),
         }));
       });
     }
@@ -20085,17 +20124,17 @@
     });
     const minTag = ovScaled(3, kind);
     const domOf = (n) => { const d = ovNoteDomain(n, lk); return d ? [d] : []; };
-    const tagsNow = spread(cur, (n) => n.tagIds || [], domOf);
-    const tagsBefore = cmp ? spread(cmp, (n) => n.tagIds || [], domOf) : new Map();
+    const tagsNow = spread(cur, (n) => lk.noteThemes(n), domOf);
+    const tagsBefore = cmp ? spread(cmp, (n) => lk.noteThemes(n), domOf) : new Map();
     tagsNow.forEach((e, id) => {
       if (e.set.size < 2 || e.notes < minTag) return;
       if ((tagsBefore.get(id) || { set: new Set() }).set.size >= 2) return;
       const name = ovTagName(lk, id);
       if (!name) return;
-      out.push(ovFinding('newPairings', 'Connected', { kind: 'tagDomains', id, name: `#${name}` }, {
+      out.push(ovFinding('newPairings', 'Connected', { kind: 'tagDomains', id, name: `#${name}`, theme: true }, {
         c: e.notes, p: null, strength: e.notes * (e.set.size - 1),
         text: `#${name} spanned ${e.set.size} domains (${Array.from(e.set).join(', ')})`,
-        noteIds: ovNotesWith(cur, (n) => (n.tagIds || []).includes(id)),
+        noteIds: ovNotesWith(cur, (n) => lk.noteThemes(n).includes(id)),
       }));
     });
     return out;
@@ -20146,7 +20185,7 @@
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'collectionCreated', id: c.id, name: c.title }, { c: 1, p: null, strength: 1, date: created, text: `${c.title} collection started`, noteIds: [] }));
     });
     (themes || []).forEach((t) => {
-      const first = lk.tagFirst.get(t.id);
+      const first = lk.themeFirst.get(t.id);
       if (inR(first)) out.push(ovFinding('moments', null, { kind: 'themeFirst', id: t.id, name: `#${t.name}` }, { c: t.count, p: null, strength: t.count, date: first, text: `#${t.name} first appeared`, noteIds: [] }));
     });
     return out;
@@ -20334,6 +20373,8 @@
     if (c) lines.push(`Compare: ${c.start} → ${c.effEnd}  ·  ${res.cmp.notes.length} notes · ${res.cmp.tasks.length} tasks done`);
     lines.push(`Top tags now:    ${tagLine(res.cur.total.tags) || '—'}`);
     if (c) lines.push(`Top tags before: ${tagLine(res.cmp.total.tags) || '—'}`);
+    lines.push(`Top themes now:    ${tagLine(res.cur.total.themes) || '—'}`);
+    if (c) lines.push(`Top themes before: ${tagLine(res.cmp.total.themes) || '—'}`);
     lines.push(`Types now:    ${typeLine(res.cur.total.types) || '—'}`);
     if (c) lines.push(`Types before: ${typeLine(res.cmp.total.types) || '—'}`);
     lines.push(`Themes: ${res.themes.map((t) => `#${t.name} ${t.count} ${t.color}`).join(' · ') || '—'}`);
@@ -20387,6 +20428,13 @@
   const OV_SURFACE = '#F6F2E9';
   const OV_INK = '#2A3408';
 
+  // A tagged note's band: its highest-ranked shown theme, or null
+  // ("everything else"). Each note is drawn once (Rule 4).
+  function ovPrimaryTheme(lk, n, rank) {
+    let best = null;
+    lk.noteThemes(n).forEach((id) => { if (rank.has(id) && (best == null || rank.get(id) < rank.get(best))) best = id; });
+    return best;
+  }
   function ovPrimarySeries(agg, themes) {
     const rank = new Map(themes.map((t, i) => [t.id, i]));
     const rows = agg.subs.map((sp) => {
@@ -20402,8 +20450,7 @@
       // Untagged notes get their own band (Nita, live-data review);
       // "everything else" = tagged, but outside the top themes.
       if (!(n.tagIds || []).length) { row.untagged += 1; return; }
-      let best = null;
-      (n.tagIds || []).forEach((id) => { if (rank.has(id) && (best == null || rank.get(id) < rank.get(best))) best = id; });
+      const best = ovPrimaryTheme(agg.lk, n, rank);
       if (best == null) row.else += 1; else row.themes[best] += 1;
     });
     return rows;
@@ -20489,6 +20536,21 @@
   }
   // "PRA | note about hope" → "note about hope": the type prefix is
   // dropped from captions, sentences and highlights (drill rows keep it).
+  // Long tag / theme names (T2 tuning, e.g. "Spiritual Growth & Character
+  // Development") shortened for tight spots — caption, band label, season,
+  // pin. Whole when it fits; else the part before " & " when that is a
+  // real phrase; else whole words up to the limit, with "…". The full name
+  // stays in sentences, legends, lists and tooltips.
+  function ovShortTagName(name, max) {
+    const n = (name || '').trim();
+    if (n.length <= max) return n;
+    const amp = n.split(/\s+&\s+|\s+and\s+/i)[0];
+    if (amp.length >= Math.max(6, max * 0.6) && amp.length <= max - 1) return `${amp}…`;
+    let out = '';
+    n.split(/\s+/).forEach((w) => { if (out.length + w.length + (out ? 1 : 0) <= max - 1 && out.length === out.trimEnd().length) out = out ? `${out} ${w}` : w; else out += ' '; });
+    out = out.trim().replace(/[\s&,·–-]+$/, '');
+    return `${out || n.slice(0, max - 1)}…`;
+  }
   function ovCleanTitle(title) { return (title || '').replace(/^\s*[A-Za-z]{2,5}\s*\|\s*/, ''); }
   function ovShortTitle(title, words) {
     const plain = ovCleanTitle(title).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
@@ -20523,7 +20585,7 @@
       if (k === 'projectFinish') return `${ovPinName(m.subject.name, 2, 'project')} done`;
       if (k === 'projectStart') return `${ovPinName(m.subject.name, 2, 'project')} starts`;
       if (k === 'collectionCreated') return `${ovPinName(m.subject.name, 2, 'collection')} begins`;
-      if (k === 'themeFirst') { const t = (m.subject.name || '').replace(/^#/, '').trim(); return `${t ? `#${t}` : 'Untitled tag'} begins`; }
+      if (k === 'themeFirst') { const t = (m.subject.name || '').replace(/^#/, '').trim(); return `${t ? `#${ovShortTagName(t, 18)}` : 'Untitled tag'} begins`; }
       return ovPinName(m.subject.name, 3, 'item');
     };
     return res.noticed.moments.slice()
@@ -20726,7 +20788,10 @@
       const qx0 = xOf(dayOf(quiet.date));
       const qx1 = xOf(Math.min(spanDays, dayOf(quiet.endDate) + 1));
       parts.push(`<rect x="${qx0.toFixed(1)}" y="${top}" width="${Math.max(2, qx1 - qx0).toFixed(1)}" height="${riverH}" class="ov-quiet"><title>${escapeHtml(quiet.text)}</title></rect>`);
-      overlay.push(`<text x="${((qx0 + qx1) / 2).toFixed(1)}" y="${top + riverH - 8}" text-anchor="middle" class="ov-quiet-label">quiet stretch</text>`);
+      // Kept inside the frame when the span is narrow or at an edge (phone).
+      const qHalf = 40;
+      const qx = Math.min(Math.max((qx0 + qx1) / 2, padL + qHalf), width - qHalf - 2);
+      overlay.push(`<text x="${qx.toFixed(1)}" y="${top + riverH - 8}" text-anchor="middle" class="ov-quiet-label">quiet stretch</text>`);
     }
     // Compare outline: the comparison's total volume, faint, behind, with
     // the same smoothing and curve as the river. Clipped to the frame with
@@ -20790,9 +20855,13 @@
     bandGeo.forEach(({ id, yt, yb }) => {
       if (id === 'else' || id === 'untagged') return;
       const t = themes.find((x) => x.id === id);
-      const txt = `#${t.name}`;
-      const w = txt.length * 6.8;
-      const fit = ovFitBandLabel(xsPx, yt, yb, w, 13, xsPx[0], xsPx[S - 1], pinXs);
+      // Whole name where it fits inside the band, else a shortened one.
+      let txt = `#${t.name}`;
+      let fit = ovFitBandLabel(xsPx, yt, yb, txt.length * 6.8, 13, xsPx[0], xsPx[S - 1], pinXs);
+      if (!fit && t.name.length > 16) {
+        txt = `#${ovShortTagName(t.name, 16)}`;
+        fit = ovFitBandLabel(xsPx, yt, yb, txt.length * 6.8, 13, xsPx[0], xsPx[S - 1], pinXs);
+      }
       if (!fit) return;
       const bg = colorOf(id);
       // Cream only where it reads at least about as well as olive (near-equal
@@ -20837,8 +20906,14 @@
         const color = themed ? themed.color : null;
         const name = q.top ? q.top.name : '';
         const full = name ? `${q.label} · ${name}` : q.label;
-        const fits = full.length * 7 + 16 < x1 - x0;
-        const txt = fits ? full : q.label;
+        const fitsW = (str) => str.length * 7 + 16 < x1 - x0;
+        let txt = q.label;
+        if (fitsW(full)) txt = full;
+        else if (name) {
+          // Shorten a long theme name to the space the block has.
+          const room = Math.floor((x1 - x0 - 16) / 7) - q.label.length - 3;
+          if (room >= 6) { const sh = `${q.label} · ${ovShortTagName(name, room)}`; if (fitsW(sh)) txt = sh; }
+        }
         const attrs = q.future || !q.top ? ' class="ov-season ov-season--off"' : ` class="ov-season" data-ov-season="${q.start}" role="button" tabindex="0"`;
         parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title>${!q.future && !color
           ? `<rect x="${(x0 + 0.75).toFixed(1)}" y="0.75" width="${Math.max(0, x1 - x0 - 1.5).toFixed(1)}" height="${seasonsH - 1.5}" rx="6" class="ov-season-outline"/>`
@@ -20921,12 +20996,13 @@
   // notes, "everything else" (tagged, but none of the shown themes), or
   // the untagged notes.
   function ovChipNotes(res, id, themes) {
+    const lk = res.cur.lk;
     if (id === 'untagged') return res.cur.notes.filter((n) => !(n.tagIds || []).length);
     if (id === 'else') {
       const ids = new Set(themes.map((t) => t.id));
-      return res.cur.notes.filter((n) => (n.tagIds || []).length && !(n.tagIds || []).some((t) => ids.has(t)));
+      return res.cur.notes.filter((n) => (n.tagIds || []).length && !lk.noteThemes(n).some((t) => ids.has(t)));
     }
-    return res.cur.notes.filter((n) => (n.tagIds || []).includes(id));
+    return res.cur.notes.filter((n) => lk.noteThemes(n).includes(id));
   }
   // Tap a chip → highlight + a small popover under the chip row with the
   // period's exact count and "See notes" (Nita, tuning 20).
@@ -20937,7 +21013,7 @@
     const name = t ? `#${t.name}` : id === 'else' ? 'everything else' : 'untagged';
     const dot = t ? t.color : id === 'else' ? OV_ELSE_COLOR : OV_UNTAGGED_COLOR;
     const n = ovChipNotes(res, id, themes).length;
-    const target = t ? `tag:${id}` : id;
+    const target = t ? `theme:${id}` : id;
     const x = Math.round(ovState.chipPopX || 0);
     return `<div class="ov-chip-pop" data-ov-chip-pop style="left:${x}px">
       <span class="ov-chip-dot" style="background:${dot}"></span><span class="ov-chip-pop-name">${escapeHtml(name)}</span>
@@ -21057,16 +21133,17 @@
   }
   // A highlighted noun: tap → drill-down. `target` is "f:<finding id>",
   // "tag:<tag id>" or "projects".
-  function ovHl(text, target) {
-    return `<span class="ov-hl" role="button" tabindex="0" data-ov-drill="${escapeHtml(target)}">${escapeHtml(text)}</span>`;
+  function ovHl(text, target, full) {
+    const tip = full && full !== text ? ` title="${escapeHtml(full)}"` : '';
+    return `<span class="ov-hl" role="button" tabindex="0" data-ov-drill="${escapeHtml(target)}"${tip}>${escapeHtml(text)}</span>`;
   }
   // Display name of a finding's subject (no "notes" / "activity" suffix).
   function ovSubjectName(f, words) {
     const s = f.subject;
-    if (s.kind === 'tag') return `#${s.name}`;
+    if (s.kind === 'tag') return `#${words ? ovShortTagName(s.name, 26) : s.name}`;
     if (s.kind === 'type') return `${ovTypeName(s.id)} notes`;
     if (s.kind === 'domain') return s.id;
-    if (s.kind === 'tagDomains') return s.name;
+    if (s.kind === 'tagDomains') return words ? `#${ovShortTagName(s.name.replace(/^#/, ''), 26)}` : s.name;
     return words ? ovShortTitle(s.name, words) : ovCleanTitle(s.name);
   }
   function ovSubjectHl(f, words) {
@@ -21074,11 +21151,14 @@
     if (s.kind === 'pair') {
       const [a, b] = s.id.split('|');
       const [na, nb] = s.name.split(' + ');
-      return { a: ovHl(na, `tag:${a}`), b: ovHl(nb, `tag:${b}`) };
+      const pre = s.theme ? 'theme' : 'tag';
+      // Caption (words given): each name shortened so the pair fits two lines.
+      const sh = (x) => (words ? `#${ovShortTagName(x.replace(/^#/, ''), 18)}` : x);
+      return { a: ovHl(sh(na), `${pre}:${a}`, na), b: ovHl(sh(nb), `${pre}:${b}`, nb) };
     }
-    if (s.kind === 'tagDomains') return ovHl(s.name, `f:${f.id}`);
+    if (s.kind === 'tagDomains') return ovHl(ovSubjectName(f, words), `f:${f.id}`, s.name);
     if (s.kind === 'domain') return ovDomChip(s.id, `f:${f.id}`);
-    return ovHl(ovSubjectName(f, words), `f:${f.id}`);
+    return ovHl(ovSubjectName(f, words), `f:${f.id}`, ovSubjectName(f));
   }
   // A domain as its colored domain chip (tappable when given a target).
   function ovDomChip(code, target) {
@@ -21111,17 +21191,30 @@
     const notes = (f.noteIds || []).map((id) => lk.noteById.get(id)).filter(Boolean);
     if (notes.length < 3) return '';
     const parts = [];
+    const typePart = [];
     if (f.subject.kind !== 'type') {
       const types = new Map();
       notes.forEach((n) => (n.types || []).forEach((t) => ovBump(types, ovTypeName(t))));
       const top = Array.from(types.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-      if (top && top[1] >= notes.length * 0.5) parts.push(`mostly ${escapeHtml(ovPluralType(top[0]))}`);
+      if (top && top[1] >= notes.length * 0.5) typePart.push(`mostly ${escapeHtml(ovPluralType(top[0]))}`);
     }
     const own = new Set(f.subject.kind === 'pair' ? f.subject.id.split('|') : (f.subject.kind === 'tag' || f.subject.kind === 'tagDomains') ? [f.subject.id] : []);
+    // Themes T2: the finding's own theme(s) — every tag inside them is
+    // skipped by "often alongside".
+    const ownThemes = new Set(Array.from(own).map((id) => lk.themeOf(id)));
+    // "led by #tag": one nested tag on ≥ half a theme finding's notes.
+    if (f.subject.theme && (f.subject.kind === 'tag' || f.subject.kind === 'tagDomains')) {
+      const kids = new Map();
+      notes.forEach((n) => findDedupe(n.tagIds || []).forEach((id) => { if (id !== f.subject.id && lk.themeOf(id) === f.subject.id) ovBump(kids, id); }));
+      const lead = Array.from(kids.entries()).map(([id, c]) => ({ id, c, name: ovTagName(lk, id) })).filter((t) => t.name)
+        .sort((a, b) => b.c - a.c || a.name.localeCompare(b.name))[0];
+      if (lead && lead.c >= notes.length * 0.5) parts.unshift(`led by ${ovHl(`#${lead.name}`, `tag:${lead.id}`)}`);
+    }
     const tags = new Map();
-    notes.forEach((n) => (n.tagIds || []).forEach((id) => { if (!own.has(id)) ovBump(tags, id); }));
+    notes.forEach((n) => (n.tagIds || []).forEach((id) => { if (!own.has(id) && !ownThemes.has(lk.themeOf(id))) ovBump(tags, id); }));
     const comp = Array.from(tags.entries()).map(([id, c]) => ({ id, c, name: ovTagName(lk, id) })).filter((t) => t.name)
       .sort((a, b) => b.c - a.c || a.name.localeCompare(b.name))[0];
+    parts.push(...typePart);
     if (comp && comp.c >= notes.length * 0.4) parts.push(`often alongside ${ovHl(`#${comp.name}`, `tag:${comp.id}`)}`);
     return parts.length ? `, ${parts.join(', ')}` : '';
   }
@@ -21237,7 +21330,7 @@
       return parts.length ? parts.join(' · ') : escapeHtml(ovPlural(items.length, 'item'));
     }
     if (ch === 'Connected') {
-      if (k === 'pair') { const X = ovSubjectHl(f); return `${X.a} + ${X.b}, new`; }
+      if (k === 'pair') { const X = ovSubjectHl(f, 3); return `${X.a} + ${X.b}, new`; }
       if (k === 'person') return `${short()} across ${ovPlural(f.c, 'project')}`;
       return `${short()} across ${(f.text.match(/spanned (\d+)/) || [])[1] || 2} domains`;
     }
@@ -21334,7 +21427,7 @@
     if (ch === 'Stayed') {
       const subs = res.cur.subs;
       let present;
-      if (f.subject.kind === 'tag') present = subs.map((sp) => !!sp.tags.get(f.subject.id));
+      if (f.subject.kind === 'tag') present = subs.map((sp) => !!(f.subject.theme ? sp.themes : sp.tags).get(f.subject.id));
       else if (f.subject.kind === 'revisits') {
         // A return arrow + the count (Nita, O4 tuning).
         return `<div class="ov-mini ov-mini--return" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#3A4410" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg><span class="ov-return-n">${f.c}</span></div>`;
@@ -21411,10 +21504,17 @@
       const ns = res.cur.notes.filter((n) => (n.tagIds || []).includes(id)).map((r) => ({ r, d: r.dateStr }));
       return { title: `#${name}`, groups: [{ label: `Notes this ${noun} · ${ns.length}`, items: sort(ns) }] };
     }
+    // Themes T2 — a theme and everything nested in it (filters on theme ids).
+    if (target.startsWith('theme:')) {
+      const id = target.slice(6);
+      const name = ovTagName(lk, id);
+      const ns = res.cur.notes.filter((n) => lk.noteThemes(n).includes(id)).map((r) => ({ r, d: r.dateStr }));
+      return { title: `#${name}`, inside: { kind: 'theme', id }, groups: [{ label: `Notes this ${noun} · ${ns.length}`, items: sort(ns) }] };
+    }
     if (target === 'else') {
       const themes = ovHeroThemes(res, ovState.heroModel && ovState.heroModel.isMobile);
       const ns = ovChipNotes(res, 'else', themes).map((r) => ({ r, d: r.dateStr }));
-      return { title: 'everything else', groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+      return { title: 'everything else', inside: { kind: 'else' }, groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     if (target === 'untagged') {
       // A plain list of the period's untagged notes (no "needs tags" framing).
@@ -21425,11 +21525,12 @@
       const [, layer, a, b] = target.split('|');
       const themes = ovHeroThemes(res, ovState.heroModel && ovState.heroModel.isMobile);
       const rank = new Map(themes.map((t, i) => [t.id, i]));
-      const primary = (n) => { if (!(n.tagIds || []).length) return 'untagged'; let best = null; (n.tagIds || []).forEach((id) => { if (rank.has(id) && (best == null || rank.get(id) < rank.get(best))) best = id; }); return best == null ? 'else' : best; };
+      const primary = (n) => { if (!(n.tagIds || []).length) return 'untagged'; const best = ovPrimaryTheme(lk, n, rank); return best == null ? 'else' : best; };
       const ns = res.cur.notes.filter((n) => n.dateStr >= a && n.dateStr <= b && primary(n) === layer).map((r) => ({ r, d: r.dateStr }));
       const t = themes.find((x) => x.id === layer);
       const span = a === b ? formatDate(a, { year: 'auto' }) : `${formatDate(a, { year: 'auto' })} – ${formatDate(b, { year: 'auto' })}`;
-      return { title: t ? `#${t.name}` : layer === 'untagged' ? 'Untagged notes' : 'everything else', groups: [{ label: `${span} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+      const inside = t ? { kind: 'theme', id: t.id } : layer === 'else' ? { kind: 'else' } : null;
+      return { title: t ? `#${t.name}` : layer === 'untagged' ? 'Untagged notes' : 'everything else', inside, groups: [{ label: `${span} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     const f = ovFindingById(res, target.slice(2));
     if (!f) return { title: '', groups: [] };
@@ -21447,15 +21548,78 @@
         if (r) groups.push({ label: 'Pinned', items: [{ r, d: f.pinnedOn }] });
       }
     }
-    return { title: ovSubjectName(f), groups };
+    // A single-theme finding opens with What's inside too (not Faded,
+    // whose list is split this period / before).
+    const inside = f.subject.theme && (f.subject.kind === 'tag' || f.subject.kind === 'tagDomains') && f.noticer !== 'fading'
+      ? { kind: 'theme', id: f.subject.id } : null;
+    return { title: ovSubjectName(f), inside, groups };
+  }
+
+  // --- Themes T2: "What's inside" — the block a theme's drill-down (and
+  // "everything else") opens with. A theme: one row per nested tag on the
+  // listed notes, largest first, then "{Theme} only" for notes with no
+  // nested tag. Everything else: one row per theme in the band. Tapping a
+  // row filters the list below; tapping it again clears it. Shown only
+  // when there is something nested to show, so with no parents set the
+  // drill-down is the previous build's.
+  function ovInsideRows(lk, inside, notes) {
+    const rows = [];
+    if (inside.kind === 'theme') {
+      const kids = new Map();
+      let only = 0;
+      notes.forEach((n) => {
+        const mine = findDedupe((n.tagIds || []).filter((id) => id !== inside.id && lk.themeOf(id) === inside.id));
+        if (!mine.length) only += 1;
+        mine.forEach((id) => ovBump(kids, id));
+      });
+      Array.from(kids.entries()).map(([id, c]) => ({ key: id, c, name: `#${ovTagName(lk, id) || 'Untitled tag'}` }))
+        .sort((a, b) => b.c - a.c || a.name.localeCompare(b.name)).forEach((r) => rows.push(r));
+      if (!rows.length) return [];
+      if (only) rows.push({ key: 'only', c: only, name: `${ovTagName(lk, inside.id) || 'Theme'} only`, only: true });
+      return rows;
+    }
+    if (!lk.hasNesting) return [];
+    const themes = new Map();
+    notes.forEach((n) => lk.noteThemes(n).forEach((id) => ovBump(themes, id)));
+    return Array.from(themes.entries()).map(([id, c]) => ({ key: id, c, name: `#${ovTagName(lk, id) || 'Untitled tag'}` }))
+      .filter((r) => r.name !== '#Untitled tag' || r.c)
+      .sort((a, b) => b.c - a.c || a.name.localeCompare(b.name));
+  }
+  function ovInsideMatch(lk, inside, key, n) {
+    if (inside.kind === 'else') return lk.noteThemes(n).includes(key);
+    if (key === 'only') return !(n.tagIds || []).some((id) => id !== inside.id && lk.themeOf(id) === inside.id);
+    return (n.tagIds || []).includes(key);
+  }
+  function ovRenderInside(rows, sel, inside, color) {
+    const max = Math.max(1, ...rows.map((r) => r.c));
+    const body = rows.map((r) => `<button type="button" class="ov-inside-row${sel === r.key ? ' active' : ''}${sel && sel !== r.key ? ' ov-faded' : ''}${r.only ? ' ov-inside-row--only' : ''}" data-ov-inside="${escapeHtml(r.key)}" aria-pressed="${sel === r.key}">
+        <span class="ov-inside-name">${escapeHtml(r.name)}</span>
+        <span class="ov-inside-bar"><span class="ov-inside-fill" style="background:${color};width:${Math.max(3, (r.c / max) * 100).toFixed(1)}%"></span></span>
+        <span class="ov-inside-n">${r.c}</span></button>`).join('');
+    const cap = inside.kind === 'else' ? 'A note can appear under more than one theme.' : 'A note can appear under more than one tag.';
+    return `<div class="ov-inside"><div class="ov-inside-label">What's inside</div>${body}<div class="ov-inside-cap">${cap}</div></div>`;
   }
   function ovRenderDrill(res, target, showAll, opts = {}) {
-    const { title, groups } = ovDrillGroups(res, target);
+    const lk = ovLookups(ovState.index);
+    const drill = ovDrillGroups(res, target);
+    const { title, inside } = drill;
+    let { groups } = drill;
+    let insideHtml = '';
+    if (inside && groups.length === 1) {
+      const rows = ovInsideRows(lk, inside, groups[0].items.map((x) => x.r));
+      if (rows.length) {
+        const selRaw = ovState.insideSel && ovState.insideSel.target === target ? ovState.insideSel.key : null;
+        const sel = rows.some((r) => r.key === selRaw) ? selRaw : null;
+        const tc = inside.kind === 'theme' ? ovTagColor(ovState.index, res.themes || [], inside.id, ovYearOf(res.range)) : OV_ELSE_COLOR;
+        insideHtml = ovRenderInside(rows, sel, inside, tc === OV_ELSE_COLOR ? '#A9A48F' : tc);
+        if (sel) groups = [{ ...groups[0], items: groups[0].items.filter((x) => ovInsideMatch(lk, inside, sel, x.r)) }];
+      }
+    }
     let head = `<div class="ov-drill-title">${escapeHtml(title)}</div>`;
     if (opts.header) {
       // "See notes" lists (Nita, tuning 21): "{subject} · {period} · {n}
       // notes" with a way back to the storyline.
-      const total = groups.reduce((a, g) => a + g.items.length, 0);
+      const total = drill.groups.reduce((a, g) => a + g.items.length, 0);
       const span = target.startsWith('seg:') ? (() => { const [, , a, b] = target.split('|'); return a === b ? formatDate(a, { year: 'always' }) : `${formatDate(a, { year: 'auto' })} – ${formatDate(b, { year: 'always' })}`; })() : res.range.label;
       head = `<div class="ov-drill-head"><button type="button" class="ov-drill-back" data-ov-hero-drill-close>‹ Back to storyline</button><div class="ov-drill-h">${escapeHtml(`${title} · ${span} · ${ovPlural(total, 'note')}`)}</div></div>`;
     }
@@ -21467,7 +21631,7 @@
       const more = !showAll && g.items.length > OV_DRILL_CAP ? `<button type="button" class="find-show-all" data-ov-drill-all>Show all ${g.items.length}</button>` : '';
       return `<div class="ov-drill-group">${oneGroup ? '' : `<div class="find-group-head"><span class="find-group-label">${escapeHtml(g.label)}</span></div>`}${rows ? `<div class="pf-row-list">${rows}</div>` : '<div class="ov-placeholder-note">None.</div>'}${more}</div>`;
     }).join('');
-    return `<div class="ov-drill" data-ov-drill-panel>${head}${body || '<div class="ov-placeholder-note">Nothing to list.</div>'}</div>`;
+    return `<div class="ov-drill" data-ov-drill-panel data-ov-drill-target="${escapeHtml(target)}">${head}${insideHtml}${body || '<div class="ov-placeholder-note">Nothing to list.</div>'}</div>`;
   }
   function ovRenderCards(res) {
     const s = ovState;
@@ -21687,6 +21851,7 @@
       try { history.pushState({ ovDrill: true }, '', location.href); } catch (err) { /* ignore */ }
     }
     s.heroDrill = { target, all: false };
+    s.insideSel = null;
     s.pop = null;
     s.chipPop = null;
     ovPaintHero();
@@ -21726,7 +21891,7 @@
   });
 
   // --- Screen state + render. ------------------------------------------
-  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0 };
+  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0, insideSel: null };
 
   function ovSyncUrl() {
     const s = ovState;
@@ -21917,6 +22082,17 @@
     if (e.target.closest('[data-ov-layer="untagged"]')) { ovOpenHeroDrill('untagged'); return; }
     const cardEl = e.target.closest('[data-ov-card]');
     const heroDrillEl = e.target.closest('[data-ov-hero-drill]');
+    // Themes T2: a What's inside row filters the list below; again clears.
+    const insideRow = e.target.closest('[data-ov-inside]');
+    if (insideRow) {
+      const panel = insideRow.closest('[data-ov-drill-panel]');
+      const target = panel ? panel.dataset.ovDrillTarget : null;
+      const key = insideRow.dataset.ovInside;
+      const on = s.insideSel && s.insideSel.target === target && s.insideSel.key === key;
+      s.insideSel = on ? null : { target, key };
+      if (heroDrillEl && s.heroDrill) { s.heroDrill.all = false; ovPaintHeroDrill(); } else if (s.card) { s.card.all = false; ovPaintCards(); }
+      return;
+    }
     if (e.target.closest('[data-ov-drill-all]')) {
       if (heroDrillEl && s.heroDrill) { s.heroDrill.all = true; ovPaintHeroDrill(); } else if (s.card) { s.card.all = true; ovPaintCards(); }
       return;
@@ -21933,6 +22109,7 @@
       else if (e.target.closest('[data-ov-card-toggle]') || !sameCard) s.card = sameCard ? null : { ch, drill: `f:${head.id}`, more: false, all: false };
       else return;
       s.pop = null;
+      if (!s.card || !s.insideSel || s.insideSel.target !== s.card.drill) s.insideSel = null;
       ovPaintCards();
       return;
     }
