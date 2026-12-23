@@ -720,6 +720,24 @@
     padding: 10px 16px; border-radius: var(--radius-lg); box-shadow: 0 10px 24px rgba(0,0,0,.22);
     max-width: 90%; text-align: center;
   }
+  /* Long-paste fix — stays up until Retry works or the text is saved. */
+  .save-fail-bar {
+    position: fixed; left: 50%; transform: translateX(-50%); z-index: 75;
+    bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+    display: flex; align-items: center; gap: 6px; justify-content: center; white-space: nowrap;
+    background: var(--text); color: var(--cream); font-size: 13px; font-weight: 500;
+    padding: 10px 16px; border-radius: var(--radius-lg); box-shadow: 0 10px 24px rgba(0,0,0,.22);
+    max-width: 90%; text-align: center;
+  }
+  .save-fail-bar[hidden] { display: none; }
+  /* Phones: sit above the bottom tab bar instead of covering it. */
+  @media (max-width: 820px) {
+    .save-fail-bar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); max-width: calc(100% - 24px); }
+  }
+  .save-fail-retry {
+    background: none; border: 0; padding: 4px 2px; color: var(--cream); font: inherit; font-weight: 700;
+    text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+  }
 
   .tg-zero { flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
   .tg-zero-panel { width: 100%; padding: 44px 26px; border-radius: var(--radius-lg); background: var(--surface-soft); text-align: center; }
@@ -1176,6 +1194,8 @@
     color: oklch(0.24 0.014 75); outline: none; min-height: 1.65em; word-break: break-word;
   }
   .pfe-block-text:focus { background: oklch(0.98 0.015 100); border-radius: 4px; }
+  /* Long-paste fix — text that hasn't reached Notion yet. */
+  .pfe-block-text--unsaved, .pfe-block--unsaved .pfe-block-text { box-shadow: inset 3px 0 0 oklch(0.72 0.13 70); padding-left: 10px; border-radius: 4px; }
   .pfe-block-text code { font-family: ui-monospace, monospace; font-size: 15px; background: oklch(0.94 0.015 100); padding: 1px 4px; border-radius: 4px; }
   .pfe-block-text a { color: #46552A; text-decoration: underline; text-underline-offset: 2px; }
   .pfe-block--heading_1 .pfe-block-text { font-size: 26px; font-weight: 600; }
@@ -3074,6 +3094,7 @@
   .qc-person { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--hairline); border-radius: 999px; background: oklch(0.97 0.005 75); font: inherit; font-size: 12px; padding: 3px 6px 3px 10px; cursor: pointer; color: var(--text); }
   .qc-person span { color: var(--muted-text); font-size: 14px; line-height: 1; }
   .qc-err { margin: 10px 2px 0; font-size: 12.5px; color: oklch(0.5 0.15 25); }
+  .qc-retry { background: none; border: 0; padding: 2px; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .qc-foot { flex-shrink: 0; display: flex; align-items: center; gap: 10px; padding: 10px 16px; border-top: 1px solid var(--hairline); background: #fff; }
   .qc-full { border: none; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #5F6A48; cursor: pointer; padding: 8px 4px; white-space: nowrap; }
   .qc-full:hover:not(:disabled) { color: var(--text); text-decoration: underline; }
@@ -3185,7 +3206,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-23-themes-t2-r2';
+  const BUILD_STAMP = '2026-12-23-long-paste';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -3266,6 +3287,201 @@
       throw new Error(`Notion request failed (${res.status}): ${detail || res.statusText}`);
     }
     return res.json();
+  }
+
+  // --- Shared body-block writing (long-paste fix, Dec 2026) ----------------
+  // Notion refuses a rich_text item over 2000 characters and a children
+  // array over 100 blocks. Every body write (Note profile, Compose, New
+  // Note panel, Capture -> Compose, Weekly Review and Overview reflections)
+  // goes through these so a long paste saves instead of failing with a 400.
+  const NOTION_TEXT_MAX = 2000;
+  const NOTION_CHILDREN_MAX = 100;
+
+  // Splits text into pieces of at most `max` characters, breaking after
+  // the last space (or other whitespace) inside each window so no word is
+  // cut; a run with no whitespace at all is cut hard. Joining the pieces
+  // gives back exactly the original text.
+  function splitTextForNotion(text, max = NOTION_TEXT_MAX) {
+    const s = String(text || '');
+    if (s.length <= max) return [s];
+    const out = [];
+    let i = 0;
+    while (s.length - i > max) {
+      const window = s.slice(i, i + max);
+      const ws = Math.max(window.lastIndexOf(' '), window.lastIndexOf('\n'), window.lastIndexOf('\t'));
+      const cut = ws > 0 ? ws + 1 : max;
+      out.push(s.slice(i, i + cut));
+      i += cut;
+    }
+    if (i < s.length) out.push(s.slice(i));
+    return out;
+  }
+
+  // Rich text runs -> the same runs, with any text run over the limit
+  // split into several runs carrying the same formatting and link. Runs
+  // that aren't plain text (mentions, equations) pass through untouched.
+  function chunkRichTextForNotion(runs) {
+    const out = [];
+    (runs || []).forEach((r) => {
+      const content = r && r.text && typeof r.text.content === 'string' ? r.text.content : null;
+      if (content == null || content.length <= NOTION_TEXT_MAX) { out.push(r); return; }
+      splitTextForNotion(content).forEach((piece) => {
+        const copy = { ...r, text: { ...r.text, content: piece } };
+        delete copy.plain_text;
+        out.push(copy);
+      });
+    });
+    return out;
+  }
+
+  // Rich text runs -> one array of runs per line, split on '\n' (each
+  // piece keeps its run's formatting). An empty line gives [].
+  function splitRichTextOnLineBreaks(runs) {
+    const lines = [[]];
+    (runs || []).forEach((r) => {
+      const content = r && r.text && typeof r.text.content === 'string' ? r.text.content : null;
+      if (content == null || !content.includes('\n')) { lines[lines.length - 1].push(r); return; }
+      content.split('\n').forEach((piece, i) => {
+        if (i > 0) lines.push([]);
+        if (piece) {
+          const copy = { ...r, text: { ...r.text, content: piece } };
+          delete copy.plain_text;
+          lines[lines.length - 1].push(copy);
+        }
+      });
+    });
+    return lines;
+  }
+
+  function richTextHasLineBreak(runs) {
+    return (runs || []).some((r) => r && r.text && typeof r.text.content === 'string' && r.text.content.includes('\n'));
+  }
+
+  // One paragraph block from rich text runs, long runs chunked.
+  function paragraphBlockFromRuns(runs) {
+    return { object: 'block', type: 'paragraph', paragraph: { rich_text: chunkRichTextForNotion(runs) } };
+  }
+
+  // Plain text -> paragraph blocks, one per line (blank lines stay as empty
+  // paragraphs, as Notion itself does on paste), long lines chunked.
+  function textToParagraphBlocks(text) {
+    return String(text || '').replace(/\r\n?/g, '\n').split('\n')
+      .map((line) => paragraphBlockFromRuns(line ? [{ type: 'text', text: { content: line } }] : []));
+  }
+
+  // Makes a block payload safe to send: chunks the rich_text of whatever
+  // type it is. Used on every outgoing children array.
+  function notionSafeBlock(block) {
+    if (!block || !block.type || !block[block.type] || !Array.isArray(block[block.type].rich_text)) return block;
+    return { ...block, [block.type]: { ...block[block.type], rich_text: chunkRichTextForNotion(block[block.type].rich_text) } };
+  }
+
+  // Appends blocks to a page (or block) in batches of at most 100, one
+  // request after another so they land in order. `after` places the first
+  // batch after that block; each later batch goes after the last block the
+  // previous batch created. Returns the created blocks. On a failure the
+  // thrown error carries `.created` (what did land) and `.remaining` (what
+  // didn't), so a caller can keep the unsaved part.
+  async function appendBlocksInBatches(parentId, blocks, { after } = {}) {
+    const all = (blocks || []).map(notionSafeBlock);
+    const created = [];
+    let anchor = after || null;
+    for (let i = 0; i < all.length; i += NOTION_CHILDREN_MAX) {
+      const batch = all.slice(i, i + NOTION_CHILDREN_MAX);
+      const body = { children: batch };
+      if (anchor) body.after = anchor;
+      let res;
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        res = await notionRequest(`/v1/blocks/${parentId}/children`, { method: 'PATCH', body });
+      } catch (err) {
+        err.created = created;
+        err.remaining = all.slice(i);
+        throw err;
+      }
+      // Notion returns the newly created blocks; keep only the last
+      // batch.length in case a version echoes more of the parent's children.
+      const got = (res.results || []).slice(-batch.length);
+      created.push(...got);
+      if (got.length) anchor = got[got.length - 1].id;
+    }
+    return created;
+  }
+
+  // Creates a page with its body: the first 100 blocks go with the create,
+  // the rest are appended in batches. If an append fails the new page is
+  // archived again (so nothing half-saved is left behind) and the error is
+  // thrown for the caller to keep the text and offer Retry.
+  async function createPageWithBody(body, children) {
+    const all = (children || []).map(notionSafeBlock);
+    const first = all.slice(0, NOTION_CHILDREN_MAX);
+    const rest = all.slice(NOTION_CHILDREN_MAX);
+    const payload = { ...body };
+    if (first.length) payload.children = first;
+    else delete payload.children;
+    const page = await notionRequest('/v1/pages', { method: 'POST', body: payload });
+    if (rest.length) {
+      try {
+        await appendBlocksInBatches(page.id, rest);
+      } catch (err) {
+        try { await notionRequest(`/v1/pages/${page.id}`, { method: 'PATCH', body: { archived: true } }); } catch (e2) { console.error('Could not archive half-saved page', e2); }
+        throw err;
+      }
+    }
+    return page;
+  }
+
+  // "Couldn't save. Your text is still here · Retry" — one bar shared by
+  // every body editor, outside any repainted markup so a repaint never
+  // takes it away. onRetry runs when Retry is tapped.
+  let saveFailRetry = null;
+  function showSaveFailBar(onRetry) {
+    saveFailRetry = onRetry;
+    let bar = document.getElementById('saveFailBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'saveFailBar';
+      bar.className = 'save-fail-bar';
+      bar.setAttribute('role', 'alert');
+      bar.innerHTML = `<span>Couldn't save. Your text is still here</span><span aria-hidden="true">·</span><button type="button" class="save-fail-retry">Retry</button>`;
+      // mousedown, not click: keeps focus (and the caret) in the editor.
+      bar.querySelector('button').addEventListener('mousedown', (e) => e.preventDefault());
+      bar.querySelector('button').addEventListener('click', () => {
+        const fn = saveFailRetry;
+        hideSaveFailBar();
+        if (fn) fn();
+      });
+      document.body.appendChild(bar);
+    }
+    bar.hidden = false;
+  }
+  function hideSaveFailBar() {
+    saveFailRetry = null;
+    const bar = document.getElementById('saveFailBar');
+    if (bar) bar.hidden = true;
+  }
+
+  // Paste into a body editor as plain text: line breaks kept as <br>,
+  // outside formatting dropped. (A rich paste from another app brings
+  // <p>/<div> lines that would otherwise run together into one line.)
+  function insertPlainTextAtCaret(text) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const frag = document.createDocumentFragment();
+    const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
+    let last = null;
+    lines.forEach((line, i) => {
+      if (i > 0) { last = document.createElement('br'); frag.appendChild(last); }
+      if (line) { last = document.createTextNode(line); frag.appendChild(last); }
+    });
+    if (!last) return;
+    range.insertNode(frag);
+    range.setStartAfter(last);
+    range.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(range);
   }
 
   // Pages through every result in a database query — used by the inbox
@@ -7093,8 +7309,8 @@
     const icon = pageIconPayload(dbIcon) || (entityType ? { type: 'emoji', emoji: ENTITY_FALLBACK_GLYPH[entityType] } : null);
     const body = { parent: { database_id: databaseId }, properties };
     if (icon) body.icon = icon;
-    if (children && children.length) body.children = children;
-    const page = await notionRequest('/v1/pages', { method: 'POST', body });
+    // Long-paste fix: >100 blocks go in batches; long lines are chunked.
+    const page = await createPageWithBody(body, children);
     if (normalizeDbId(databaseId) === normalizeDbId(CONFIG.DB.PROJECTS)) invalidateProjectPickerCache();
     return page;
   }
@@ -8073,9 +8289,7 @@
       // As Capture: a shortcut taken out of the text leaves no doubled
       // spaces or a space before punctuation.
       const line = raw.replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+([.,;:!?])/g, '$1').replace(/[ \t]+$/, '');
-      const parts = [];
-      for (let i = 0; i < line.length; i += 2000) parts.push({ type: 'text', text: { content: line.slice(i, i + 2000) } });
-      return { object: 'block', type: 'paragraph', paragraph: { rich_text: parts } };
+      return paragraphBlockFromRuns(line ? [{ type: 'text', text: { content: line } }] : []);
     });
   }
 
@@ -8382,7 +8596,10 @@
       else label = 'Add to Inbox';
       saveBtn.innerHTML = `${pl.filed && !state.saving ? FILE_SVG : ''}<span>${escapeHtml(label)}</span>`;
       errEl.hidden = !state.saveError;
-      errEl.textContent = state.saveError || '';
+      if (state.saveError === 'retry') {
+        errEl.innerHTML = `Couldn't save. Your text is still here · <button type="button" class="qc-retry" data-qc-retry>Retry</button>`;
+        errEl.scrollIntoView({ block: 'nearest' });
+      } else errEl.textContent = state.saveError || '';
     }
     function paintAll() { paintSeg(); paintType(); paintDomain(); paintList(); paintRevisit(); paintPriority(); paintPeople(); paintNoteRels(); paintFoot(); }
 
@@ -8564,8 +8781,14 @@
         const blocks = quickCreateBodyBlocks(bodyEl.value);
         if (blocks.length) {
           const children = [{ object: 'block', type: 'divider', divider: {} }, ...blocks];
-          const res = await notionRequest(`/v1/blocks/${target.id}/children`, { method: 'PATCH', body: { children } });
-          snap.blockIds = (res.results || []).slice(-children.length).map((b) => b.id);
+          try {
+            const created = await appendBlocksInBatches(target.id, children);
+            snap.blockIds = created.map((b) => b.id);
+          } catch (err) {
+            // Whatever did land is taken back off by the rollback below.
+            snap.blockIds = (err.created || []).map((b) => b.id);
+            throw err;
+          }
         }
         const addRel = async (prop, id) => {
           const before = await readRelationIds(target.id, db, prop);
@@ -8648,7 +8871,9 @@
       } catch (err) {
         console.error('Quick-create save failed', err);
         state.saving = false;
-        state.saveError = `${err.message || 'Could not save.'} Nothing was saved.`;
+        // The panel stays open with everything still in it.
+        state.saveError = 'retry';
+        state.retryFull = !!openFull;
         paintFoot();
         return;
       }
@@ -8801,6 +9026,7 @@
       e.stopPropagation();
       const t = e.target;
       if (t.closest('[data-qc-cancel]')) { close(); return; }
+      if (t.closest('[data-qc-retry]')) { save(!!state.retryFull); return; }
       if (t.closest('[data-qc-save]')) { save(false); return; }
       if (t.closest('[data-qc-full]')) { save(true); return; }
       const rowEl = t.closest('[data-pp-idx]');
@@ -9762,6 +9988,11 @@
       if (node.nodeType !== Node.ELEMENT_NODE) return;
       const tag = node.tagName.toLowerCase();
       if (tag === 'br') { runs.push({ text: '\n', ann, link }); return; }
+      // A browser-made line (<div>/<p>, e.g. from a rich paste or a
+      // phone keyboard) starts on its own line, as it looked on screen.
+      if (/^(div|p|li|h[1-6]|blockquote|pre)$/.test(tag) && runs.length && !runs[runs.length - 1].text.endsWith('\n')) {
+        runs.push({ text: '\n', ann, link });
+      }
       const nextAnn = { ...ann };
       let nextLink = link;
       if (tag === 'b' || tag === 'strong') nextAnn.bold = true;
@@ -9793,22 +10024,42 @@
     return null;
   }
 
+  // Long-paste fix — text that couldn't be saved stays on screen as a
+  // draft until it is: 'replace:<id>' is a line whose new text didn't
+  // save; 'after:<id>' is the unsaved rest of a long paste, shown as its
+  // own editable line right after block <id>.
+  function bodyDraftHtml(mode, id) {
+    const d = pfeState.bodyDrafts && pfeState.bodyDrafts.get(`${mode}:${id}`);
+    return d ? d.html : null;
+  }
+  function renderBodyAfterDraft(id) {
+    const html = bodyDraftHtml('after', id);
+    if (html == null) return '';
+    return `<div class="pfe-block pfe-block--paragraph pfe-block--unsaved" data-pfe-draft-after="${escapeHtml(id)}">
+        <div class="pfe-block-text" contenteditable="true" data-pfe-block-edit="__draft:${escapeHtml(id)}" data-pfe-block-type="paragraph">${html}</div>
+      </div>`;
+  }
   function renderBodyBlock(block) {
+    return renderBodyBlockInner(block) + (block.id ? renderBodyAfterDraft(block.id) : '');
+  }
+
+  function renderBodyBlockInner(block) {
     const type = block.type;
     const id = block.id;
+    const draftHtml = bodyDraftHtml('replace', id);
     if (type === 'to_do') {
       const rich = (block.to_do && block.to_do.rich_text) || [];
       const checked = !!(block.to_do && block.to_do.checked);
       return `<div class="pfe-block pfe-block--to_do" data-pfe-block="${escapeHtml(id)}">
         <span class="pfe-block-todo${checked ? ' checked' : ''}" data-pfe-block-todo="${escapeHtml(id)}" role="checkbox" aria-checked="${checked}">${checked ? '✓' : ''}</span>
-        <div class="pfe-block-text" contenteditable="true" data-pfe-block-edit="${escapeHtml(id)}" data-pfe-block-type="${type}">${richTextToEditableHtml(rich)}</div>
+        <div class="pfe-block-text${draftHtml != null ? ' pfe-block-text--unsaved' : ''}" contenteditable="true" data-pfe-block-edit="${escapeHtml(id)}" data-pfe-block-type="${type}">${draftHtml != null ? draftHtml : richTextToEditableHtml(rich)}</div>
         <button type="button" class="pfe-block-del" data-pfe-block-delete="${escapeHtml(id)}" aria-label="Delete line">×</button>
       </div>`;
     }
     if (PFE_EDITABLE_BLOCK_TYPES.includes(type)) {
       const rich = (block[type] && block[type].rich_text) || [];
       return `<div class="pfe-block pfe-block--${type}" data-pfe-block="${escapeHtml(id)}">
-        <div class="pfe-block-text" contenteditable="true" data-pfe-block-edit="${escapeHtml(id)}" data-pfe-block-type="${type}">${richTextToEditableHtml(rich)}</div>
+        <div class="pfe-block-text${draftHtml != null ? ' pfe-block-text--unsaved' : ''}" contenteditable="true" data-pfe-block-edit="${escapeHtml(id)}" data-pfe-block-type="${type}">${draftHtml != null ? draftHtml : richTextToEditableHtml(rich)}</div>
         <button type="button" class="pfe-block-del" data-pfe-block-delete="${escapeHtml(id)}" aria-label="Delete line">×</button>
       </div>`;
     }
@@ -9840,6 +10091,8 @@
 
   function renderBodyBlocks(blocks) {
     const body = (blocks || []).map(renderBodyBlock).join('');
+    // A page that still holds unsaved text keeps the Retry bar up.
+    if (pageBodyDrafts().length) setTimeout(() => { if (pageBodyDrafts().length) showSaveFailBar(retryBodyDrafts); }, 0);
     return `<div class="pfe-body-blocks">${body}<button type="button" class="pfe-block-add" data-pfe-block-append="true">+ add a line</button></div>`;
   }
 
@@ -9847,21 +10100,160 @@
     return { [blockType]: { rich_text: runs } };
   }
 
-  const applyBodyBlockSave = withPfeBusy(async (blockId, el) => {
+  // --- Saving a body line (long-paste fix) ---------------------------------
+  // A paragraph whose text holds line breaks is saved as one paragraph
+  // block per line: the first line replaces the edited block, the rest are
+  // inserted right after it in batches of up to 100. A line over 2000
+  // characters is split into several rich_text pieces in the same block.
+  // Other block types (heading, to-do, list, quote, callout) keep their
+  // line breaks inside the one block. If any write fails, the text that
+  // didn't save stays on screen (never thrown away) and the Retry bar shows.
+  function pageBodyDrafts() {
     const data = activeBodyProfileData();
-    if (!data) return;
-    const block = findBodyBlock(data, blockId);
-    if (!block) return;
-    const runs = domToRichText(el);
-    try {
-      await notionRequest(`/v1/blocks/${blockId}`, { method: 'PATCH', body: blockRichTextPatchBody(block.type, runs) });
-      block[block.type].rich_text = runs;
-    } catch (err) {
-      console.error('Failed to save block', err);
-      showPfeToast(err.message || 'Could not save that line — try again.');
-      paintActiveProfile();
+    if (!data || !pfeState.bodyDrafts) return [];
+    return Array.from(pfeState.bodyDrafts.values()).filter((d) => d.pageId === data.id);
+  }
+  function setBodyDraft(pageId, mode, anchorId, html) {
+    if (!pfeState.bodyDrafts) pfeState.bodyDrafts = new Map();
+    pfeState.bodyDrafts.set(`${mode}:${anchorId}`, { pageId, mode, anchorId, html });
+  }
+  function clearBodyDraft(mode, anchorId) {
+    if (pfeState.bodyDrafts) pfeState.bodyDrafts.delete(`${mode}:${anchorId}`);
+  }
+  function bodyBlockParentId(data, block) {
+    return block && block.parent && block.parent.type === 'block_id' && block.parent.block_id ? block.parent.block_id : data.id;
+  }
+  function insertBodyBlocksAfter(data, anchorId, newBlocks) {
+    if (!newBlocks.length) return;
+    const lists = [data.blocks];
+    data.blocks.forEach((b) => (b.columns || []).forEach((c) => lists.push(c.blocks)));
+    for (const list of lists) {
+      const i = list.findIndex((b) => b.id === anchorId);
+      if (i >= 0) { list.splice(i + 1, 0, ...newBlocks); return; }
     }
-  });
+    data.blocks.push(...newBlocks);
+  }
+  function linesToEditableHtml(lines) {
+    return lines.map((runs) => richTextToEditableHtml(runs)).join('<br>');
+  }
+  function bodyLineText(runs) {
+    return (runs || []).map((r) => (r.text && r.text.content) || '').join('');
+  }
+  // Puts newly saved lines on screen without repainting the whole body, so
+  // nothing typed in another line is lost.
+  function showSavedBodyBlocksAfter(anchorId, blocks) {
+    if (!blocks.length) return;
+    const anchorEl = framedRoot.querySelector(`[data-pfe-draft-after="${CSS.escape(anchorId)}"]`)
+      || framedRoot.querySelector(`[data-pfe-block="${CSS.escape(anchorId)}"]`);
+    if (anchorEl) anchorEl.insertAdjacentHTML('afterend', blocks.map(renderBodyBlockInner).join(''));
+  }
+  function showBodyAfterDraft(anchorId) {
+    const html = renderBodyAfterDraft(anchorId);
+    const anchorEl = framedRoot.querySelector(`[data-pfe-block="${CSS.escape(anchorId)}"]`);
+    if (html && anchorEl) anchorEl.insertAdjacentHTML('afterend', html);
+  }
+
+  // mode 'replace': runs are the new text of block anchorId.
+  // mode 'after': runs are new lines to insert after block anchorId.
+  async function saveBodyLines(data, mode, anchorId, runs, html) {
+    const anchor = findBodyBlock(data, anchorId);
+    if (!anchor) { clearBodyDraft(mode, anchorId); return; }
+    const parentId = bodyBlockParentId(data, anchor);
+    let lines;
+    if (mode === 'replace' && anchor.type !== 'paragraph') lines = [runs];
+    else {
+      lines = splitRichTextOnLineBreaks(runs);
+      while (lines.length > 1 && !bodyLineText(lines[lines.length - 1]).trim()) lines.pop();
+    }
+    let rest = lines;
+    let afterId = anchorId;
+    if (mode === 'replace') {
+      const first = chunkRichTextForNotion(lines[0]);
+      try {
+        await notionRequest(`/v1/blocks/${anchorId}`, { method: 'PATCH', body: blockRichTextPatchBody(anchor.type, first) });
+      } catch (err) {
+        setBodyDraft(data.id, 'replace', anchorId, html);
+        const el = framedRoot.querySelector(`[data-pfe-block-edit="${CSS.escape(anchorId)}"]`);
+        if (el) el.classList.add('pfe-block-text--unsaved');
+        throw err;
+      }
+      clearBodyDraft('replace', anchorId);
+      anchor[anchor.type].rich_text = first;
+      rest = lines.slice(1);
+      if (rest.length) {
+        const el = framedRoot.querySelector(`[data-pfe-block-edit="${CSS.escape(anchorId)}"]`);
+        if (el) { el.innerHTML = richTextToEditableHtml(first); el.classList.remove('pfe-block-text--unsaved'); }
+      }
+    } else {
+      // The unsaved rest of an earlier paste: take its draft line off
+      // screen; whatever still fails goes back as a new draft below.
+      clearBodyDraft('after', anchorId);
+      const draftEl = framedRoot.querySelector(`[data-pfe-draft-after="${CSS.escape(anchorId)}"]`);
+      if (draftEl) draftEl.remove();
+      if (lines.length === 1 && !bodyLineText(lines[0]).trim()) rest = [];
+    }
+    if (!rest.length) return;
+    try {
+      const created = await appendBlocksInBatches(parentId, rest.map(paragraphBlockFromRuns), { after: afterId });
+      insertBodyBlocksAfter(data, afterId, created);
+      showSavedBodyBlocksAfter(afterId, created);
+    } catch (err) {
+      const created = err.created || [];
+      insertBodyBlocksAfter(data, afterId, created);
+      showSavedBodyBlocksAfter(afterId, created);
+      const lastId = created.length ? created[created.length - 1].id : afterId;
+      setBodyDraft(data.id, 'after', lastId, linesToEditableHtml(rest.slice(created.length)));
+      showBodyAfterDraft(lastId);
+      throw err;
+    }
+  }
+
+  // Body saves run one after another (never dropped while another is in
+  // flight, so a quick tap from one line to the next can't lose text).
+  let bodySaveChain = Promise.resolve();
+  function applyBodyBlockSave(blockId, el) {
+    const data = activeBodyProfileData();
+    if (!data || !el) return bodySaveChain;
+    // Read the text now, as it is when the line is left.
+    const runs = domToRichText(el);
+    const html = el.innerHTML;
+    const isDraft = blockId.startsWith('__draft:');
+    const mode = isDraft ? 'after' : 'replace';
+    const anchorId = isDraft ? blockId.slice('__draft:'.length) : blockId;
+    if (!isDraft && !(pfeState.bodyDrafts && pfeState.bodyDrafts.has(`replace:${anchorId}`))) {
+      // Leaving a line without changing it writes nothing (and so never
+      // reshapes an existing note just by tapping through it).
+      const block = findBodyBlock(data, anchorId);
+      if (!block) return bodySaveChain;
+      const probe = document.createElement('div');
+      probe.innerHTML = richTextToEditableHtml((block[block.type] && block[block.type].rich_text) || []);
+      if (JSON.stringify(domToRichText(probe)) === JSON.stringify(runs)) return bodySaveChain;
+    }
+    bodySaveChain = bodySaveChain.then(async () => {
+      pfeState.busy = true;
+      try {
+        await saveBodyLines(data, mode, anchorId, runs, html);
+        if (!pageBodyDrafts().length) hideSaveFailBar();
+      } catch (err) {
+        console.error('Failed to save block', err);
+        showSaveFailBar(retryBodyDrafts);
+      } finally {
+        pfeState.busy = false;
+      }
+    });
+    return bodySaveChain;
+  }
+
+  // Retry: save every unsaved draft on this page, using what's on screen
+  // (the person may have changed it since).
+  function retryBodyDrafts() {
+    pageBodyDrafts().forEach((d) => {
+      const sel = d.mode === 'after' ? `[data-pfe-block-edit="__draft:${CSS.escape(d.anchorId)}"]` : `[data-pfe-block-edit="${CSS.escape(d.anchorId)}"]`;
+      let el = framedRoot.querySelector(sel);
+      if (!el) { el = document.createElement('div'); el.innerHTML = d.html; }
+      applyBodyBlockSave(d.mode === 'after' ? `__draft:${d.anchorId}` : d.anchorId, el);
+    });
+  }
 
   const applyBodyBlockToggleTodo = withPfeBusy(async (blockId) => {
     const data = activeBodyProfileData();
@@ -10233,13 +10625,15 @@
 
   function composeBlockToNotionPayload(b) {
     if (b.type === 'divider') return { type: 'divider', divider: {} };
-    if (b.type === 'to_do') return { type: 'to_do', to_do: { rich_text: b.richText, checked: !!b.checked } };
-    return { type: b.type, [b.type]: { rich_text: b.richText } };
+    const rich = chunkRichTextForNotion(b.richText);
+    if (b.type === 'to_do') return { type: 'to_do', to_do: { rich_text: rich, checked: !!b.checked } };
+    return { type: b.type, [b.type]: { rich_text: rich } };
   }
   function composeBlockPatchBody(b) {
     if (b.type === 'divider') return { divider: {} };
-    if (b.type === 'to_do') return { to_do: { rich_text: b.richText, checked: !!b.checked } };
-    return { [b.type]: { rich_text: b.richText } };
+    const rich = chunkRichTextForNotion(b.richText);
+    if (b.type === 'to_do') return { to_do: { rich_text: rich, checked: !!b.checked } };
+    return { [b.type]: { rich_text: rich } };
   }
   function composeBlockChanged(prev, b) {
     if (!prev) return true;
@@ -10594,6 +10988,22 @@
     }
     const prevById = new Map(s.lastSaved.blocks.filter((b) => b.id).map((b) => [b.id, b]));
     let afterId = null;
+    // New blocks next to each other (a long paste) go up together, in
+    // batches of up to 100, instead of one request per line.
+    let pending = [];
+    const flushPending = async () => {
+      if (!pending.length) return;
+      const run = pending;
+      pending = [];
+      try {
+        const created = await appendBlocksInBatches(s.id, run.map(composeBlockToNotionPayload), afterId ? { after: afterId } : {});
+        run.forEach((b, i) => { if (created[i]) b.id = created[i].id; });
+      } catch (err) {
+        (err.created || []).forEach((c, i) => { if (run[i]) run[i].id = c.id; });
+        throw err;
+      }
+      afterId = run[run.length - 1].id;
+    };
     for (const b of s.blocks) {
       const prev = b.id ? prevById.get(b.id) : null;
       // Notion has no block-type-change op (§9) — a conversion on an
@@ -10606,19 +11016,16 @@
         await notionRequest(`/v1/blocks/${b.id}`, { method: 'PATCH', body: { archived: true } });
         b.id = null;
       }
-      if (!b.id) {
-        const body = { children: [composeBlockToNotionPayload(b)] };
-        if (afterId) body.after = afterId;
-        // eslint-disable-next-line no-await-in-loop
-        const res = await notionRequest(`/v1/blocks/${s.id}/children`, { method: 'PATCH', body });
-        const created = res.results && res.results[0];
-        if (created) b.id = created.id;
-      } else if (composeBlockChanged(prev, b)) {
+      if (!b.id) { pending.push(b); continue; }
+      // eslint-disable-next-line no-await-in-loop
+      await flushPending();
+      if (composeBlockChanged(prev, b)) {
         // eslint-disable-next-line no-await-in-loop
         await notionRequest(`/v1/blocks/${b.id}`, { method: 'PATCH', body: composeBlockPatchBody(b) });
       }
       afterId = b.id;
     }
+    await flushPending();
     s.lastSaved = composeBlockSnapshot();
   }
 
@@ -10640,10 +11047,13 @@
       if (!s.id) await composeEnsureCreated();
       else await composeReconcile();
       s.saveState = 'saved';
+      hideSaveFailBar();
     } catch (err) {
       console.error('Compose save failed', err);
+      // The text stays in Compose (it lives in composeState, not Notion);
+      // say so and offer Retry rather than a raw Notion error.
       s.saveState = 'unsaved';
-      showPfeToast(err.message || 'Could not save — will retry.');
+      showSaveFailBar(() => { if (currentRoute() === 'compose' && composeState === s) composeSave(); });
     } finally {
       s.saving = false;
       paintComposeSaveState();
@@ -10932,15 +11342,12 @@
   // failing the hand-off. Returns true when it seeded anything.
   const COMPOSE_HANDOFF_KEY = 'renitaos.composeHandoff';
   function composeTextRichText(text) {
-    const out = [];
-    for (let i = 0; i < text.length; i += 2000) {
-      out.push({
-        type: 'text',
-        text: { content: text.slice(i, i + 2000), link: null },
-        annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
-      });
-    }
-    return out;
+    if (!text) return [];
+    return splitTextForNotion(text).map((piece) => ({
+      type: 'text',
+      text: { content: piece, link: null },
+      annotations: { bold: false, italic: false, strikethrough: false, underline: false, code: false, color: 'default' },
+    }));
   }
   async function composeApplyCaptureHandoff(s) {
     let payload = null;
@@ -11089,6 +11496,86 @@
       applyComposeDateInput(e.target.value);
     }
   });
+
+  // Long-paste fix — a paste goes in as plain text. In Compose a paste of
+  // several lines becomes one paragraph per line (the line breaks Enter
+  // would have made); in the Note/Task profile it goes in with its line
+  // breaks and is split into paragraphs when the line is saved.
+  function composePlaceCaretAtOffset(el, offset) {
+    el.focus();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let left = offset;
+    let node = walker.nextNode();
+    while (node) {
+      if (node.textContent.length >= left) {
+        const range = document.createRange();
+        range.setStart(node, left);
+        range.collapse(true);
+        const sel = window.getSelection();
+        sel.removeAllRanges();
+        sel.addRange(range);
+        return;
+      }
+      left -= node.textContent.length;
+      node = walker.nextNode();
+    }
+    cmpPlaceCaretAtEnd(el);
+  }
+  function composePastePlainText(el, text) {
+    const block = composeState.blocks.find((b) => b.lid === el.dataset.cmpBlockEdit);
+    if (!block) return;
+    const lines = text.replace(/\r\n?/g, '\n').split('\n');
+    if (lines.length === 1 || block.type !== 'paragraph') {
+      insertPlainTextAtCaret(text);
+      block.richText = domToRichText(el);
+      composeMarkDirty();
+      return;
+    }
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    // Whatever sat after the caret moves to the end of the last pasted line.
+    const tail = document.createRange();
+    tail.setStart(range.startContainer, range.startOffset);
+    tail.setEnd(el, el.childNodes.length);
+    const tailBox = document.createElement('div');
+    tailBox.appendChild(tail.extractContents());
+    const tailRuns = domToRichText(tailBox);
+    if (lines[0]) insertPlainTextAtCaret(lines[0]);
+    block.richText = domToRichText(el);
+    const fresh = lines.slice(1).map((line) => {
+      const b = composeNewBlock('paragraph');
+      b.richText = composeTextRichText(line);
+      return b;
+    });
+    const last = fresh[fresh.length - 1];
+    const caretAt = lines[lines.length - 1].length;
+    last.richText = [...last.richText, ...tailRuns];
+    const idx = composeState.blocks.indexOf(block);
+    composeState.blocks.splice(idx + 1, 0, ...fresh);
+    composeMarkDirty();
+    repaintComposeCanvas();
+    requestAnimationFrame(() => {
+      const lastEl = document.querySelector(`[data-cmp-block-edit="${last.lid}"]`);
+      if (lastEl) composePlaceCaretAtOffset(lastEl, caretAt);
+    });
+  }
+  framedRoot.addEventListener('paste', (e) => {
+    const target = e.target && e.target.nodeType === Node.ELEMENT_NODE ? e.target : e.target && e.target.parentElement;
+    if (!target || !target.closest) return;
+    const pfeEl = target.closest('[data-pfe-block-edit]');
+    const cmpEl = target.closest('[data-cmp-block-edit]');
+    if (!pfeEl && !cmpEl) return;
+    const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+    if (!text) return; // nothing as text (an image, say): the browser's own paste
+    e.preventDefault();
+    if (cmpEl) composePastePlainText(cmpEl, text);
+    else insertPlainTextAtCaret(text);
+  });
+  // The Retry bar belongs to the screen it was shown on; a profile with
+  // unsaved text shows it again when it's opened.
+  window.addEventListener('hashchange', () => hideSaveFailBar());
 
   framedRoot.addEventListener('keydown', (e) => {
     if (!e.target.matches('[data-cmp-block-edit]')) return;
@@ -16127,10 +16614,7 @@
   // reflection answer easily exceeds Notion's 2000-char rich_text cap).
   function wrRtVal(text) {
     if (!text) return { rich_text: [] };
-    const MAX = 2000;
-    const parts = [];
-    for (let i = 0; i < text.length; i += MAX) parts.push({ text: { content: text.slice(i, i + MAX) } });
-    return { rich_text: parts };
+    return { rich_text: splitTextForNotion(text).map((piece) => ({ text: { content: piece } })) };
   }
   function wrRtReadFromProp(prop) {
     // Read-shaped values (from Notion) carry plain_text; write-shaped values
@@ -16222,7 +16706,7 @@
         // eslint-disable-next-line no-await-in-loop
         await notionRequest(`/v1/blocks/${block.id}`, { method: 'PATCH', body: { archived: true } });
       }
-      if (children.length) await notionRequest(`/v1/blocks/${noteId}/children`, { method: 'PATCH', body: { children } });
+      if (children.length) await appendBlocksInBatches(noteId, children);
     } else {
       props[schema.notesTitleProp] = { title: [{ type: 'text', text: { content: wrReflectionTitle(weekEndingIso) } }] };
       const collectionsRelProp = await relationPropertyNameSafe(CONFIG.DB.NOTES, CONFIG.DB.COLLECTIONS);
@@ -16230,7 +16714,7 @@
         const coll = await wrFindCollectionByName('Weekly Review');
         if (coll) props[collectionsRelProp] = { relation: [{ id: coll.id }] };
       }
-      const created = await notionRequest('/v1/pages', { method: 'POST', body: { parent: { database_id: CONFIG.DB.NOTES }, properties: props, children } });
+      const created = await createPageWithBody({ parent: { database_id: CONFIG.DB.NOTES }, properties: props }, children);
       noteId = created.id;
     }
     // Link back on the Weekly Reviews record — the canonical key the next
@@ -21703,7 +22187,7 @@
       await notionRequest(`/v1/blocks/${block.id}`, { method: 'PATCH', body: { archived: true } });
     }
     const children = ovReflectBlocks(text);
-    if (children.length) await notionRequest(`/v1/blocks/${pageId}/children`, { method: 'PATCH', body: { children } });
+    if (children.length) await appendBlocksInBatches(pageId, children);
   }
   async function ovUpsertReflection(title, period, text) {
     const existing = await ovFindReflection(title);
@@ -21731,7 +22215,7 @@
     if (domainProp && domainProp.type === 'relation' && rcbs) props[domainProp.name] = { relation: [{ id: rcbs.pageId }] };
     else if (domainProp && domainProp.type === 'select') props[domainProp.name] = { select: { name: 'RCBS' } };
     if (collRelProp && coll) props[collRelProp] = { relation: [{ id: coll.id }] };
-    const created = await notionRequest('/v1/pages', { method: 'POST', body: { parent: { database_id: CONFIG.DB.NOTES }, properties: props, children: ovReflectBlocks(text) } });
+    const created = await createPageWithBody({ parent: { database_id: CONFIG.DB.NOTES }, properties: props }, ovReflectBlocks(text));
     return { id: created.id, created: true, noCollection: !(collRelProp && coll) };
   }
   function ovReflectEntry(title) {
