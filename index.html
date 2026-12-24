@@ -1033,8 +1033,6 @@
   .pf-pill--ghost[data-pfe-action] { cursor: pointer; }
   .pf-pill--ghost[data-pfe-action]:hover { border-color: var(--muted-text); color: var(--text); }
   .pf-pill-caret { opacity: .5; font-size: 9px; margin-left: 2px; }
-  .pf-pill-prefix { opacity: .62; font-weight: 500; }
-  .pf-pill-text { display: inline; }
   /* Revisit R1 — rail row + preset popover */
   .rv-value { display: inline-flex; align-items: center; gap: 6px; }
   .rv-clear { border: none; background: none; color: var(--muted-text); font-size: 15px; line-height: 1; padding: 0 2px; cursor: pointer; }
@@ -3215,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-24-themes-t3';
+  const BUILD_STAMP = '2026-12-24-themes-t3-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -9455,7 +9453,7 @@
   // out of the caret entirely (not just inert) — Task's Domain pill, whose
   // value is read-only always (a rollup through its project, never
   // directly editable), is the one deliberate use of this.
-  function renderRelPill({ label, prefix, icon, navId, navRoute, styleAttr, caret = true, editKey }) {
+  function renderRelPill({ label, title, icon, navId, navRoute, styleAttr, caret = true, editKey }) {
     const styleAttrHtml = styleAttr ? ` style="${styleAttr}"` : '';
     if (!navId || !navRoute) {
       // No drill-through route (Resources, this slice) — the whole pill
@@ -9466,8 +9464,8 @@
     const caretHtml = caret
       ? `<span class="pf-pill-caret"${editKey ? ` data-pfe-action="${escapeHtml(editKey)}"` : ''} aria-hidden="true">⌄</span>`
       : '';
-    const prefixHtml = prefix ? `<span class="pf-pill-prefix">${escapeHtml(prefix)} ›</span> ` : '';
-    return `<span class="pf-pill pf-pill--rel"${styleAttrHtml}><span class="pf-pill-label" data-pf-nav="${navRoute}/${escapeHtml(navId)}">${icon || ''}${prefix ? `<span class="pf-pill-text">${prefixHtml}${escapeHtml(label)}</span>` : escapeHtml(label)}</span>${caretHtml}</span>`;
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+    return `<span class="pf-pill pf-pill--rel"${styleAttrHtml}${titleAttr}><span class="pf-pill-label" data-pf-nav="${navRoute}/${escapeHtml(navId)}">${icon || ''}${escapeHtml(label)}</span>${caretHtml}</span>`;
   }
 
   // `editKey`, when given, makes the whole pill the tap target that opens
@@ -9683,9 +9681,9 @@
       entity: 'note', field: 'tags', label: 'Tag',
       members: n.tags, targetDbId: CONFIG.DB.TAGS, single: false, allowCreate: true,
     }) : '';
-    // Themes T3 — a nested tag reads "{parent} › {tag}"; the label opens the
-    // tag, the caret still edits the note's tags.
-    const tagsHtml = renderMultiRel(n.tags, (t) => renderRelPill({ label: t.name, prefix: t.parent ? t.parent.name : null, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' }), 'Tag', 'note:tags');
+    // Themes T3 (Nita, Dec 24) — pills stay tag-only; a nested tag's theme
+    // (its direct parent) shows as the hover tooltip on desktop.
+    const tagsHtml = renderMultiRel(n.tags, (t) => renderRelPill({ label: t.name, title: t.parent ? `Theme: ${t.parent.name}` : null, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' }), 'Tag', 'note:tags');
 
     const collectionsPop = pfeOpenFor('note', 'collections') ? renderPfeRelationPopover({
       entity: 'note', field: 'collections', label: 'Collection',
@@ -12246,6 +12244,15 @@
   // touched (Rule 1).
   function renderRelationProperties(d) {
     if (!d || relationProfileState.entityKey !== 'tag' || !d.parentProp) return '';
+    // Two levels (Nita, Dec 24): a tag with sub-tags is a group and can't
+    // take a theme — a read-only row instead of the picker.
+    if (d.subTags && d.subTags.length) {
+      const n = d.subTags.length;
+      return `<section class="dmn-prop-sec dmn-prop-sec--properties">
+      <h3>Properties</h3>
+      ${renderPropRow('Theme', renderValuePill(`Group · ${n} tag${n === 1 ? '' : 's'}`))}
+    </section>`;
+    }
     const parent = d.ancestors && d.ancestors[0];
     const html = parent
       ? renderRelPill({ label: parent.name, navId: parent.id, navRoute: 'tag', editKey: 'tag:theme' })
@@ -12253,23 +12260,37 @@
     const pop = pfeOpenFor('tag', 'theme') ? renderPfeRelationPopover({
       entity: 'tag', field: 'theme', label: 'Theme',
       members: parent ? [{ id: parent.id, name: parent.name }] : [], targetDbId: CONFIG.DB.TAGS, single: true, allowCreate: false,
-      hiddenIds: [d.id, ...(d.descendantIds || [])], pool: tagThemePickerPool(),
+      hiddenIds: [d.id, ...(d.descendantIds || [])], pool: tagTopLevelPool(),
     }) : '';
     return `<section class="dmn-prop-sec dmn-prop-sec--properties">
       <h3>Properties</h3>
       ${renderPropRow('Theme', html, pop)}
     </section>`;
   }
-  // Picker order: tags that already head a group (have sub-tags) first, then
-  // the rest, each alphabetical. Built from the shared Tags lookup pool plus
-  // the Overview tag tree when it is loaded.
-  function tagThemePickerPool() {
-    const pool = pfeLookupPool(CONFIG.DB.TAGS);
-    if (!pool) return null;
-    const tree = currentTagTree;
-    const heads = new Set();
-    if (tree && tree.directChildren) tree.directChildren.forEach((kids, pid) => heads.add(normalizeDbId(pid)));
-    return pool.slice().sort((a, b) => (heads.has(normalizeDbId(b.id)) - heads.has(normalizeDbId(a.id))) || a.name.localeCompare(b.name));
+  // The Theme picker offers top-level tags only — tags with no parent
+  // (Nita, Dec 24: two levels, groups → tags). One Tags query, read live
+  // from the parent relation, cached until a theme changes here.
+  let tagTopLevelCache = null;
+  function tagTopLevelPool() { return tagTopLevelCache && tagTopLevelCache.entries; }
+  function ensureTagTopLevelPool() {
+    if (tagTopLevelCache) return tagTopLevelCache.loading;
+    const c = { entries: null, loading: null };
+    tagTopLevelCache = c;
+    c.loading = (async () => {
+      const [info, titleProp] = await Promise.all([tagsParentRelationProp(), titlePropertyName(CONFIG.DB.TAGS)]);
+      const pages = await queryAllPages(CONFIG.DB.TAGS);
+      const known = new Set(pages.map((pg) => normalizeDbId(pg.id)));
+      c.entries = pages
+        .filter((pg) => {
+          const rel = info.name ? ((pg.properties[info.name] || {}).relation || []) : [];
+          // A missing parent is no parent (Rule 5).
+          return !rel.some((r) => known.has(normalizeDbId(r.id)));
+        })
+        .map((pg) => ({ id: pg.id, name: plainTitle(pg, titleProp) }))
+        .filter((e) => e.name)
+        .sort((a, b) => a.name.localeCompare(b.name));
+    })().catch((err) => { tagTopLevelCache = null; throw err; });
+    return c.loading;
   }
 
   function renderRelationLog(d) {
@@ -13261,6 +13282,10 @@
     pfeState.popover = { entity, field };
     pfeState.query = '';
     paintActiveProfile();
+    if (entity === 'tag' && field === 'theme') {
+      if (!tagTopLevelPool()) ensureTagTopLevelPool().then(() => { if (pfeOpenFor(entity, field)) paintActiveProfile(); }).catch(() => {});
+      return;
+    }
     const targetDbId = PFE_RELATION_TARGET_DB[`${entity}:${field}`];
     if (targetDbId && !pfeLookupPool(targetDbId)) {
       ensurePfeLookupLoaded(targetDbId).then(() => { if (pfeOpenFor(entity, field)) paintActiveProfile(); });
@@ -13341,18 +13366,19 @@
     }
     if (entity === 'tag' && field === 'theme') {
       const s = relationProfileState;
-      if (s.entityKey !== 'tag' || !s.data || !s.data.parentProp) return null;
+      if (s.entityKey !== 'tag' || !s.data || !s.data.parentProp || (s.data.subTags && s.data.subTags.length)) return null;
       const d = s.data;
       const parent = d.ancestors && d.ancestors[0];
       return {
         pageId: d.id, hostDbId: CONFIG.DB.TAGS, dbId: CONFIG.DB.TAGS, single: true, label: 'Theme', allowCreate: false, propName: d.parentProp,
         currentIds: parent ? [parent.id] : [],
         hiddenIds: [d.id, ...(d.descendantIds || [])],
-        pool: tagThemePickerPool,
+        pool: tagTopLevelPool,
         apply: async () => {
           // The parent moved: everything that looked it up rebuilds — the
-          // tag cache now, Overview's index on its next visit.
+          // tag caches now, Overview's index on its next visit.
           clearTagNodeCache();
+          tagTopLevelCache = null;
           findIndexPromise = null;
           const id = d.id;
           const ancestors = await tagAncestors(id).catch(() => []);
