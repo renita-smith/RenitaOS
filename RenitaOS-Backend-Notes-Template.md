@@ -89,6 +89,16 @@ Capture matches the typed value against an existing record's title. Note the exa
 - **Tags**: exact match → link. No exact match → suggest a near-match ("Did you mean #prayer?") to prevent duplicate/typo tags. Create a new tag only on **explicit confirm**.
 - **Projects**: same as Tags — near-match suggestion first, then create only on **explicit confirm**.
 - **Domains**: never created — must match one of the six existing codes.
+
+### 3a. Tags — parent and sub-items (Dec 2026)
+
+Tags has Notion **sub-items** on: two relations from Tags to itself, **Parent item** and **Sub-item**. The app groups notes by a tag's parent (Conventions Addendum 21).
+
+- **How the app finds it:** a property of type **relation**, targeting the Tags DB, whose name contains **"parent"** (`tagsParentRelationProp`). The type check matters because a rollup on Tags is also named with "Parent". If **more than one** relation matches, or none, grouping is off (the debug line says why) and every tag counts on its own.
+- **Never read Sub-item.** Inline relations stop at 25 entries, so children are built by inverting every Tags page's parent (`buildTagTree`) from the pages Find's index already fetches.
+- **Grouping:** a tag groups under its **direct** parent. A missing or trashed parent counts as no parent; a loop makes each tag its own group; a parent whose children have children is an umbrella and never a group.
+- **Never written to notes.** The app never adds a parent tag to a note because its child is there. Moving a tag to another parent in Notion moves all its notes with no note edits.
+- **Not used by the app:** the Notes **Theme** rollup, the Tags **Parent Tag** and nested-count rollups, and the **Stands alone** checkbox (kept for a future "Needs a theme" list). They are for reading in Notion.
 ---
 
 ## 4. Domains → catch-all projects
@@ -247,6 +257,24 @@ DB: `Weekly Reviews` (`38910b0375a880eda787e004bca8675d`). Every field below is 
 **New collection:** a **`Weekly Review`** record in the Collections DB, which every auto-created reflection Note links to (`Collection = Weekly Review`). The app looks this collection up by exact title match and does **not** auto-create it if missing (consistent with the "confirm before create" rule elsewhere in this doc) — create it once by hand in Notion.
 
 **Reflection notes are auto-created here:** every Weekly Review Save upserts a Note titled `Weekly Review Reflection — week ending {Mon D, YYYY}` (Type = Reflection, Domain = RCBS, Status = Active) in the Notes DB — see the build brief §13 for the full body/upsert spec.
+
+---
+
+## 12b. Overview reflections (Dec 2026)
+
+Overview's closing reflection (Conventions Addendum 20) upserts one Note per period.
+
+| Field | Value |
+|---|---|
+| Title | `Overview Reflection — {period}`: `Q4 2026` · `December 2026` · `Week of Dec 13, 2026` (the week's Sunday) · `2026` |
+| Type | Reflection |
+| Domain | RCBS |
+| Collection | **Overview Reflections** (Collections DB, looked up by exact title; never auto-created. If it's missing the note still saves and the toast says so) |
+| Date | the period's last day |
+| Status | Active |
+
+- **Upsert key = the exact title.** Re-saving the same period replaces the body; Undo archives a new note or restores the old body.
+- **Left out of Overview's counts:** these notes, the Weekly Review reflection notes (§12a), the Overview Reflections and Weekly Review collections and projects, and notes linked to them. Tasks in a Weekly Review project still count as tasks done.
 
 ---
 
