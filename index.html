@@ -3213,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-24-capture-long-paste';
+  const BUILD_STAMP = '2026-12-24-ov-lede-limited-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -21047,9 +21047,9 @@
   // Volume vs compare → fuller / quieter (±15%); reflective share
   // (Reflection / Prayer / Teaching) up ≥ 5 points → "more reflective";
   // tasks done up ≥ 15% → "busy".
-  function ovReflectiveShare(agg) {
+  function ovReflectiveShare(agg, types = OV_REFLECTIVE_TYPES) {
     if (!agg.notes.length) return 0;
-    const hits = agg.notes.filter((n) => (n.types || []).some((t) => OV_REFLECTIVE_TYPES.includes(ovTypeName(t).toLowerCase()))).length;
+    const hits = agg.notes.filter((n) => (n.types || []).some((t) => types.includes(ovTypeName(t).toLowerCase()))).length;
     return hits / agg.notes.length;
   }
   // Tone words (Nita, O2 rev 3): notes set the volume word, "fuller" /
@@ -21082,11 +21082,29 @@
   // e.g. "Q4 2026 so far — a fuller, more reflective quarter." No tag
   // names: those belong to the chapter cards. With Compare Off there's
   // nothing to be fuller or quieter than, so it states the volume instead.
-  function ovBuildLede(range, tone, cur, lk) {
+  // Limited data: "a reflective year, led by Theology" — "reflective" when
+  // at least half the notes are Reflection, Prayer, Teaching or Study; "led by" names the
+  // period's top theme (most notes), plain name, no #.
+  const OV_SOLO_REFLECTIVE_SHARE = 0.5;
+  // Nita, Dec 24: Study counts as reflective for this lede.
+  const OV_SOLO_REFLECTIVE_TYPES = [...OV_REFLECTIVE_TYPES, 'study'];
+  function ovSoloLede(title, noun, tone, themesTop) {
+    const lead = (themesTop || []).find((t) => t.count > 0 && !t.general);
+    const refl = tone.reflNow >= OV_SOLO_REFLECTIVE_SHARE;
+    if (!lead && !refl) return null;
+    const name = lead ? (lead.name || '').replace(/^#/, '') : '';
+    if (!name) return `${title} — a reflective ${noun}.`;
+    return refl ? `${title} — a reflective ${noun}, led by ${name}.` : `${title} — a ${noun} led by ${name}.`;
+  }
+  function ovBuildLede(range, tone, cur, lk, themesTop) {
     const noun = OV_KIND_NOUN[range.kind];
     const focus = lk && lk.focus;
     // Focus: the lede is about the group's notes alone.
     const title = `${focus ? `${focus.name}, ` : ''}${range.label}${range.isCurrent ? ' so far' : ''}`;
+    if (tone.thin && cur.notes.length) {
+      const solo = ovSoloLede(title, noun, tone, themesTop);
+      if (solo) return { text: solo };
+    }
     if (tone.words.length) {
       const w = tone.words;
       const contrast = (w[0] === 'quieter' && w[1] === 'busy') || (w[0] === 'fuller' && w[1] === 'lighter');
@@ -21128,9 +21146,16 @@
     if (gid && cur.total.themes.get(gid)) themesTop.push({ id: gid, count: cur.total.themes.get(gid), name: ovTagName(lk, gid), label: lk.label(gid), general: true });
     const ctx = { kind, cur, cmp, index, lk, themes: themesTop, thin: ovThinCompare(cur, cmp) };
     const noticed = ovRunNoticers(ctx);
-    // Focus + limited-data comparison: no fuller/quieter claim, just the count.
-    const tone = (lk.focus && ctx.thin) ? { words: [], volume: null } : ovTone(cur, cmp);
-    const lede = ovBuildLede(range, tone, cur, lk);
+    // Limited-data comparison (Nita, Dec 24 — main view and Focus): no
+    // fuller/quieter/busy/lighter; the lede describes the period on its own.
+    const tone = ctx.thin ? { words: [], volume: null, thin: true, reflNow: ovReflectiveShare(cur, OV_SOLO_REFLECTIVE_TYPES) } : ovTone(cur, cmp);
+    // "led by" (Nita, Dec 24): the period's strongest finding — with a
+    // limited comparison that is the Grew card's "{tag} led the {period}"
+    // headline, so lede and card agree; else the theme with the most notes.
+    const grewH = tone.thin && noticed.headlines ? noticed.headlines.Grew : null;
+    const topF = grewH && grewH.subject && grewH.subject.kind === 'tag' && ovTagName(lk, grewH.subject.id) ? grewH : null;
+    const leadName = topF ? ovTagName(lk, topF.subject.id) : null;
+    const lede = ovBuildLede(range, tone, cur, lk, leadName ? [{ name: leadName, count: 1 }] : themesTop);
     const seasons = kind === 'year' ? ovSeasons(index, Number(period.start.slice(0, 4)), today, lk) : null;
     const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, seasons, focus: lk.focus || null, split: lk.split || null, thresholds: ovThresholds(kind) };
     memo.set(key, result);
