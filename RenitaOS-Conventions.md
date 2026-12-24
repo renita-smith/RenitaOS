@@ -479,7 +479,7 @@ Silent, read-only, via the same `GET {PROXY}/calendar/events` Today's right rail
 
 ## Rail set — supersedes every earlier list
 
-**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4. *Amended Dec 2026 (Addendum 19):* **Capture** is appended to both — desktop rail Home · Today · Inbox · Find · Weekly Review · Capture; mobile bar Home · Today · Inbox · Find · Capture.
+**Home · Today · Inbox (N) · Find · Weekly Review.** Every earlier "… Explore · Search …" rail set in this document (Addendum 2, Addendum 3, Addendum 4) is superseded — Explore and Search no longer exist as separate rail entries or routes. `#/find` is the route; `#/explore` and `#/search` alias straight through to it (old links, muscle memory). Find carries **no count** (it's not a queue). Mobile bottom bar drops from five items to four (Home · Today · Inbox · Find); Weekly Review stays desktop-rail-only per Addendum 4. *Amended Dec 2026 (Addendum 19):* **Capture** is appended to both — desktop rail Home · Today · Inbox · Find · Weekly Review · Capture; mobile bar Home · Today · Inbox · Find · Capture. *Amended Dec 2026 (Addendum 20):* **Overview** joins the desktop rail just before Weekly Review — Home · Today · Inbox · Find · Overview · Weekly Review · Capture. Like Weekly Review it is desktop-rail-only; on mobile it is reached from the Overview link in Home's and Weekly Review's title rows.
 
 ## Layout — single-column, same trade as Weekly Review
 
@@ -629,7 +629,7 @@ Debounced (~1.5s idle) + save-on-blur + save-on-route-away, diffed against a `la
 *Written from the code on `main` during the Oct 3 2026 reconciliation. **Live-verified Nov 12 2026** — Nita confirmed the drift flags match reality. **Visual refresh Nov 2026** (see "Visual refresh" below) — computation unchanged except the catch-all exclusion.*
 
 ## Role — noticing, not seeking
-Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026). The **Pinned strip** (Addendum 18) is navigation only and doesn't change this rule.
+Home is the **evaluative** surface: *what needs attention, what shifted*. It is the counterpart to Find's descriptive Insights (Addendum 5, "The Home boundary") and to Today's seeking/planning board. **Read-only** — Home writes nothing, **with one named exception: the Revisit act** (Delete · Push · File, each with Undo — Addendum 17, approved Dec 19 2026). The **Pinned strip** (Addendum 18) is navigation only and doesn't change this rule. *Dec 2026:* **Overview** (Addendum 20) is the look-back counterpart: it tells what a calendar period was about and doesn't flag what needs attention, so Home's role is unchanged.
 
 ## Frame
 Shared chrome (rail + wordmark + Capture), **no `.shell` grid**, rail-less single column per Addendum 6 — same trade as Find and Weekly Review. Header: long date (ID-line position) · serif **HOME** title · Pulse line; header actions = **New** (Compose) + **Capture**. Every row reuses the shipped dense row (`.pf-row`); the only Home-specific piece is the right-zone reason/evidence text.
@@ -989,3 +989,113 @@ The app-side twin of Capture's grammar, in one shared module (`window.RenitaGram
 - **Amber rows** under the field: "Did you mean #Youth?" (Use · New instead) first, else "No tag called “X”." with **Create #X**; `%` offers the six codes. Create only marks the chip **new**: the Tag / Person is created on **Save** (`pfeCreateAndLink`), a new project through the picker's create (Not Started, the picked Domain; the Domain chips stay, "for the new project"). Cancelling creates nothing. Undoing the note does **not** archive a record created on its Save.
 - **Unresolved** amber tokens are saved as plain text; nothing unconfirmed is created. Doubled spaces and spaces before punctuation left by removed tokens are collapsed, as Capture does.
 - The type and relation fields keep working by hand: every shortcut has a button or list beside it.
+
+---
+
+# Addendum 20 — Overview (Dec 2026)
+
+*From the Overview Build Brief (Dec 20 2026; its text lives only in the build thread, not in the repo). Built one slice per PR, each merged and checked live before the next: **O1** (#149), **O2** (#150), **O3** (#151), live-data revision (#152), **O4** reflection + polish 1–13 (#153), tuning 14–21 (#154), polish 19–24 (#159), limited-data lede (#160), "reflective" includes Study (#161). **Written from the code on `main` at `c65ad19`** (stamp `2026-12-24-ov-reflective-study`). Where this addendum and the brief disagree, this addendum wins. Tag grouping (themes) is in Addendum 21.*
+
+## Role — the story of a period
+Overview tells *what a stretch of time was about*: a lede sentence, a theme river, pins on the river, and up to six chapter cards. **Rules only, no AI.** It reads Find's cached index (`getFindIndex`), local dates only. It writes nothing except the closing reflection note (below).
+- **Boundary with Home:** Home asks *what needs attention lately* (rolling 14 days, Addendum 8). Overview asks *what a calendar period was about*, looking back. Neither borrows the other's flags.
+- **Rail:** desktop rail, just before Weekly Review (Weekly Review stays last). On mobile it is reached from the **Overview** link in Home's and Weekly Review's title rows.
+
+## Periods
+- **Week · Month · Quarter · Year** — calendar periods; weeks run Sun–Sat. Week shows seven stacked day bars instead of a river.
+- The current period reads "**so far**". Its comparison is clipped to the same number of days, and the axis ends today.
+
+## Compare
+- Modes: **Previous · Same period last year · Pick… · Off**.
+- **Limited data:** when the comparison holds **fewer than 10%** of the shown period's notes (`ovThinCompare`), Overview stops comparing:
+  - The lede drops fuller / quieter / busy / lighter and uses the solo form (see Lede).
+  - **Grew** falls back to the top theme, **Faded** is hidden, and the totals say "limited data".
+  - The same rule applies inside Focus.
+
+## Thresholds
+Every count floor is written for a **Quarter** and scaled by period: week ×0.25, month ×0.5, quarter ×1, year ×2, rounded, **minimum 2** (`ovScaled`).
+
+## Lede
+- **Tone vs the comparison:** "fuller" / "quieter" needs a **≥15% change AND ≥3 notes**; "busy" / "lighter" needs **≥15% AND ≥2 tasks**; otherwise "steady".
+- **"Reflective"** = notes typed **Reflection, Prayer, Teaching or Study** (`OV_REFLECTIVE_TYPES`). "More reflective" fires when the reflective share is up **≥5 points**.
+- **Solo lede** (limited data, Off, or nothing to compare): "{period} — a [reflective] {noun}[,] led by {X}". "Reflective" here means **≥50%** reflective types. X = the Grew headline tag ("{tag} led the {period}"), else the top theme.
+- **No "#" in lede sentences.** Chips and legends keep it.
+
+## Colors — year-anchored
+- Palette `#7C8A55 #C9A86A #8FA3A3 #B98A78 #9C8BA8`. Everything else `#D6D0BD`, untagged `#ECE7DA`, "(general)" `#A39A7C`.
+- **Each calendar year's top-5 themes own the palette** in every view of that year. A week uses the year it starts in.
+- **Carry-over:** a theme in the top 5 of consecutive years keeps its color; newcomers take the freed colors.
+- **Other tags get a preferred spare color** (a hash of the tag id), so they look the same each visit. On an on-screen clash, they take the next free color, resolved in the year's rank order (never view order).
+
+## The river
+- Each note is drawn **once**, in its highest-ranked shown theme, else in "everything else". **Untagged** notes get their own band, chip and list.
+- **Smoothing is for drawing only:** a rolling average (Month 7 days · Quarter 3 weeks · Year 5 weeks), B-spline curves and a wiggle baseline. Popovers, labels, totals and every card keep the raw counts.
+- Scaled to the shown period. The comparison is an outline (top and bottom edges only) over the bands at low opacity, clipped with a fade; its label ("Q3 ↑") is clamped inside the frame.
+- Month week labels skip partial weeks shorter than 3 days. Band labels pick their ink by luminance (< 0.25 → cream, else olive) with a halo; long theme names are shortened (`ovShortTagName`) but keep enough words to tell themes apart, else the label is left off.
+- **River popover:** "{tag} · {n} notes around {date} ({window})", with "{exact} this week/day" underneath. The window widens if empty.
+- **Chip tap:** highlights the band and opens "{tag} · {n} notes this {period} · See notes", plus Focus buttons (Addendum 21).
+- **See notes** list: header "{subject} · {period} · {n} notes" with "‹ Back to storyline". The × shows on mobile only. Back, Esc and browser back (pushState) restore the scroll position.
+
+## Pins and the quiet stretch
+- At most **Month 3 · Quarter 5 · Year 6** pins (Week has none).
+- Priority: project finished / started → theme first used / collection created → busiest stretch → quiet stretch. Pins stay **≥8% of the width** apart; on desktop a pin whose label can't be placed cleanly is dropped.
+- The **quiet stretch** is a shaded span, labeled once.
+- A pin's name is the prefix-stripped title, else the full title, else "Untitled {kind}".
+
+## Seasons (Year view)
+Each quarter is named by its **most distinctive theme**: the highest (quarter share ÷ year share), **minimum 3 notes**, umbrellas excluded (Addendum 21). A season led by a theme that isn't in the river draws as an outlined block.
+
+## The six cards
+**Began · Grew · Stayed · Faded · Finished · Connected**, each shown only when its noticer fired. 48px left-aligned graphic, a serif caption of ≤8 words and a sans meta line. Headlines are deduped across cards.
+
+| Card | Floor (Quarter values, scaled) |
+|---|---|
+| **Began** | ≥3 notes, and the tag's first-ever use falls in the period. Judged by specific tag. |
+| **Grew** | Home's formula r = (c+1)/(p+1), strength c×r. Needs c ≥ max(3, scaled 4) and r ≥ 1.5, for every kind. |
+| **Stayed** | A tag present in ≥75% of sub-periods with r between 0.67 and 1.5 (steady tags rank first). Pinned items count when pinned ≥7 days within the period. Revisits count when ≥3 came back. |
+| **Faded** | Prior ≥6 and current ≤ 0.35 × prior. Hidden on limited data. |
+| **Finished** | Projects completed, tasks done, and collections with ≥4 notes that went quiet 21 days (scaled) before the period's end. Shown as a ✓ list (3 rows, then "+N"). |
+| **Connected** | A tag pair ≥3 together with 0 in the comparison; a person across ≥2 projects; a tag across ≥2 domains (shown as domain chips). |
+
+Revisits show as a return arrow + count.
+
+## App machinery is left out
+Collections and projects named like **Overview Reflection(s)** or **Weekly Review(s)** (`OV_SYSTEM_NAME`, optional handle prefix), notes titled "Overview Reflection —" or "Weekly Review Reflection —", and notes linked to those collections or projects never feed counts, themes, cards or pins. **Tasks** in a Weekly Review project still count as tasks done.
+
+## Closing reflection (O4)
+- Prompt "**What do you make of this {period}?**", a textarea and **Save** (filled olive when there is unsaved text, quiet otherwise). The draft survives repaints.
+- Save writes a Note titled **"Overview Reflection — {Q4 2026 | December 2026 | Week of Dec 13, 2026 | 2026}"** (a week uses its Sunday). Type Reflection, Domain RCBS, Collection **Overview Reflections**, Date = period end, Status Active. Schema: Backend Notes §12b.
+- **Re-save** matches by exact title and replaces the body. **Undo** archives a new note or restores the old body.
+- The box pre-fills from the saved note and shows "Saved {date}".
+
+---
+
+# Addendum 21 — Themes: tags grouped under parent tags (Dec 2026)
+
+*From `RenitaOS-Themes-Build-Brief.md` (rev 2) plus Overview polish 19–24. Built so far: **T1** lookup (#155), **T2** Overview counts by theme (#156), polish 19–24 (#159). **Item 23 replaced the brief's grouping rule:** a tag groups under its **direct** parent, not the topmost. Not built yet: **T3** (rail Theme picker, nested-tag breadcrumb, `Theme › Tag` pills) and **T4** (a theme for new tags). Schema: Backend Notes §3a.*
+
+## The rules
+1. **Look up, never copy.** A note keeps its specific tag; the app looks up the parent. The app never writes a parent tag onto a note, so moving a tag in Notion moves all its notes.
+2. **Group = the tag's direct parent** (`groupOf`). A tag without a parent is its own group, so standalone tags behave as before.
+3. **A parent with children heads its own group,** and notes tagged with the parent itself show as "**{group} (general)**" (muted khaki `#A39A7C`).
+4. **Umbrellas:** a parent whose children have children is never a group, only a "**Focus on {umbrella}**" link. A leaf directly under an umbrella is its own group; the umbrella's own notes fall into everything else.
+5. **One note counts once per group,** even with three tags inside it. A note across two groups counts in both totals but is drawn once.
+6. **A missing parent is no parent.** A loop (A ⇄ B) makes each tag its own group. "Untagged" still means no tags at all.
+
+The tree is rebuilt from every Tags page's parent (`buildTagTree`); it works with a half-nested database, and with no parents set Overview is the previous build.
+
+## Overview
+- **Five groups** on desktop (mobile shows the top 3), plus everything else and untagged.
+- **Began** is judged by specific tag; the other cards work by group. "Led by {tag}" stays the specific tag.
+- **40% rule:** a group holding **over 40%** of the period's notes shows its tags instead of itself, only when the period has **≥10 notes**.
+- **What's inside:** a group's drill-down (and "everything else") opens with one row per nested tag, largest first, then "{group} only". Tapping a row filters the list. Hidden when nothing is nested.
+
+## Focus
+- **Focus** on a chip (a group with tags inside it, everything else, or untagged) opens Overview on just that slice. It lives in the URL (`focus=g:<id>|else|untagged`), with the breadcrumb "All themes › {umbrella} › {name}".
+- A Focus view is **notes only**, split by the group's sub-tags plus "(general)"; untagged splits by Type. The lede states the count, and the limited-data rule applies.
+
+## Tag profile
+The Notes tab shows the tag's own notes **plus all descendants** (`rpTagSubTags`), with filter chips per direct sub-tag plus "general".
+
+## Not in this build
+Home's flags, Weekly Review's tag panel and Find's tag insights keep counting specific tags. The "Needs a theme" list, bulk nesting in the app, and T3/T4 are later (Roadmap).
