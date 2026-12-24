@@ -2,7 +2,7 @@ import {
   DB, NOTES_PROP, TASKS_PROP, NOTE_STATUS_INBOX, TASK_STATUS_INBOX,
   TYPE_SET, DOMAIN_CODES, DOMAINS, DAY_MERGE_TYPE, TYPE_EDGE, TYPE_EDGE_DEFAULT,
 } from './config.js';
-import { queryAllPages, createPage, updatePageProperties, appendBlockChildren, paragraphBlocks, dividerBlock } from './notion.js';
+import { queryAllPages, createPage, updatePageProperties, appendBlockChildren, archiveBlock, paragraphBlocks, dividerBlock } from './notion.js';
 import { todayISO } from './dateParse.js';
 import { titlePropertyName, relationPropertyName, resolveMultiSelectOption } from './schema.js';
 import { LookupCache } from './cache.js';
@@ -329,7 +329,8 @@ function showToast(message, ms = 2200, action = null) {
   state.toast = message;
   state.toastAction = action;
   render();
-  toastTimer = setTimeout(() => { state.toast = ''; state.toastAction = null; render(); }, ms);
+  // ms = null: stays up until the next toast (the "Couldn't save" one).
+  if (ms != null) toastTimer = setTimeout(() => { state.toast = ''; state.toastAction = null; render(); }, ms);
 }
 
 el.toast.addEventListener('click', () => {
@@ -594,7 +595,17 @@ async function saveThought(thought) {
       // B4 (Cycle 3) — a subtle native divider between same-day dream
       // entries (Backend §12), reusing the existing append call rather
       // than a bare line break or a second append path.
-      await appendBlockChildren(page.id, [dividerBlock(), ...paragraphBlocks(thought.body)]);
+      // Long-paste fix: appended in batches; if one fails, take back what
+      // did land so a Retry doesn't add it twice.
+      try {
+        await appendBlockChildren(page.id, [dividerBlock(), ...paragraphBlocks(thought.bodyParagraphs.join('\n'))]);
+      } catch (err) {
+        for (const b of (err.created || [])) {
+          // eslint-disable-next-line no-await-in-loop
+          try { await archiveBlock(b.id); } catch (e2) { console.error('Could not take back a half-saved block', e2); }
+        }
+        throw err;
+      }
       const existingPeople = (page.properties[notesPeopleProp]?.relation || []).map((r) => r.id);
       const existingTags = (page.properties[notesTagsProp]?.relation || []).map((r) => r.id);
       await updatePageProperties(page.id, {
@@ -605,7 +616,7 @@ async function saveThought(thought) {
     }
   }
 
-  await createPage(DB.NOTES, properties, paragraphBlocks(thought.body));
+  await createPage(DB.NOTES, properties, paragraphBlocks(thought.bodyParagraphs.join('\n')));
 }
 
 async function handleSave() {
@@ -617,12 +628,21 @@ async function handleSave() {
   if (!thoughts.length) return;
 
   state.saving = true;
+  clearTimeout(toastTimer);
+  state.toast = '';
+  state.toastAction = null;
   render();
   try {
     for (const thought of thoughts) {
+      // Long-paste fix: on a Retry, a thought that already saved the first
+      // time is skipped, so it isn't saved twice.
+      const key = savedThoughtKey(thought);
+      if (savedThoughtKeys.has(key)) continue;
       // eslint-disable-next-line no-await-in-loop
       await saveThought(thought);
+      savedThoughtKeys.add(key);
     }
+    savedThoughtKeys.clear();
     const newRecent = thoughts.map((t) => ({
       // A bare-relation capture (B1) has no title/body worth showing —
       // "Untitled" would be actively misleading — so name what actually
@@ -644,10 +664,17 @@ async function handleSave() {
     el.textarea.focus();
     showToast('Saved to Inbox — tap to view', 2200, () => { window.location.href = './index.html#/inbox'; });
   } catch (err) {
+    // The text stays in the box (state.text is only cleared on success).
+    console.error('Capture save failed', err);
     state.saving = false;
     render();
-    showToast(err.message || 'Save failed — try again.', 3500);
+    showToast("Couldn't save. Your text is still here · Retry", null, () => { if (!state.saving) handleSave(); });
   }
+}
+
+const savedThoughtKeys = new Set();
+function savedThoughtKey(t) {
+  return JSON.stringify([t.isTask, t.title || '', (t.bodyParagraphs || []).join('\n'), t.noteType || '']);
 }
 
 el.saveBtn.addEventListener('click', handleSave);
