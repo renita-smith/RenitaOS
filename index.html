@@ -3213,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-24-ov-lede-limited';
+  const BUILD_STAMP = '2026-12-24-ov-lede-limited-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -21047,9 +21047,9 @@
   // Volume vs compare → fuller / quieter (±15%); reflective share
   // (Reflection / Prayer / Teaching) up ≥ 5 points → "more reflective";
   // tasks done up ≥ 15% → "busy".
-  function ovReflectiveShare(agg) {
+  function ovReflectiveShare(agg, types = OV_REFLECTIVE_TYPES) {
     if (!agg.notes.length) return 0;
-    const hits = agg.notes.filter((n) => (n.types || []).some((t) => OV_REFLECTIVE_TYPES.includes(ovTypeName(t).toLowerCase()))).length;
+    const hits = agg.notes.filter((n) => (n.types || []).some((t) => types.includes(ovTypeName(t).toLowerCase()))).length;
     return hits / agg.notes.length;
   }
   // Tone words (Nita, O2 rev 3): notes set the volume word, "fuller" /
@@ -21083,9 +21083,11 @@
   // names: those belong to the chapter cards. With Compare Off there's
   // nothing to be fuller or quieter than, so it states the volume instead.
   // Limited data: "a reflective year, led by Theology" — "reflective" when
-  // at least half the notes are reflective Types; "led by" names the
+  // at least half the notes are Reflection, Prayer, Teaching or Study; "led by" names the
   // period's top theme (most notes), plain name, no #.
   const OV_SOLO_REFLECTIVE_SHARE = 0.5;
+  // Nita, Dec 24: Study counts as reflective for this lede.
+  const OV_SOLO_REFLECTIVE_TYPES = [...OV_REFLECTIVE_TYPES, 'study'];
   function ovSoloLede(title, noun, tone, themesTop) {
     const lead = (themesTop || []).find((t) => t.count > 0 && !t.general);
     const refl = tone.reflNow >= OV_SOLO_REFLECTIVE_SHARE;
@@ -21146,7 +21148,7 @@
     const noticed = ovRunNoticers(ctx);
     // Limited-data comparison (Nita, Dec 24 — main view and Focus): no
     // fuller/quieter/busy/lighter; the lede describes the period on its own.
-    const tone = ctx.thin ? { words: [], volume: null, thin: true, reflNow: ovReflectiveShare(cur) } : ovTone(cur, cmp);
+    const tone = ctx.thin ? { words: [], volume: null, thin: true, reflNow: ovReflectiveShare(cur, OV_SOLO_REFLECTIVE_TYPES) } : ovTone(cur, cmp);
     // "led by" (Nita, Dec 24): the period's strongest finding — with a
     // limited comparison that is the Grew card's "{tag} led the {period}"
     // headline, so lede and card agree; else the theme with the most notes.
