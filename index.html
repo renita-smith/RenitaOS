@@ -3213,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-24-ov-polish-19-24';
+  const BUILD_STAMP = '2026-12-24-ov-polish-19-24-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -21117,8 +21117,8 @@
     const cmpRange = cmpPeriod ? ovRange(cmpPeriod, today, elapsed) : null;
     let cur = ovAggregate(index, range, lk);
     // Polish 23 fallback: a group over ~40% of the period's notes shows its
-    // tags as themes for this view.
-    if (!lk.noSplit && cur.notes.length >= 5) {
+    // tags as themes for this view (Nita: only with ≥ 10 notes in the period).
+    if (!lk.noSplit && cur.notes.length >= 10) {
       const big = ovSelectThemes(cur, lk, 3).filter((t) => t.count > 0.4 * cur.notes.length && lk.membersOf(t.id).length);
       if (big.length) { lk = ovSplitView(lk, big.map((t) => t.id)); cur = ovAggregate(index, range, lk); }
     }
@@ -21128,7 +21128,8 @@
     if (gid && cur.total.themes.get(gid)) themesTop.push({ id: gid, count: cur.total.themes.get(gid), name: ovTagName(lk, gid), label: lk.label(gid), general: true });
     const ctx = { kind, cur, cmp, index, lk, themes: themesTop, thin: ovThinCompare(cur, cmp) };
     const noticed = ovRunNoticers(ctx);
-    const tone = ovTone(cur, cmp);
+    // Focus + limited-data comparison: no fuller/quieter claim, just the count.
+    const tone = (lk.focus && ctx.thin) ? { words: [], volume: null } : ovTone(cur, cmp);
     const lede = ovBuildLede(range, tone, cur, lk);
     const seasons = kind === 'year' ? ovSeasons(index, Number(period.start.slice(0, 4)), today, lk) : null;
     const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, seasons, focus: lk.focus || null, split: lk.split || null, thresholds: ovThresholds(kind) };
@@ -22799,7 +22800,7 @@
     const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
     const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
     const totals = res.focus
-      ? `${nN(res.cur.notes.length)}${res.cmp ? ` <span class="ov-totals-vs">vs ${res.cmp.notes.length}</span>` : ''}`
+      ? `${nN(res.cur.notes.length)}${res.cmp ? ` <span class="ov-totals-vs">${ovCompareSparse(res) ? `vs ${escapeHtml(ovPeriodLabel(res.cmpRange))} (limited data)` : `vs ${res.cmp.notes.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}`}</span>` : ''}`
       : res.cmp
       ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">${ovCompareSparse(res) ? `vs ${escapeHtml(ovPeriodLabel(res.cmpRange))} (limited data)` : `vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}`}</span>`
       : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
