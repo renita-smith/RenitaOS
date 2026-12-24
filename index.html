@@ -3213,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-24-ov-reflective-study';
+  const BUILD_STAMP = '2026-12-24-themes-t3-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -9275,8 +9275,8 @@
     const currentHtml = ctx.members.length
       ? `<div class="tg-pop-current">${ctx.members.map((m) => `<span class="tg-pop-pill">${escapeHtml(m.name)}<span class="x" data-pfe-remove="${escapeHtml(m.id)}">×</span></span>`).join('')}</div>`
       : '';
-    const pool = pfeLookupPool(ctx.targetDbId);
-    const dynamicHtml = renderPfeRelationDynamic(pool, ctx.members.map((m) => m.id), ctx.allowCreate, ctx.label);
+    const pool = ctx.pool !== undefined ? ctx.pool : pfeLookupPool(ctx.targetDbId);
+    const dynamicHtml = renderPfeRelationDynamic(pool, ctx.members.map((m) => m.id).concat(ctx.hiddenIds || []), ctx.allowCreate, ctx.label);
     const clearHtml = ctx.members.length
       ? `<div class="tg-pop-opt tg-pop-opt--clear" data-pfe-clear="true">${ctx.single ? 'Remove' : 'Clear all'}</div>`
       : '';
@@ -9453,7 +9453,7 @@
   // out of the caret entirely (not just inert) — Task's Domain pill, whose
   // value is read-only always (a rollup through its project, never
   // directly editable), is the one deliberate use of this.
-  function renderRelPill({ label, icon, navId, navRoute, styleAttr, caret = true, editKey }) {
+  function renderRelPill({ label, title, icon, navId, navRoute, styleAttr, caret = true, editKey }) {
     const styleAttrHtml = styleAttr ? ` style="${styleAttr}"` : '';
     if (!navId || !navRoute) {
       // No drill-through route (Resources, this slice) — the whole pill
@@ -9464,7 +9464,8 @@
     const caretHtml = caret
       ? `<span class="pf-pill-caret"${editKey ? ` data-pfe-action="${escapeHtml(editKey)}"` : ''} aria-hidden="true">⌄</span>`
       : '';
-    return `<span class="pf-pill pf-pill--rel"${styleAttrHtml}><span class="pf-pill-label" data-pf-nav="${navRoute}/${escapeHtml(navId)}">${icon || ''}${escapeHtml(label)}</span>${caretHtml}</span>`;
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : '';
+    return `<span class="pf-pill pf-pill--rel"${styleAttrHtml}${titleAttr}><span class="pf-pill-label" data-pf-nav="${navRoute}/${escapeHtml(navId)}">${icon || ''}${escapeHtml(label)}</span>${caretHtml}</span>`;
   }
 
   // `editKey`, when given, makes the whole pill the tap target that opens
@@ -9680,7 +9681,9 @@
       entity: 'note', field: 'tags', label: 'Tag',
       members: n.tags, targetDbId: CONFIG.DB.TAGS, single: false, allowCreate: true,
     }) : '';
-    const tagsHtml = renderMultiRel(n.tags, (t) => renderRelPill({ label: t.name, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' }), 'Tag', 'note:tags');
+    // Themes T3 (Nita, Dec 24) — pills stay tag-only; a nested tag's theme
+    // (its direct parent) shows as the hover tooltip on desktop.
+    const tagsHtml = renderMultiRel(n.tags, (t) => renderRelPill({ label: t.name, title: t.parent ? `Theme: ${t.parent.name}` : null, icon: renderChipIcon(n.icons.tags), navId: t.id, navRoute: 'tag', editKey: 'note:tags' }), 'Tag', 'note:tags');
 
     const collectionsPop = pfeOpenFor('note', 'collections') ? renderPfeRelationPopover({
       entity: 'note', field: 'collections', label: 'Collection',
@@ -10520,6 +10523,8 @@
       const data = await loadNoteProfile(id);
       if (noteProfileState.id !== id) return; // route moved on while this was in flight
       noteProfileState.data = data;
+      // Themes T3 — parent names for the tag pills arrive just after.
+      enrichTagParents(data.tags).then(() => { if (noteProfileState.id === id && noteProfileState.data === data) paintNoteProfile(); }).catch(() => {});
     } catch (err) {
       console.error('Failed to load note profile', err);
       if (noteProfileState.id !== id) return;
@@ -11838,6 +11843,55 @@
     return subs.sort((x, y) => x.name.localeCompare(y.name));
   }
 
+  // Themes T3 — a tag's ancestors (nearest first), read live from the Tags
+  // parent relation (type + keyword). Pages are cached for a minute so a
+  // note's pills and a profile's breadcrumb don't refetch on every paint;
+  // a parent change made here clears the cache. A trashed or missing
+  // parent ends the chain (Rule 5); a loop gives no parent at all, the
+  // same as the Overview tag tree.
+  const tagNodeCache = new Map();
+  const TAG_NODE_TTL_MS = 60000;
+  function clearTagNodeCache() { tagNodeCache.clear(); }
+  function fetchTagNode(id) {
+    const key = normalizeDbId(id);
+    const hit = tagNodeCache.get(key);
+    if (hit && Date.now() - hit.at < TAG_NODE_TTL_MS) return hit.promise;
+    const promise = (async () => {
+      const [info, titleProp] = await Promise.all([tagsParentRelationProp(), titlePropertyName(CONFIG.DB.TAGS)]);
+      let page;
+      try { page = await notionRequest(`/v1/pages/${id}`); } catch (err) { return null; }
+      if (!page || page.archived || page.in_trash) return null;
+      const rel = info.name ? ((page.properties[info.name] || {}).relation || []) : [];
+      return { id: page.id, name: plainTitle(page, titleProp) || 'Untitled', parentId: rel[0] ? rel[0].id : null };
+    })();
+    tagNodeCache.set(key, { at: Date.now(), promise });
+    promise.catch(() => tagNodeCache.delete(key));
+    return promise;
+  }
+  async function tagAncestors(id) {
+    const chain = [];
+    const seen = new Set([normalizeDbId(id)]);
+    let node = await fetchTagNode(id);
+    while (node && node.parentId && chain.length < 6) {
+      const key = normalizeDbId(node.parentId);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      const parent = await fetchTagNode(node.parentId);
+      if (!parent) break;
+      chain.push(parent);
+      node = parent;
+    }
+    return chain;
+  }
+  // A note's tag pills read "{parent} › {tag}" (T3). Fills `parent` on each
+  // tag in place; the caller repaints.
+  async function enrichTagParents(tags) {
+    await Promise.all((tags || []).map(async (t) => {
+      const chain = await tagAncestors(t.id).catch(() => []);
+      t.parent = chain[0] ? { id: chain[0].id, name: chain[0].name } : null;
+    }));
+  }
+
   async function queryTabRecords(tabKey, meta, relProp, pageId) {
     const pages = await queryRelationPages(meta.dbId, relProp, pageId);
     const [titleProp, uniqueIdProp] = await Promise.all([
@@ -11953,6 +12007,9 @@
     // Item 23a — a parent tag's Notes tab also lists its sub-tags' notes.
     const subTags = entityKey === 'tag' ? await rpTagSubTags(page.id).catch((err) => { console.warn('Sub-tags lookup failed', err); return []; }) : [];
     const notesIds = subTags.length ? [page.id, ...subTags.flatMap((x) => x.ids)] : null;
+    // Themes T3 — breadcrumb (root first) and the rail's Theme picker.
+    const parentInfo = entityKey === 'tag' ? await tagsParentRelationProp() : { name: null };
+    const ancestors = parentInfo.name ? await tagAncestors(page.id).catch(() => []) : [];
 
     const tabKeys = RELATION_TAB_SETS[entityKey];
     const tabs = await Promise.all(tabKeys.map(async (tabKey, idx) => {
@@ -11981,6 +12038,7 @@
     return {
       id: page.id, title, uniqueId, consumerLabel: consumer.label, tabs,
       typeName, hasTypeProp: !!typeProp, pin, subTags, notesIds,
+      parentProp: parentInfo.name, ancestors, descendantIds: subTags.flatMap((x) => x.ids),
       createdTime: page.created_time, lastEditedTime: page.last_edited_time,
     };
   }
@@ -12162,7 +12220,7 @@
   function renderRelationHeader(d, summary) {
     const kind = RP_KIND_LABEL[relationProfileState.entityKey] || d.consumerLabel;
     return `<div class="dmn-head">${renderBackButton()}
-      <div class="dmn-idline"><span class="dmn-crumb-id">${d.uniqueId ? escapeHtml(d.uniqueId) : '—'}</span><span class="rp-kind">· ${escapeHtml(kind.toUpperCase())}</span></div>
+      <div class="dmn-idline"><span class="dmn-crumb-id">${d.uniqueId ? escapeHtml(d.uniqueId) : '—'}</span><span class="rp-kind">· ${escapeHtml(kind.toUpperCase())}</span>${renderTagCrumb(d)}</div>
       <div class="dmn-title-row"><h1 class="dmn-title">${escapeHtml(d.title || 'Untitled')}</h1>${relationProfileState.entityKey === 'collection' ? renderPinControl('collection', d) : ''}</div>
       ${summary ? `<div class="rp-summary">${escapeHtml(summary)}</div>` : ''}
     </div>`;
@@ -12174,7 +12232,66 @@
     if (!d.hasTypeProp) return '';
     return d.typeName ? renderValuePill(escapeHtml(d.typeName)) : renderGhostPill('Type');
   }
-  function renderRelationProperties() { return ''; }
+  // Themes T3 — "Home Life › Gardening ›" after the kind label on a nested
+  // tag's profile, each a link (direct parent last).
+  function renderTagCrumb(d) {
+    if (relationProfileState.entityKey !== 'tag' || !d.ancestors || !d.ancestors.length) return '';
+    const links = d.ancestors.slice().reverse().map((a) => `<a class="dmn-crumb-link" data-pf-nav="tag/${escapeHtml(a.id)}">${escapeHtml(a.name)}</a><span class="dmn-crumb-sep">›</span>`).join('');
+    return `<span class="dmn-crumb-sep">·</span><span class="rp-tag-crumb">${links}</span>`;
+  }
+  // Themes T3 — the Theme property in a tag's rail: set, change or clear
+  // its parent. Writes only the tag's own parent relation; no note is
+  // touched (Rule 1).
+  function renderRelationProperties(d) {
+    if (!d || relationProfileState.entityKey !== 'tag' || !d.parentProp) return '';
+    // Two levels (Nita, Dec 24): a tag with sub-tags is a group and can't
+    // take a theme — a read-only row instead of the picker.
+    if (d.subTags && d.subTags.length) {
+      const n = d.subTags.length;
+      return `<section class="dmn-prop-sec dmn-prop-sec--properties">
+      <h3>Properties</h3>
+      ${renderPropRow('Theme', renderValuePill(`Group · ${n} tag${n === 1 ? '' : 's'}`))}
+    </section>`;
+    }
+    const parent = d.ancestors && d.ancestors[0];
+    const html = parent
+      ? renderRelPill({ label: parent.name, navId: parent.id, navRoute: 'tag', editKey: 'tag:theme' })
+      : renderGhostPill('Theme', 'tag:theme');
+    const pop = pfeOpenFor('tag', 'theme') ? renderPfeRelationPopover({
+      entity: 'tag', field: 'theme', label: 'Theme',
+      members: parent ? [{ id: parent.id, name: parent.name }] : [], targetDbId: CONFIG.DB.TAGS, single: true, allowCreate: false,
+      hiddenIds: [d.id, ...(d.descendantIds || [])], pool: tagTopLevelPool(),
+    }) : '';
+    return `<section class="dmn-prop-sec dmn-prop-sec--properties">
+      <h3>Properties</h3>
+      ${renderPropRow('Theme', html, pop)}
+    </section>`;
+  }
+  // The Theme picker offers top-level tags only — tags with no parent
+  // (Nita, Dec 24: two levels, groups → tags). One Tags query, read live
+  // from the parent relation, cached until a theme changes here.
+  let tagTopLevelCache = null;
+  function tagTopLevelPool() { return tagTopLevelCache && tagTopLevelCache.entries; }
+  function ensureTagTopLevelPool() {
+    if (tagTopLevelCache) return tagTopLevelCache.loading;
+    const c = { entries: null, loading: null };
+    tagTopLevelCache = c;
+    c.loading = (async () => {
+      const [info, titleProp] = await Promise.all([tagsParentRelationProp(), titlePropertyName(CONFIG.DB.TAGS)]);
+      const pages = await queryAllPages(CONFIG.DB.TAGS);
+      const known = new Set(pages.map((pg) => normalizeDbId(pg.id)));
+      c.entries = pages
+        .filter((pg) => {
+          const rel = info.name ? ((pg.properties[info.name] || {}).relation || []) : [];
+          // A missing parent is no parent (Rule 5).
+          return !rel.some((r) => known.has(normalizeDbId(r.id)));
+        })
+        .map((pg) => ({ id: pg.id, name: plainTitle(pg, titleProp) }))
+        .filter((e) => e.name)
+        .sort((a, b) => a.name.localeCompare(b.name));
+    })().catch((err) => { tagTopLevelCache = null; throw err; });
+    return c.loading;
+  }
 
   function renderRelationLog(d) {
     return `<section class="dmn-prop-sec dmn-prop-sec--log">
@@ -12325,7 +12442,7 @@
     }
     const pills = renderRelationValuePills(d);
     dmnMain.innerHTML = `${renderRelationHeader(d, summary)}${pills ? renderValuePillRow(pills) : ''}${renderRelationConnectionsMobile(d, activeTab.key)}<section class="dmn-sec rp-body">${bodyHtml}</section>`;
-    dmnProps.innerHTML = `${renderCaptureAffordance()}${renderRelationConnections(d, activeTab.key)}${renderRelationProperties()}${renderRelationLog(d)}`;
+    dmnProps.innerHTML = `${renderCaptureAffordance()}${renderRelationConnections(d, activeTab.key)}${renderRelationProperties(d)}${renderRelationLog(d)}`;
   }
 
   function rpRepaintList() {
@@ -13152,6 +13269,8 @@
     // search list is warm by the time its popover paints.
     'compose:domain': CONFIG.DB.DOMAINS, 'compose:tags': CONFIG.DB.TAGS, 'compose:people': CONFIG.DB.PEOPLE,
     'compose:collections': CONFIG.DB.COLLECTIONS, 'compose:projects': CONFIG.DB.PROJECTS,
+    // Themes T3 — a tag's Theme (its parent tag).
+    'tag:theme': CONFIG.DB.TAGS,
   };
 
   function pfeTogglePopover(entity, field) {
@@ -13163,6 +13282,10 @@
     pfeState.popover = { entity, field };
     pfeState.query = '';
     paintActiveProfile();
+    if (entity === 'tag' && field === 'theme') {
+      if (!tagTopLevelPool()) ensureTagTopLevelPool().then(() => { if (pfeOpenFor(entity, field)) paintActiveProfile(); }).catch(() => {});
+      return;
+    }
     const targetDbId = PFE_RELATION_TARGET_DB[`${entity}:${field}`];
     if (targetDbId && !pfeLookupPool(targetDbId)) {
       ensurePfeLookupLoaded(targetDbId).then(() => { if (pfeOpenFor(entity, field)) paintActiveProfile(); });
@@ -13196,7 +13319,7 @@
       }
       const relMap = {
         people: { propName: n.peoplePropName, dbId: CONFIG.DB.PEOPLE, label: 'Person', allowCreate: true, listKey: 'people' },
-        tags: { propName: n.tagsPropName, dbId: CONFIG.DB.TAGS, label: 'Tag', allowCreate: true, listKey: 'tags' },
+        tags: { propName: n.tagsPropName, dbId: CONFIG.DB.TAGS, label: 'Tag', allowCreate: true, listKey: 'tags', enrich: true },
         collections: { propName: n.collectionsPropName, dbId: CONFIG.DB.COLLECTIONS, label: 'Collection', allowCreate: true, listKey: 'collections' },
         projects: { propName: n.projectsPropName, dbId: CONFIG.DB.PROJECTS, label: 'Project', allowCreate: true, listKey: 'projects' },
         resources: { propName: n.resourcesPropName, dbId: CONFIG.DB.RESOURCES, label: 'Resource', allowCreate: false, listKey: 'resources' },
@@ -13208,7 +13331,10 @@
         currentIds: n[cfg.listKey].map((m) => m.id),
         // B2 — a project created here takes the note's Domain (if any).
         sourceDomainId: field === 'projects' ? domainPageIdFor(n.domainId, n.domainName) : undefined,
-        apply: async (members) => { n[cfg.listKey] = members; },
+        apply: async (members) => {
+          n[cfg.listKey] = members;
+          if (cfg.enrich) await enrichTagParents(members);
+        },
       };
     }
     if (entity === 'task') {
@@ -13237,6 +13363,28 @@
         };
       }
       return null;
+    }
+    if (entity === 'tag' && field === 'theme') {
+      const s = relationProfileState;
+      if (s.entityKey !== 'tag' || !s.data || !s.data.parentProp || (s.data.subTags && s.data.subTags.length)) return null;
+      const d = s.data;
+      const parent = d.ancestors && d.ancestors[0];
+      return {
+        pageId: d.id, hostDbId: CONFIG.DB.TAGS, dbId: CONFIG.DB.TAGS, single: true, label: 'Theme', allowCreate: false, propName: d.parentProp,
+        currentIds: parent ? [parent.id] : [],
+        hiddenIds: [d.id, ...(d.descendantIds || [])],
+        pool: tagTopLevelPool,
+        apply: async () => {
+          // The parent moved: everything that looked it up rebuilds — the
+          // tag caches now, Overview's index on its next visit.
+          clearTagNodeCache();
+          tagTopLevelCache = null;
+          findIndexPromise = null;
+          const id = d.id;
+          const ancestors = await tagAncestors(id).catch(() => []);
+          if (s.data && s.data.id === id) s.data.ancestors = ancestors;
+        },
+      };
     }
     if (entity === 'project') {
       const s = projectProfileState; if (!s.data) return null;
@@ -15314,7 +15462,7 @@
       // this fallback typing there never refreshed the matches/create row.
       const desc = pfeActiveRelationField() || composeActiveRelationField();
       if (dynamicEl && desc) {
-        dynamicEl.innerHTML = renderPfeRelationDynamic(pfeLookupPool(desc.dbId), desc.currentIds, desc.allowCreate, desc.label);
+        dynamicEl.innerHTML = renderPfeRelationDynamic(desc.pool ? desc.pool() : pfeLookupPool(desc.dbId), desc.currentIds.concat(desc.hiddenIds || []), desc.allowCreate, desc.label);
       }
     }
   });
