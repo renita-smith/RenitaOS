@@ -598,7 +598,7 @@ async function saveThought(thought) {
       // Long-paste fix: appended in batches; if one fails, take back what
       // did land so a Retry doesn't add it twice.
       try {
-        await appendBlockChildren(page.id, [dividerBlock(), ...paragraphBlocks(thought.body)]);
+        await appendBlockChildren(page.id, [dividerBlock(), ...paragraphBlocks(thought.bodyParagraphs.join('\n'))]);
       } catch (err) {
         for (const b of (err.created || [])) {
           // eslint-disable-next-line no-await-in-loop
@@ -616,7 +616,7 @@ async function saveThought(thought) {
     }
   }
 
-  await createPage(DB.NOTES, properties, paragraphBlocks(thought.body));
+  await createPage(DB.NOTES, properties, paragraphBlocks(thought.bodyParagraphs.join('\n')));
 }
 
 async function handleSave() {
@@ -674,7 +674,7 @@ async function handleSave() {
 
 const savedThoughtKeys = new Set();
 function savedThoughtKey(t) {
-  return JSON.stringify([t.isTask, t.title || '', t.body || '', t.noteType || '']);
+  return JSON.stringify([t.isTask, t.title || '', (t.bodyParagraphs || []).join('\n'), t.noteType || '']);
 }
 
 el.saveBtn.addEventListener('click', handleSave);
