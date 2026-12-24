@@ -1099,3 +1099,24 @@ The Notes tab shows the tag's own notes **plus all descendants** (`rpTagSubTags`
 
 ## Not in this build
 Home's flags, Weekly Review's tag panel and Find's tag insights keep counting specific tags. The "Needs a theme" list, bulk nesting in the app, and T3/T4 are later (Roadmap).
+
+---
+
+# Addendum 22 — Line breaks & pasting (Dec 2026)
+
+*From the long-paste fix: app editors (#157) and Capture's Save (#158). Rules confirmed by Nita Dec 24 2026. Helpers near `notionRequest` in `index.html`: `splitTextForNotion`, `chunkRichTextForNotion`, `collapseBlankLines`, `appendBlocksInBatches`, `createPageWithBody`, `showSaveFailBar`.*
+
+## Notes, Compose and the New Note panel
+- **Each line is its own paragraph block.**
+- **Blank lines** (`collapseBlankLines`): one blank line only separates paragraphs (no empty block); **two or more** make one empty paragraph.
+- **Enter** = new paragraph; **Shift+Enter** = a soft break inside the block (Note profile and Compose). The New Note panel's body is a plain text box, so there Shift+Enter is the same as Enter.
+- **Headings, list items, to-dos, quotes** (and callouts) keep pasted line breaks as soft breaks inside one block.
+
+## Notion's limits
+- Any block's text is split into rich-text pieces of **≤2000 characters** (Notion's limit), at a space where possible.
+- Writes send **≤100 blocks** per request.
+- A failed save keeps the text in the editor with "**Couldn't save. Your text is still here · Retry**".
+- Weekly Review and Overview reflections use the same splitting and batching, but not the blank-line rule.
+
+## Capture — the deliberate exception
+A **blank line starts a new note** (the core inversion: one paste can hold several captures). Inside one note each line saves as its own paragraph. Capture's box is plain text, so Shift+Enter acts like Enter. Capture's parsing is otherwise unchanged.
