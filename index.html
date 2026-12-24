@@ -3334,39 +3334,26 @@
     return out;
   }
 
-  // Rich text runs -> one array of runs per line, split on '\n' (each
-  // piece keeps its run's formatting). An empty line gives [].
-  function splitRichTextOnLineBreaks(runs) {
-    const lines = [[]];
-    (runs || []).forEach((r) => {
-      const content = r && r.text && typeof r.text.content === 'string' ? r.text.content : null;
-      if (content == null || !content.includes('\n')) { lines[lines.length - 1].push(r); return; }
-      content.split('\n').forEach((piece, i) => {
-        if (i > 0) lines.push([]);
-        if (piece) {
-          const copy = { ...r, text: { ...r.text, content: piece } };
-          delete copy.plain_text;
-          lines[lines.length - 1].push(copy);
-        }
-      });
-    });
-    return lines;
-  }
-
-  function richTextHasLineBreak(runs) {
-    return (runs || []).some((r) => r && r.text && typeof r.text.content === 'string' && r.text.content.includes('\n'));
-  }
-
   // One paragraph block from rich text runs, long runs chunked.
   function paragraphBlockFromRuns(runs) {
     return { object: 'block', type: 'paragraph', paragraph: { rich_text: chunkRichTextForNotion(runs) } };
   }
 
-  // Plain text -> paragraph blocks, one per line (blank lines stay as empty
-  // paragraphs, as Notion itself does on paste), long lines chunked.
-  function textToParagraphBlocks(text) {
-    return String(text || '').replace(/\r\n?/g, '\n').split('\n')
-      .map((line) => paragraphBlockFromRuns(line ? [{ type: 'text', text: { content: line } }] : []));
+  // Nita's blank-line rule (Dec 24) for pasted / panel text: a single blank
+  // line only separates paragraphs (no empty block); two or more blank
+  // lines in a row become one empty paragraph. Lines of only spaces count
+  // as blank. Returns the text with that applied.
+  function collapseBlankLines(text) {
+    const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+    const out = [];
+    let blanks = 0;
+    lines.forEach((line) => {
+      if (!line.trim()) { blanks += 1; return; }
+      if (blanks >= 2 && out.length) out.push('');
+      blanks = 0;
+      out.push(line);
+    });
+    return out.join('\n');
   }
 
   // Makes a block payload safe to send: chunks the rich_text of whatever
@@ -3464,7 +3451,10 @@
   // Paste into a body editor as plain text: line breaks kept as <br>,
   // outside formatting dropped. (A rich paste from another app brings
   // <p>/<div> lines that would otherwise run together into one line.)
-  function insertPlainTextAtCaret(text) {
+  // split: true marks each line break as a paragraph break (the Note
+  // profile splits the line into paragraphs there when it saves); without
+  // it a line break stays a soft break inside the block.
+  function insertPlainTextAtCaret(text, { split = false } = {}) {
     const sel = window.getSelection();
     if (!sel || !sel.rangeCount) return;
     const range = sel.getRangeAt(0);
@@ -3473,7 +3463,11 @@
     const lines = String(text).replace(/\r\n?/g, '\n').split('\n');
     let last = null;
     lines.forEach((line, i) => {
-      if (i > 0) { last = document.createElement('br'); frag.appendChild(last); }
+      if (i > 0) {
+        last = document.createElement('br');
+        if (split) last.setAttribute('data-pfe-split', '');
+        frag.appendChild(last);
+      }
       if (line) { last = document.createTextNode(line); frag.appendChild(last); }
     });
     if (!last) return;
@@ -8280,9 +8274,12 @@
     return prefix && snippet ? `${prefix} | ${snippet}` : (snippet || 'Untitled');
   }
   // Each body line becomes a paragraph block (blank edges dropped; a long
-  // line is split at Notion's 2000-character rich-text limit).
+  // line is split at a space into pieces under Notion's 2000-character
+  // rich-text limit).
   function quickCreateBodyBlocks(body) {
-    const lines = (body || '').replace(/\r/g, '').split('\n');
+    // Blank-line rule: one blank line just separates paragraphs; two or
+    // more make one empty paragraph.
+    const lines = collapseBlankLines(body).split('\n');
     while (lines.length && !lines[0].trim()) lines.shift();
     while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
     return lines.map((raw) => {
@@ -10134,7 +10131,44 @@
     data.blocks.push(...newBlocks);
   }
   function linesToEditableHtml(lines) {
-    return lines.map((runs) => richTextToEditableHtml(runs)).join('<br>');
+    return lines.map((runs) => richTextToEditableHtml(runs)).join('<br data-pfe-split>');
+  }
+  // A body line's DOM -> one rich-text array per paragraph. Paragraph
+  // breaks are Enter (and pasted line breaks in a paragraph), stored as
+  // <br data-pfe-split>, plus any <div>/<p> a phone keyboard or rich paste
+  // made. A plain <br> (Shift+Enter) is a soft break inside the paragraph.
+  function editableToLines(el) {
+    const root = el.cloneNode(true);
+    root.querySelectorAll('div, p').forEach((d) => {
+      const br = document.createElement('br');
+      br.setAttribute('data-pfe-split', '');
+      d.parentNode.insertBefore(br, d);
+      while (d.firstChild) d.parentNode.insertBefore(d.firstChild, d);
+      d.remove();
+    });
+    const markers = Array.from(root.querySelectorAll('br[data-pfe-split]'));
+    const lines = [];
+    const range = document.createRange();
+    range.setStart(root, 0);
+    const take = () => {
+      const box = document.createElement('div');
+      box.appendChild(range.cloneContents());
+      lines.push(domToRichText(box));
+    };
+    markers.forEach((m) => { range.setEndBefore(m); take(); range.setStartAfter(m); });
+    range.setEnd(root, root.childNodes.length);
+    take();
+    // A soft break left at either edge of a paragraph is just the
+    // browser's placeholder <br>, not text.
+    return lines.map((runs) => {
+      const out = runs.map((r) => ({ ...r, text: { ...r.text } }));
+      if (out.length && out[out.length - 1].text.content.endsWith('\n') && out.length) {
+        const last = out[out.length - 1];
+        last.text.content = last.text.content.replace(/\n$/, '');
+        if (!last.text.content) out.pop();
+      }
+      return out;
+    });
   }
   function bodyLineText(runs) {
     return (runs || []).map((r) => (r.text && r.text.content) || '').join('');
@@ -10155,16 +10189,12 @@
 
   // mode 'replace': runs are the new text of block anchorId.
   // mode 'after': runs are new lines to insert after block anchorId.
-  async function saveBodyLines(data, mode, anchorId, runs, html) {
+  async function saveBodyLines(data, mode, anchorId, linesIn, html) {
     const anchor = findBodyBlock(data, anchorId);
     if (!anchor) { clearBodyDraft(mode, anchorId); return; }
     const parentId = bodyBlockParentId(data, anchor);
-    let lines;
-    if (mode === 'replace' && anchor.type !== 'paragraph') lines = [runs];
-    else {
-      lines = splitRichTextOnLineBreaks(runs);
-      while (lines.length > 1 && !bodyLineText(lines[lines.length - 1]).trim()) lines.pop();
-    }
+    const lines = linesIn.slice();
+    while (lines.length > 1 && !bodyLineText(lines[lines.length - 1]).trim()) lines.pop();
     let rest = lines;
     let afterId = anchorId;
     if (mode === 'replace') {
@@ -10215,7 +10245,7 @@
     const data = activeBodyProfileData();
     if (!data || !el) return bodySaveChain;
     // Read the text now, as it is when the line is left.
-    const runs = domToRichText(el);
+    const lines = editableToLines(el);
     const html = el.innerHTML;
     const isDraft = blockId.startsWith('__draft:');
     const mode = isDraft ? 'after' : 'replace';
@@ -10227,12 +10257,12 @@
       if (!block) return bodySaveChain;
       const probe = document.createElement('div');
       probe.innerHTML = richTextToEditableHtml((block[block.type] && block[block.type].rich_text) || []);
-      if (JSON.stringify(domToRichText(probe)) === JSON.stringify(runs)) return bodySaveChain;
+      if (lines.length === 1 && JSON.stringify(editableToLines(probe)[0]) === JSON.stringify(lines[0])) return bodySaveChain;
     }
     bodySaveChain = bodySaveChain.then(async () => {
       pfeState.busy = true;
       try {
-        await saveBodyLines(data, mode, anchorId, runs, html);
+        await saveBodyLines(data, mode, anchorId, lines, html);
         if (!pageBodyDrafts().length) hideSaveFailBar();
       } catch (err) {
         console.error('Failed to save block', err);
@@ -11524,6 +11554,7 @@
   function composePastePlainText(el, text) {
     const block = composeState.blocks.find((b) => b.lid === el.dataset.cmpBlockEdit);
     if (!block) return;
+    if (block.type === 'paragraph') text = collapseBlankLines(text);
     const lines = text.replace(/\r\n?/g, '\n').split('\n');
     if (lines.length === 1 || block.type !== 'paragraph') {
       insertPlainTextAtCaret(text);
@@ -11570,8 +11601,12 @@
     const text = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
     if (!text) return; // nothing as text (an image, say): the browser's own paste
     e.preventDefault();
-    if (cmpEl) composePastePlainText(cmpEl, text);
-    else insertPlainTextAtCaret(text);
+    if (cmpEl) { composePastePlainText(cmpEl, text); return; }
+    // In a paragraph, pasted line breaks become paragraphs (blank-line rule
+    // applied); in a heading, to-do, list item, quote or callout they stay
+    // soft breaks inside that one block.
+    const isPara = (pfeEl.dataset.pfeBlockType || 'paragraph') === 'paragraph';
+    insertPlainTextAtCaret(isPara ? collapseBlankLines(text) : text, { split: isPara });
   });
   // The Retry bar belongs to the screen it was shown on; a profile with
   // unsaved text shows it again when it's opened.
@@ -15218,15 +15253,49 @@
   // stray click elsewhere doesn't silently discard an edit).
   framedRoot.addEventListener('keydown', (e) => {
     if (e.target.matches('[data-pfe-block-edit]')) {
-      // Enter inserts a line break within the same block rather than a new
-      // block/paragraph — mid-document insertion is out of scope (§10);
-      // a genuinely new block only ever comes from "+ add a line".
-      if (e.key === 'Enter') { e.preventDefault(); document.execCommand('insertLineBreak'); }
+      // Dec 24 (Nita) — matches Compose: Enter starts a new paragraph
+      // (split into its own block when the line saves), Shift+Enter is a
+      // soft break kept inside the block. Handled in beforeinput below so
+      // phone keyboards (which often don't send a usable Enter keydown)
+      // get the same.
       return;
     }
     if (!e.target.matches('[data-pfe-title-input]')) return;
     if (e.key === 'Enter') { e.preventDefault(); applyPfeTitleSave(e.target.value); }
     else if (e.key === 'Escape') { e.preventDefault(); pfeState.popover = null; paintActiveProfile(); }
+  });
+  // Enter -> paragraph break (<br data-pfe-split>), Shift+Enter -> soft
+  // break (<br>). Both look like a new line while typing; on save the
+  // paragraph breaks become separate paragraph blocks.
+  function insertBodyBreakAtCaret(el, split) {
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    range.deleteContents();
+    const br = document.createElement('br');
+    if (split) br.setAttribute('data-pfe-split', '');
+    range.insertNode(br);
+    // At the very end of the line a browser needs one more <br> to show
+    // the caret on the new line.
+    const hasContentAfter = (node) => {
+      for (let x = node.nextSibling; x; x = x.nextSibling) {
+        if (x.nodeType !== Node.TEXT_NODE || x.textContent) return true;
+      }
+      return false;
+    };
+    let n = br;
+    while (n && n !== el && !hasContentAfter(n)) n = n.parentNode;
+    if (!n || n === el) el.appendChild(document.createElement('br'));
+    const after = document.createRange();
+    after.setStartAfter(br);
+    after.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(after);
+  }
+  framedRoot.addEventListener('beforeinput', (e) => {
+    if (!e.target.matches || !e.target.matches('[data-pfe-block-edit]')) return;
+    if (e.inputType === 'insertParagraph') { e.preventDefault(); insertBodyBreakAtCaret(e.target, true); }
+    else if (e.inputType === 'insertLineBreak') { e.preventDefault(); insertBodyBreakAtCaret(e.target, false); }
   });
   framedRoot.addEventListener('focusout', (e) => {
     if (e.target.matches('[data-pfe-block-edit]')) {
