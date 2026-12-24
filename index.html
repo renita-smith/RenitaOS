@@ -2408,6 +2408,8 @@
   .rp-ow-wrap .rp-ow { padding: 3px 7px; }
   .rp-ow-wrap .rp-ow { background: #F6F2E9; }
   .rp-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .rp-subs { align-items: center; }
+  .rp-subs .rp-pills-label { margin-right: 2px; }
   .rp-chip { border: none; cursor: pointer; font-family: 'IBM Plex Sans', sans-serif; font-size: 12px; font-weight: 600; padding: 6px 11px; border-radius: 999px; background: #E7ECD6; color: #2A3408; white-space: nowrap; }
   .rp-chip i { font-style: normal; font-weight: 500; opacity: .6; margin-left: 2px; }
   .rp-chip--on { background: #2A3408; color: #F6F2E9; }
@@ -2857,6 +2859,11 @@
   .ov-hero-wrap { position: relative; }
   .ov-chip-pop { position: absolute; z-index: 12; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: -4px; background: #FBF9F4; border: 1px solid #DED8CA; border-radius: 10px; box-shadow: 0 8px 24px rgba(42,52,8,.14); padding: 8px 12px; font: 13px 'IBM Plex Sans', sans-serif; color: #2A3408; }
   .ov-chip-pop-name { font-weight: 600; }
+  .ov-crumb { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; margin: 0 0 8px; font: 13px 'IBM Plex Sans', sans-serif; color: #4A5230; }
+  .ov-crumb-link { background: none; border: 0; padding: 2px 0; font: inherit; color: #3A4410; cursor: pointer; text-decoration: underline; text-decoration-color: #B9B29C; text-underline-offset: 3px; }
+  .ov-crumb-link:hover { text-decoration-color: #3A4410; }
+  .ov-crumb-sep { color: #8A8C70; }
+  .ov-crumb-here { font-weight: 600; color: #2A3408; }
   .ov-chip-pop-n { color: #4A5230; }
   .ov-chip-pop .ov-pop-see { margin: 0; }
   .ov-pop-see { font: 500 12px 'IBM Plex Sans', sans-serif; border: 1px solid #3A4410; background: #F6F2E9; color: #3A4410; border-radius: 6px; padding: 4px 10px; }
@@ -3206,7 +3213,7 @@
   // Bumped by hand on every deployed change (Cycle-2 preflight) — logged on
   // load and shown in-app (topbar + framed rail) so it's a glance which
   // build is actually running, instead of inferring it from git history.
-  const BUILD_STAMP = '2026-12-23-long-paste';
+  const BUILD_STAMP = '2026-12-24-ov-polish-19-24-r2';
   console.log(`RenitaOS build ${BUILD_STAMP}`);
 
   // --- Shared bootstrap: defined once, in one place. -----------------------
@@ -11776,19 +11783,63 @@
     const titleProp = await titlePropertyName(meta.dbId);
     const db = await getSchema(meta.dbId);
     const titlePropId = db.properties[titleProp] && db.properties[titleProp].id;
-    const pages = await queryAllPages(
-      meta.dbId,
-      { property: relProp, relation: { contains: pageId } },
-      titlePropId ? [titlePropId] : undefined
-    );
+    const pages = await queryRelationPages(meta.dbId, relProp, pageId, titlePropId ? [titlePropId] : undefined);
     return pages.length;
   }
 
   // Full record fetch for the default tab (eager) or a tab being opened for
   // the first time (lazy) — one query, doubling as both the row data and
   // that tab's authoritative count.
+  // Item 23a — pages whose relation contains ANY of `ids` (a parent tag's
+  // own id plus its sub-tags'), each page once. One `or` query per chunk.
+  async function queryRelationPages(dbId, relProp, ids, filterPropertyIds) {
+    const list = Array.isArray(ids) ? ids : [ids];
+    if (list.length === 1) return queryAllPages(dbId, { property: relProp, relation: { contains: list[0] } }, filterPropertyIds);
+    const out = new Map();
+    for (let i = 0; i < list.length; i += 20) {
+      const chunk = list.slice(i, i + 20);
+      const filter = chunk.length === 1
+        ? { property: relProp, relation: { contains: chunk[0] } }
+        : { or: chunk.map((id) => ({ property: relProp, relation: { contains: id } })) };
+      (await queryAllPages(dbId, filter, filterPropertyIds)).forEach((pg) => { if (!out.has(pg.id)) out.set(pg.id, pg); });
+    }
+    return Array.from(out.values());
+  }
+
+  // Item 23a — a tag's sub-tags, read live from the Tags parent relation
+  // (resolved by type + keyword, same as the Overview tag tree). Each direct
+  // child carries its own descendants in `ids`, so a chip per sub-tag
+  // covers its whole branch. Loops and repeats are visited once.
+  async function rpTagSubTags(pageId) {
+    const info = await tagsParentRelationProp();
+    if (!info.name) return [];
+    const titleProp = await titlePropertyName(CONFIG.DB.TAGS);
+    const seen = new Set([normalizeDbId(pageId)]);
+    const direct = (await queryRelationPages(CONFIG.DB.TAGS, info.name, [pageId]))
+      .filter((pg) => !pg.archived && !pg.in_trash && !seen.has(normalizeDbId(pg.id)));
+    const subs = direct.map((pg) => { seen.add(normalizeDbId(pg.id)); return { id: pg.id, name: plainTitle(pg, titleProp) || 'Untitled', ids: [pg.id] }; });
+    let frontier = new Map(subs.map((sub) => [normalizeDbId(sub.id), sub]));
+    for (let depth = 0; depth < 4 && frontier.size; depth += 1) {
+      const pages = await queryRelationPages(CONFIG.DB.TAGS, info.name, Array.from(frontier.values()).map((x) => x.lastId || x.id));
+      const next = new Map();
+      pages.forEach((pg) => {
+        const key = normalizeDbId(pg.id);
+        if (pg.archived || pg.in_trash || seen.has(key)) return;
+        const parents = ((pg.properties[info.name] || {}).relation || []).map((r) => normalizeDbId(r.id));
+        const ownerKey = parents.find((k) => frontier.has(k));
+        if (!ownerKey) return;
+        seen.add(key);
+        const owner = frontier.get(ownerKey).sub || frontier.get(ownerKey);
+        owner.ids.push(pg.id);
+        next.set(key, { sub: owner, lastId: pg.id });
+      });
+      frontier = next;
+    }
+    return subs.sort((x, y) => x.name.localeCompare(y.name));
+  }
+
   async function queryTabRecords(tabKey, meta, relProp, pageId) {
-    const pages = await queryAllPages(meta.dbId, { property: relProp, relation: { contains: pageId } });
+    const pages = await queryRelationPages(meta.dbId, relProp, pageId);
     const [titleProp, uniqueIdProp] = await Promise.all([
       titlePropertyName(meta.dbId),
       uniqueIdPropertyName(meta.dbId),
@@ -11899,6 +11950,9 @@
     const typeName = typeProp ? (((page.properties[typeProp] || {}).select || {}).name || null) : null;
     // Pinned P1 — Collections carry Pinned / Pinned On too.
     const pin = entityKey === 'collection' ? await readPinState(consumer.dbId, page) : null;
+    // Item 23a — a parent tag's Notes tab also lists its sub-tags' notes.
+    const subTags = entityKey === 'tag' ? await rpTagSubTags(page.id).catch((err) => { console.warn('Sub-tags lookup failed', err); return []; }) : [];
+    const notesIds = subTags.length ? [page.id, ...subTags.flatMap((x) => x.ids)] : null;
 
     const tabKeys = RELATION_TAB_SETS[entityKey];
     const tabs = await Promise.all(tabKeys.map(async (tabKey, idx) => {
@@ -11912,12 +11966,12 @@
       }
       if (idx === 0) {
         const [records, typeOrder] = await Promise.all([
-          queryTabRecords(tabKey, meta, relProp, pageId),
+          queryTabRecords(tabKey, meta, relProp, (tabKey === 'notes' && notesIds) || pageId),
           tabKey === 'notes' ? getNotesTypeOrder() : Promise.resolve(null),
         ]);
         return { key: tabKey, label: meta.label, route: meta.route, relProp, unavailable: false, count: records.length, records, typeOrder, hydrated: true, loading: false, error: null };
       }
-      const count = await queryTabCount(meta, relProp, pageId);
+      const count = await queryTabCount(meta, relProp, (tabKey === 'notes' && notesIds) || pageId);
       return { key: tabKey, label: meta.label, route: meta.route, relProp, unavailable: false, count, records: null, typeOrder: null, hydrated: false, loading: false, error: null };
     }));
 
@@ -11926,7 +11980,7 @@
     // right-rail Log section, which this trio didn't have before.
     return {
       id: page.id, title, uniqueId, consumerLabel: consumer.label, tabs,
-      typeName, hasTypeProp: !!typeProp, pin,
+      typeName, hasTypeProp: !!typeProp, pin, subTags, notesIds,
       createdTime: page.created_time, lastEditedTime: page.last_edited_time,
     };
   }
@@ -12020,7 +12074,7 @@
 
   // Everything the Notes view shows, derived once per paint from the
   // hydrated records (sorted newest first by Date, falling back to created).
-  function rpDeriveNotes(records, selfId) {
+  function rpDeriveNotes(records, selfId, subTags) {
     const notes = records.map((r) => ({ ...r, sortDate: rpNoteDate(r) }))
       .sort((x, y) => (y.sortDate || '').localeCompare(x.sortDate || ''));
     // Collection numbering: #1 is the oldest, stable under any filter.
@@ -12030,15 +12084,32 @@
     const domainCounts = new Map();
     notes.forEach((n) => { if (n.domainChip && n.domainChip.label) domainCounts.set(n.domainChip.label, (domainCounts.get(n.domainChip.label) || 0) + 1); });
     const self = normalizeDbId(selfId || '');
+    // Item 23a — sub-tag membership per note (each note once per chip).
+    const subs = subTags || [];
+    const ownIds = new Set([self, ...subs.flatMap((x) => x.ids.map(normalizeDbId))]);
+    const subKeys = new Map(subs.map((x) => [x.id, new Set(x.ids.map(normalizeDbId))]));
+    const subOf = new Map();
+    const subCounts = new Map();
+    let generalCount = 0;
+    if (subs.length) {
+      notes.forEach((n) => {
+        const ids = new Set((n.tagIds || []).map(normalizeDbId));
+        const mine = new Set();
+        if (ids.has(self)) mine.add('general');
+        subKeys.forEach((set, sid) => { for (const k of set) { if (ids.has(k)) { mine.add(sid); break; } } });
+        subOf.set(n.id, mine);
+        mine.forEach((k) => { if (k === 'general') generalCount += 1; else subCounts.set(k, (subCounts.get(k) || 0) + 1); });
+      });
+    }
     const coCounts = new Map();
     notes.forEach((n) => {
-      (n.tagIds || []).forEach((id) => { if (normalizeDbId(id) !== self) coCounts.set(`tag:${id}`, (coCounts.get(`tag:${id}`) || 0) + 1); });
+      (n.tagIds || []).forEach((id) => { if (!ownIds.has(normalizeDbId(id))) coCounts.set(`tag:${id}`, (coCounts.get(`tag:${id}`) || 0) + 1); });
       (n.peopleIds || []).forEach((id) => { if (normalizeDbId(id) !== self) coCounts.set(`person:${id}`, (coCounts.get(`person:${id}`) || 0) + 1); });
     });
     const oftenWithKeys = Array.from(coCounts.entries()).sort((x, y) => y[1] - x[1]).slice(0, 3);
     const dated = notes.filter((n) => n.sortDate);
     return {
-      notes, ordinal, typeCounts, domainCounts, oftenWithKeys,
+      notes, ordinal, typeCounts, domainCounts, oftenWithKeys, subs, subOf, subCounts, generalCount,
       newest: dated[0] || null,
       oldestDate: dated.length ? dated[dated.length - 1].sortDate : null,
     };
@@ -12148,11 +12219,11 @@
   function rpRenderLargeList(derived, isCollection) {
     const s = relationProfileState;
     const q = s.search.trim().toLowerCase();
-    let list = derived.notes;
+    let list = rpSubFiltered(derived);
     if (s.typeFilter) list = list.filter((n) => (n.types || []).includes(s.typeFilter));
     if (q) list = list.filter((n) => (n.title || '').toLowerCase().includes(q));
     if (!list.length) return `<div class="pf-tab-empty">No notes match${q ? ` "${escapeHtml(s.search.trim())}"` : ''}.</div>`;
-    const narrowed = !!(s.typeFilter || q);
+    const narrowed = !!(s.typeFilter || q || s.subFilter);
     const shown = (narrowed || s.showAll) ? list : list.slice(0, RP_PAGE);
     const byYear = new Map();
     shown.forEach((n) => {
@@ -12169,6 +12240,20 @@
     return `${groups}${more}`;
   }
 
+  // Item 23a — a parent tag's notes narrowed to one sub-tag (its branch)
+  // or to "general" (notes tagged with the parent itself).
+  function rpSubFiltered(derived) {
+    const f = relationProfileState.subFilter;
+    if (!f || !derived.subs.length) return derived.notes;
+    return derived.notes.filter((n) => (derived.subOf.get(n.id) || new Set()).has(f));
+  }
+  function rpRenderSubChips(d, derived) {
+    if (!derived.subs.length) return '';
+    const f = relationProfileState.subFilter;
+    const chip = (key, label, c) => `<button type="button" class="rp-chip rp-chip--sub${(f || '') === key ? ' rp-chip--on' : ''}${c ? '' : ' rp-chip--zero'}" data-rp-sub="${escapeHtml(key)}">${escapeHtml(label)} <i>${c}</i></button>`;
+    return `<div class="rp-filters rp-subs"><span class="rp-pills-label">Sub-tags</span>${chip('', 'All', derived.notes.length)}${chip('general', 'general', derived.generalCount)}${derived.subs.map((x) => chip(x.id, `#${x.name}`, derived.subCounts.get(x.id) || 0)).join('')}</div>`;
+  }
+
   function rpRenderNotesView(d, tab, derived) {
     const s = relationProfileState;
     const isCollection = s.entityKey === 'collection';
@@ -12183,10 +12268,11 @@
 
     if (n <= RP_SMALL) {
       const pills = (domainPills || ow) ? `<div class="rp-pills">${domainPills}${ow ? `<span class="rp-pills-label">Often with</span>${ow}` : ''}</div>` : '';
+      const shownSmall = rpSubFiltered(derived);
       const body = isCollection
-        ? `<div class="rp-rows">${derived.notes.map((x) => rpRenderNoteRow(x, true, derived.ordinal.get(x.id))).join('')}</div>`
-        : `<div class="rp-cards">${derived.notes.map((x) => rpRenderNoteCard(x, false)).join('')}</div>`;
-      return `${pills}${head}${body}`;
+        ? `<div class="rp-rows">${shownSmall.map((x) => rpRenderNoteRow(x, true, derived.ordinal.get(x.id))).join('')}</div>`
+        : `<div class="rp-cards">${shownSmall.map((x) => rpRenderNoteCard(x, false)).join('')}</div>`;
+      return `${pills}${head}${rpRenderSubChips(d, derived)}${body}`;
     }
 
     // Large: tiles → domain pills → filter chips + search → year rows.
@@ -12205,12 +12291,13 @@
         return `<button type="button" class="rp-chip${s.typeFilter === t ? ' rp-chip--on' : ''}" data-rp-type="${escapeHtml(t)}">${icon ? `${escapeHtml(icon)} ` : ''}${escapeHtml(name)} <i>${derived.typeCounts.get(t)}</i></button>`;
       }).join('');
     return `${tiles}${domainPills ? `<div class="rp-pills">${domainPills}</div>` : ''}${head}
+      ${rpRenderSubChips(d, derived)}
       <div class="rp-filters">${chips}</div>
       <input type="search" class="rp-search" data-rp-search placeholder="Search these notes…" value="${escapeHtml(s.search)}" autocomplete="off">
       <div class="rp-list" id="rpList">${rpRenderLargeList(derived, isCollection)}</div>`;
   }
 
-  const relationProfileState = { entityKey: null, id: null, loading: false, error: null, data: null, activeTab: null, typeFilter: null, search: '', showAll: false, oftenWithNames: new Map() };
+  const relationProfileState = { entityKey: null, id: null, loading: false, error: null, data: null, activeTab: null, typeFilter: null, subFilter: null, search: '', showAll: false, oftenWithNames: new Map() };
 
   function paintRelationProfile() {
     const s = relationProfileState;
@@ -12226,7 +12313,7 @@
     }
     const d = s.data;
     const notesTab = d.tabs.find((t) => t.key === 'notes');
-    const derived = (notesTab && notesTab.hydrated && notesTab.records) ? rpDeriveNotes(notesTab.records, d.id) : null;
+    const derived = (notesTab && notesTab.hydrated && notesTab.records) ? rpDeriveNotes(notesTab.records, d.id, d.subTags) : null;
     if (derived && derived.oftenWithKeys.length) rpResolveOftenWith(derived.oftenWithKeys);
     const summary = rpSummaryLine(d, derived, notesTab ? notesTab.count : 0, s.entityKey);
     const activeTab = d.tabs.find((t) => t.key === s.activeTab) || d.tabs[0];
@@ -12246,12 +12333,14 @@
     const el = document.getElementById('rpList');
     if (!el || !s.data) { paintRelationProfile(); return; }
     const notesTab = s.data.tabs.find((t) => t.key === 'notes');
-    el.innerHTML = rpRenderLargeList(rpDeriveNotes(notesTab.records, s.data.id), s.entityKey === 'collection');
+    el.innerHTML = rpRenderLargeList(rpDeriveNotes(notesTab.records, s.data.id, s.data.subTags), s.entityKey === 'collection');
   }
   framedRoot.addEventListener('click', (e) => {
     if (!['person', 'tag', 'collection'].includes(currentRoute())) return;
     const typeEl = e.target.closest('[data-rp-type]');
     if (typeEl) { relationProfileState.typeFilter = typeEl.dataset.rpType || null; paintRelationProfile(); return; }
+    const subEl = e.target.closest('[data-rp-sub]');
+    if (subEl) { relationProfileState.subFilter = subEl.dataset.rpSub || null; paintRelationProfile(); return; }
     if (e.target.closest('[data-rp-more]')) { relationProfileState.showAll = true; rpRepaintList(); }
   });
   framedRoot.addEventListener('input', (e) => {
@@ -12267,6 +12356,7 @@
     s.loading = true;
     s.error = null;
     s.typeFilter = null;
+    s.subFilter = null;
     s.search = '';
     s.showAll = false;
     s.oftenWithNames = new Map();
@@ -12315,7 +12405,7 @@
     paintRelationProfile();
     try {
       const [records, typeOrder] = await Promise.all([
-        queryTabRecords(tab.key, REL_DB_META[tab.key], tab.relProp, id),
+        queryTabRecords(tab.key, REL_DB_META[tab.key], tab.relProp, (tab.key === 'notes' && s.data.notesIds) || id),
         tab.key === 'notes' ? getNotesTypeOrder() : Promise.resolve(null),
       ]);
       if (s.entityKey !== entityKey || s.id !== id) return;
@@ -18190,9 +18280,37 @@
       if (!children.has(themeId)) children.set(themeId, []);
       children.get(themeId).push(id);
     });
+    // Overview polish 23 (Nita, Dec 24) — groups by DIRECT parent: a tag's
+    // notes roll up to its parent; a tag with children heads its own group
+    // (its own notes count there, as "{parent} (general)"). An umbrella (a
+    // tag whose children have children) is never a theme: its sub-groups
+    // stand alone, a leaf directly under it is its own group, and it is
+    // offered only as "Focus on {umbrella}". Loop members have no parent.
+    const effParent = new Map();
+    parentOf.forEach((pid, id) => { if (!inLoop.has(id)) effParent.set(id, pid); });
+    const directChildren = new Map();
+    effParent.forEach((pid, id) => {
+      if (!directChildren.has(pid)) directChildren.set(pid, []);
+      directChildren.get(pid).push(id);
+    });
+    const umbrellas = new Set();
+    directChildren.forEach((kids, pid) => { if (kids.some((k) => directChildren.has(k))) umbrellas.add(pid); });
+    const groupOf = new Map();
+    tagIds.forEach((id) => {
+      if (directChildren.has(id)) { groupOf.set(id, id); return; }
+      const pid = effParent.get(id);
+      groupOf.set(id, pid && !umbrellas.has(pid) ? pid : id);
+    });
+    const groupMembers = new Map();
+    groupOf.forEach((gid, id) => {
+      if (gid === id) return;
+      if (!groupMembers.has(gid)) groupMembers.set(gid, []);
+      groupMembers.get(gid).push(id);
+    });
     return {
       propName: propInfo ? propInfo.name : null, propMatches: propInfo ? propInfo.matches : [],
       parentOf, themeOf, children, missingParents, loops: inLoop.size,
+      effParent, directChildren, umbrellas, groupOf, groupMembers,
     };
   }
 
@@ -18213,6 +18331,15 @@
   // once per theme). An untagged note has none (Rule 6).
   function noteThemeIds(note, tree = currentTagTree) {
     return findDedupe((note.tagIds || []).map((id) => tagThemeId(id, tree)));
+  }
+  // Overview polish 23 — the group a tag counts toward: its direct parent,
+  // or itself when it has children, no parent, or an umbrella parent.
+  function tagGroupId(id, tree = currentTagTree) {
+    return (tree && tree.groupOf && tree.groupOf.get(id)) || id;
+  }
+  // A note's unique group ids (one note counts once per group).
+  function noteGroupIds(note, tree = currentTagTree) {
+    return findDedupe((note.tagIds || []).map((id) => tagGroupId(id, tree)));
   }
 
   // Resources' own Type field isn't assumed multi_select vs select (unlike
@@ -20098,6 +20225,7 @@
   const OV_PALETTE = ['#7C8A55', '#C9A86A', '#8FA3A3', '#B98A78', '#9C8BA8'];
   const OV_ELSE_COLOR = '#D6D0BD';
   const OV_UNTAGGED_COLOR = '#ECE7DA';
+  const OV_GENERAL_COLOR = '#A39A7C';
   const OV_MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const OV_COMPARE_MODES = [
     { key: 'prev', label: 'Previous' },
@@ -20253,24 +20381,113 @@
     // Themes T2 — a note's theme ids (tag → top-level parent, unique per
     // note, Rule 4), looked up from the index's tag tree; never written to
     // a note. With no tree every tag is its own theme, as before.
+    // Overview polish 23: Overview's "themes" are now direct-parent groups
+    // (tagGroupId), not top ancestors. Umbrellas are never themes.
     const tagTree = index.tagTree || null;
-    const themeOf = (id) => tagThemeId(id, tagTree);
-    const noteThemeCache = new Map();
-    const noteThemes = (n) => {
-      if (!noteThemeCache.has(n.id)) noteThemeCache.set(n.id, noteThemeIds(n, tagTree));
-      return noteThemeCache.get(n.id);
+    const umbrellas = (tagTree && tagTree.umbrellas) || new Set();
+    const effParent = (tagTree && tagTree.effParent) || new Map();
+    const hasNesting = !!(tagTree && tagTree.groupMembers && tagTree.groupMembers.size);
+    const base = { tagTree, hasNesting, projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, collections, systemCollections, projects, systemProjects,
+      isUmbrella: (id) => umbrellas.has(id),
+      // The umbrella a group sits under, for "Focus on {umbrella}".
+      umbrellaOf: (id) => { const p = effParent.get(id); return p && umbrellas.has(p) ? p : null; },
+      effParentOf: (id) => effParent.get(id) || null,
     };
-    const themeFirst = new Map();
-    notesAll.forEach((n) => { if (n.dateStr) noteThemes(n).forEach((id) => earliest(themeFirst, id, n.dateStr)); });
-    // tallyTagPairs (shared with Home) is handed notes whose tagIds are
-    // already theme ids, so two tags in one theme are never a pair.
-    const notesThemed = notesAll.map((n) => ({ ...n, tagIds: noteThemes(n) }));
-    const hasNesting = !!(tagTree && tagTree.children.size);
-    const out = { tagTree, themeOf, noteThemes, themeFirst, notesThemed, hasNesting, projectById, tagById, personById, collectionById, noteById: byId('notes'), taskById: byId('tasks'), tagFirst, personFirst, projectFirst, collectionNotes, notesAll, collections, systemCollections, projects, systemProjects };
+    const out = ovMakeView(base, { notesAll, themeOf: (id) => tagGroupId(id, tagTree) });
     ovLookupCache.set(index, out);
     return out;
   }
-  function ovTagName(lk, id) { const r = lk.tagById.get(id); return r ? r.title : null; }
+  // A lookups "view": the notes Overview looks at and how a note maps to
+  // its themes. The plain view maps tags to their groups; the 40% split
+  // and Focus (Overview polish 22/23) build other views over the same
+  // base. Everything downstream reads lk.noteThemes / lk.themeOf, never
+  // the tag tree directly, so one view drives counts, river, chips, cards
+  // and drill-downs alike.
+  function ovMakeView(base, o) {
+    const m = { ...base, ...o };
+    const themeOf = o.themeOf;
+    const noteThemes0 = o.noteThemes || ((n) => findDedupe((n.tagIds || []).map(themeOf).filter((x) => x != null)));
+    const cache = new Map();
+    const noteThemes = (n) => { if (!cache.has(n.id)) cache.set(n.id, noteThemes0(n)); return cache.get(n.id); };
+    const themeFirst = new Map();
+    o.notesAll.forEach((n) => { if (n.dateStr) noteThemes(n).forEach((id) => { if (!themeFirst.has(id) || n.dateStr < themeFirst.get(id)) themeFirst.set(id, n.dateStr); }); });
+    // tallyTagPairs (shared with Home) is handed notes whose tagIds are
+    // already theme ids, so two tags in one theme are never a pair.
+    const notesThemed = o.notesAll.map((n) => ({ ...n, tagIds: noteThemes(n) }));
+    let members = null;
+    const membersOf = (id) => {
+      if (!members) {
+        members = new Map();
+        base.tagById.forEach((_, tid) => { const g = themeOf(tid); if (g != null && g !== tid) { if (!members.has(g)) members.set(g, []); members.get(g).push(tid); } });
+      }
+      return members.get(id) || [];
+    };
+    return {
+      ...m, themeOf, noteThemes, themeFirst, notesThemed, membersOf,
+      isUntagged: m.themesAreTypes ? (n) => !(n.types || []).length : (n) => !(n.tagIds || []).length,
+      label: (id) => { const nm = ovTagName(m, id); return nm == null ? null : (m.themesAreTypes ? nm : `#${nm}`); },
+    };
+  }
+  // Overview polish 22 — Focus: only one group's notes (or "everything
+  // else", or the untagged notes), split by the group's own tags; the
+  // group's own notes are "{group} (general)". An umbrella splits by its
+  // sub-groups. Untagged splits by note Type. Tasks, projects and
+  // collections stay out of a Focus view.
+  function ovFocusView(plain, focus) {
+    if (focus.kind === 'untagged') {
+      const notesAll = plain.notesAll.filter((n) => !(n.tagIds || []).length);
+      const names = new Map();
+      notesAll.forEach((n) => (n.types || []).forEach((t) => names.set(t, ovTypeName(t))));
+      return ovMakeView(plain, {
+        notesAll, themeOf: () => null, noteThemes: (n) => findDedupe(n.types || []), themesAreTypes: true, nameOverride: names,
+        focus: { ...focus, name: 'Untagged', otherLabel: 'other types' }, collections: [], noSplit: true,
+      });
+    }
+    if (focus.kind === 'else') {
+      const ex = new Set(focus.exclude || []);
+      const notesAll = plain.notesAll.filter((n) => (n.tagIds || []).length && !plain.noteThemes(n).some((t) => ex.has(t)));
+      return ovMakeView(plain, { notesAll, themeOf: plain.themeOf, focus: { ...focus, name: 'Everything else', otherLabel: 'other themes' }, collections: [] });
+    }
+    const G = focus.id;
+    // A tag's key in this view: the child of G on its path up, or G itself.
+    const keyCache = new Map();
+    const keyFor = (tid) => {
+      if (keyCache.has(tid)) return keyCache.get(tid);
+      let key = null;
+      if (tid === G) key = G;
+      else {
+        const seen = new Set();
+        let cur = tid;
+        while (cur && !seen.has(cur)) { seen.add(cur); const p = plain.effParentOf(cur); if (p === G) { key = cur; break; } cur = p; }
+      }
+      keyCache.set(tid, key);
+      return key;
+    };
+    const name = ovTagName(plain, G) || 'Theme';
+    const notesAll = plain.notesAll.filter((n) => (n.tagIds || []).some((t) => keyFor(t) != null));
+    return ovMakeView(plain, {
+      notesAll, themeOf: keyFor, nameOverride: new Map([[G, `${name} (general)`]]),
+      focus: { ...focus, name, generalId: G, otherLabel: `other ${name}` }, collections: [], noSplit: !plain.isUmbrella(G),
+    });
+  }
+  // Overview polish 23 fallback — a group holding over ~40% of the
+  // period's notes shows its own tags as themes for that view; its own
+  // notes become "{group} (general)".
+  function ovSplitView(lkv, ids) {
+    const split = new Set(ids);
+    const names = new Map(lkv.nameOverride || []);
+    ids.forEach((g) => { const nm = ovTagName(lkv, g); if (nm && !/ \(general\)$/.test(nm)) names.set(g, `${nm} (general)`); });
+    const themeOf = (tid) => { const g = lkv.themeOf(tid); return g != null && split.has(g) ? tid : g; };
+    return ovMakeView(lkv, { notesAll: lkv.notesAll, themeOf, noteThemes: null, nameOverride: names, split: ids });
+  }
+  // The lookups view a result was computed with.
+  function ovLk(res) { return (res && res.cur && res.cur.lk) || ovLookups(ovState.index); }
+  function ovThemeLabel(t) { return t.label || `#${t.name}`; }
+  function ovElseLabel(res) { const lk = ovLk(res); return lk.focus ? lk.focus.otherLabel : 'everything else'; }
+  function ovTagName(lk, id) {
+    if (lk.nameOverride && lk.nameOverride.has(id)) return lk.nameOverride.get(id);
+    const r = lk.tagById.get(id); return r ? r.title : null;
+  }
   function ovTypeName(full) { return splitTrailingEmoji(full).name; }
   // A note's domain: its own, else its first project's (project rollup).
   function ovNoteDomain(n, lk) {
@@ -20287,11 +20504,12 @@
   function ovEmptyBucket() {
     return { notes: 0, tasks: 0, tags: new Map(), themes: new Map(), types: new Map(), domains: new Map(), projects: new Map(), people: new Map(), taskDomains: new Map(), taskProjects: new Map() };
   }
-  function ovAggregate(index, range) {
-    const lk = ovLookups(index);
+  function ovAggregate(index, range, lkView) {
+    const lk = lkView || ovLookups(index);
     const inR = (d) => !!d && d >= range.start && d <= range.effEnd;
     const notes = lk.notesAll.filter((n) => inR(n.dateStr));
-    const tasks = (index.byEntity.get('tasks') || []).filter((t) => inR(t.completedDate));
+    // A Focus view is about notes only (Overview polish 22).
+    const tasks = lk.focus ? [] : (index.byEntity.get('tasks') || []).filter((t) => inR(t.completedDate));
     const total = ovEmptyBucket();
     const subs = range.subs.map((sp) => ({ ...sp, ...ovEmptyBucket() }));
     const subOf = (d) => subs.find((sp) => d >= sp.start && d <= sp.end) || null;
@@ -20336,7 +20554,7 @@
     lk.notesAll.forEach((n) => { if (n.dateStr && n.dateStr.slice(0, 4) === y) lk.noteThemes(n).forEach((id) => counts.set(id, (counts.get(id) || 0) + 1)); });
     return Array.from(counts.entries())
       .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
-      .filter((t) => t.name)
+      .filter((t) => t.name && !lk.isUmbrella(t.id))
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
   }
   function ovColorOwners(index, year) {
@@ -20369,10 +20587,13 @@
   function ovYearOf(range) { return Number(range.start.slice(0, 4)); }
   // Themes T2: ranked by theme (a top-level tag and everything nested in
   // it), each note counted once per theme.
+  // Umbrellas are never themes (polish 23); in a Focus view a group's own
+  // notes ("{group} (general)") are shown in addition to the top five.
   function ovSelectThemes(agg, lk, n = 5) {
+    const general = lk.focus && lk.focus.generalId;
     return Array.from(agg.total.themes.entries())
-      .map(([id, count]) => ({ id, count, name: ovTagName(lk, id) }))
-      .filter((t) => t.name)
+      .map(([id, count]) => ({ id, count, name: ovTagName(lk, id), label: lk.label(id) }))
+      .filter((t) => t.name && !lk.isUmbrella(t.id) && t.id !== general)
       .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name))
       .slice(0, n);
   }
@@ -20400,8 +20621,8 @@
   }
   // Color for a tag outside the shown themes (cards): the year's owner
   // color, else neutral. A nested tag wears its theme's color (T2).
-  function ovTagColor(index, themes, rawId, year) {
-    const id = ovLookups(index).themeOf(rawId);
+  function ovTagColor(index, themes, rawId, year, lkView) {
+    const id = themes.some((x) => x.id === rawId) ? rawId : (lkView || ovLookups(index)).themeOf(rawId);
     const t = themes.find((x) => x.id === id);
     return t ? t.color : (ovColorOwners(index, year).map.get(id) || OV_ELSE_COLOR);
   }
@@ -20489,7 +20710,8 @@
         }));
       });
     };
-    check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id), (n, id) => lk.noteThemes(n).includes(id));
+    // In the untagged Focus the "themes" are Types, already covered below.
+    if (!lk.themesAreTypes) check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id), (n, id) => lk.noteThemes(n).includes(id));
     check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`, (n, t) => (n.types || []).includes(t));
     const domMap = (agg) => { const m = new Map(agg.total.domains); agg.total.taskDomains.forEach((c, d) => ovBump(m, d, c)); m.delete('none'); return m; };
     check(domMap(cur), domMap(cmp), 'domain', (d) => `${d} activity`, (n, d) => ovNoteDomain(n, lk) === d);
@@ -20509,7 +20731,7 @@
     const moving = new Set((ctx.moving || []).map((f) => `${f.subject.kind}:${f.subject.id}`));
     const out = [];
     const subs = cur.subs;
-    if (subs.length >= 2) {
+    if (subs.length >= 2 && !lk.themesAreTypes) {
       cur.total.themes.forEach((c, id) => {
         if (moving.has(`tag:${id}`)) return;
         const present = subs.filter((sp) => sp.themes.get(id)).length;
@@ -20574,7 +20796,7 @@
         }));
       });
     };
-    check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id));
+    if (!lk.themesAreTypes) check(cur.total.themes, cmp.total.themes, 'tag', (id) => ovTagName(lk, id));
     check(cur.total.types, cmp.total.types, 'type', (t) => `${ovTypeName(t)} notes`);
     return out;
   }
@@ -20584,6 +20806,7 @@
   // least 3 weeks (scaled) before its end — they went quiet, complete.
   function ovNoticeCompletions(ctx) {
     const { kind, cur, cmp, lk, index } = ctx;
+    if (lk.focus) return []; // a Focus view is about one group's notes
     const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
     const out = [];
     lk.projects.forEach((p) => {
@@ -20633,7 +20856,7 @@
     // Themes T2: pairs are theme pairs; two tags in one theme are not a pair.
     const allNotes = lk.notesThemed;
     const inRange = (agg) => (d) => !!d && d >= agg.range.start && d <= agg.range.effEnd;
-    if (cmp) {
+    if (cmp && !lk.themesAreTypes) {
       const now = tallyTagPairs(allNotes, inRange(cur));
       const before = tallyTagPairs(allNotes, inRange(cmp));
       const min = Math.max(3, ovScaled(3, kind)); // ≥ 3 at every scale
@@ -20677,7 +20900,7 @@
     });
     const minTag = ovScaled(3, kind);
     const domOf = (n) => { const d = ovNoteDomain(n, lk); return d ? [d] : []; };
-    const tagsNow = spread(cur, (n) => lk.noteThemes(n), domOf);
+    const tagsNow = lk.themesAreTypes ? new Map() : spread(cur, (n) => lk.noteThemes(n), domOf);
     const tagsBefore = cmp ? spread(cmp, (n) => lk.noteThemes(n), domOf) : new Map();
     tagsNow.forEach((e, id) => {
       if (e.set.size < 2 || e.notes < minTag) return;
@@ -20728,7 +20951,7 @@
       }
     }
     const inR = (d) => !!d && d >= cur.range.start && d <= cur.range.effEnd;
-    lk.projects.forEach((p) => {
+    if (!lk.focus) lk.projects.forEach((p) => {
       const created = p.createdTime ? homeCreatedLocalDate(p.createdTime) : null;
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'projectStart', id: p.id, name: p.title }, { c: 1, p: null, strength: 1, date: created, text: `${p.title} started`, noteIds: [] }));
       if (inR(p.completedDate)) out.push(ovFinding('moments', null, { kind: 'projectFinish', id: p.id, name: p.title }, { c: 1, p: null, strength: 2, date: p.completedDate, text: `${p.title} finished`, noteIds: [] }));
@@ -20737,9 +20960,9 @@
       const created = c.createdTime ? homeCreatedLocalDate(c.createdTime) : null;
       if (inR(created)) out.push(ovFinding('moments', null, { kind: 'collectionCreated', id: c.id, name: c.title }, { c: 1, p: null, strength: 1, date: created, text: `${c.title} collection started`, noteIds: [] }));
     });
-    (themes || []).forEach((t) => {
+    (themes || []).filter((t) => !t.general).forEach((t) => {
       const first = lk.themeFirst.get(t.id);
-      if (inR(first)) out.push(ovFinding('moments', null, { kind: 'themeFirst', id: t.id, name: `#${t.name}` }, { c: t.count, p: null, strength: t.count, date: first, text: `#${t.name} first appeared`, noteIds: [] }));
+      if (inR(first)) out.push(ovFinding('moments', null, { kind: 'themeFirst', id: t.id, name: ovThemeLabel(t) }, { c: t.count, p: null, strength: t.count, date: first, text: `${ovThemeLabel(t)} first appeared`, noteIds: [] }));
     });
     return out;
   }
@@ -20859,9 +21082,11 @@
   // e.g. "Q4 2026 so far — a fuller, more reflective quarter." No tag
   // names: those belong to the chapter cards. With Compare Off there's
   // nothing to be fuller or quieter than, so it states the volume instead.
-  function ovBuildLede(range, tone, cur) {
+  function ovBuildLede(range, tone, cur, lk) {
     const noun = OV_KIND_NOUN[range.kind];
-    const title = `${range.label}${range.isCurrent ? ' so far' : ''}`;
+    const focus = lk && lk.focus;
+    // Focus: the lede is about the group's notes alone.
+    const title = `${focus ? `${focus.name}, ` : ''}${range.label}${range.isCurrent ? ' so far' : ''}`;
     if (tone.words.length) {
       const w = tone.words;
       const contrast = (w[0] === 'quieter' && w[1] === 'busy') || (w[0] === 'fuller' && w[1] === 'lighter');
@@ -20870,32 +21095,44 @@
     }
     const n = cur.notes.length;
     const t = cur.tasks.length;
+    if (focus) return { text: `${title} — ${n} note${n === 1 ? '' : 's'}.` };
     return { text: `${title} — ${n} note${n === 1 ? '' : 's'} and ${t} task${t === 1 ? '' : 's'} done.` };
   }
 
   // --- The whole computation for a (period, compare) pair, memoized per
   // index build so switching back and forth costs nothing. ---------------
   const ovMemo = new WeakMap();
-  function ovCompute(index, kind, anchor, cmpMode, cmpPick, today) {
+  function ovCompute(index, kind, anchor, cmpMode, cmpPick, today, focus) {
     if (!ovMemo.has(index)) ovMemo.set(index, new Map());
     const memo = ovMemo.get(index);
     const period = ovPeriodFor(kind, anchor);
     const cmpPeriod = ovComparePeriod(period, cmpMode, cmpPick);
-    const key = `${kind}|${period.start}|${cmpPeriod ? cmpPeriod.start : 'off'}|${today}`;
+    const fKey = focus ? `${focus.kind}:${focus.id || ''}:${(focus.exclude || []).join(',')}` : '-';
+    const key = `${kind}|${period.start}|${cmpPeriod ? cmpPeriod.start : 'off'}|${today}|${fKey}`;
     if (memo.has(key)) return memo.get(key);
-    const lk = ovLookups(index);
+    const plain = ovLookups(index);
+    let lk = focus ? ovFocusView(plain, focus) : plain;
     const range = ovRange(period, today, null);
     const elapsed = range.isCurrent ? ovDaysBetween(range.start, today) + 1 : null;
     const cmpRange = cmpPeriod ? ovRange(cmpPeriod, today, elapsed) : null;
-    const cur = ovAggregate(index, range);
-    const cmp = cmpRange ? ovAggregate(index, cmpRange) : null;
+    let cur = ovAggregate(index, range, lk);
+    // Polish 23 fallback: a group over ~40% of the period's notes shows its
+    // tags as themes for this view (Nita: only with ≥ 10 notes in the period).
+    if (!lk.noSplit && cur.notes.length >= 10) {
+      const big = ovSelectThemes(cur, lk, 3).filter((t) => t.count > 0.4 * cur.notes.length && lk.membersOf(t.id).length);
+      if (big.length) { lk = ovSplitView(lk, big.map((t) => t.id)); cur = ovAggregate(index, range, lk); }
+    }
+    const cmp = cmpRange ? ovAggregate(index, cmpRange, lk) : null;
     const themesTop = ovSelectThemes(cur, lk, 5);
+    const gid = lk.focus && lk.focus.generalId;
+    if (gid && cur.total.themes.get(gid)) themesTop.push({ id: gid, count: cur.total.themes.get(gid), name: ovTagName(lk, gid), label: lk.label(gid), general: true });
     const ctx = { kind, cur, cmp, index, lk, themes: themesTop, thin: ovThinCompare(cur, cmp) };
     const noticed = ovRunNoticers(ctx);
-    const tone = ovTone(cur, cmp);
-    const lede = ovBuildLede(range, tone, cur);
-    const seasons = kind === 'year' ? ovSeasons(index, Number(period.start.slice(0, 4)), today) : null;
-    const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, seasons, thresholds: ovThresholds(kind) };
+    // Focus + limited-data comparison: no fuller/quieter claim, just the count.
+    const tone = (lk.focus && ctx.thin) ? { words: [], volume: null } : ovTone(cur, cmp);
+    const lede = ovBuildLede(range, tone, cur, lk);
+    const seasons = kind === 'year' ? ovSeasons(index, Number(period.start.slice(0, 4)), today, lk) : null;
+    const result = { key, kind, period, range, cmpRange, cur, cmp, themesTop, noticed, tone, lede, seasons, focus: lk.focus || null, split: lk.split || null, thresholds: ovThresholds(kind) };
     memo.set(key, result);
     return result;
   }
@@ -20930,7 +21167,10 @@
     if (c) lines.push(`Top themes before: ${tagLine(res.cmp.total.themes) || '—'}`);
     lines.push(`Types now:    ${typeLine(res.cur.total.types) || '—'}`);
     if (c) lines.push(`Types before: ${typeLine(res.cmp.total.types) || '—'}`);
-    lines.push(`Themes: ${res.themes.map((t) => `#${t.name} ${t.count} ${t.color}`).join(' · ') || '—'}`);
+    lines.push(`Themes: ${res.themes.map((t) => `${ovThemeLabel(t)} ${t.count} ${t.color}`).join(' · ') || '—'}`);
+    if (res.focus) lines.push(`Focus: ${res.focus.kind} ${res.focus.name}`);
+    if (res.split) lines.push(`Split (over 40%): ${res.split.map((id) => ovTagName(lk, id) || id).join(', ')}`);
+    if (res.seasons) lines.push(`Seasons: ${res.seasons.map((q) => `${q.label} ${q.future ? '(future)' : q.top ? `${q.top.label} ×${q.top.score}` : '—'}`).join(' · ')}`);
     lines.push(ovDebugTagTreeLine(lk));
     lines.push(`Tone: ${res.tone.words.join(', ') || '(no compare)'}${res.tone.reflNow != null ? ` · reflective share ${Math.round(res.tone.reflNow * 100)}% vs ${Math.round(res.tone.reflBefore * 100)}%` : ''}`);
     lines.push(`Thresholds (${res.kind}): ${Object.entries(res.thresholds).map(([k, v]) => `${k}=${v}`).join(' ')}`);
@@ -21002,21 +21242,37 @@
       row.total += 1;
       // Untagged notes get their own band (Nita, live-data review);
       // "everything else" = tagged, but outside the top themes.
-      if (!(n.tagIds || []).length) { row.untagged += 1; return; }
+      if (agg.lk.isUntagged(n)) { row.untagged += 1; return; }
       const best = ovPrimaryTheme(agg.lk, n, rank);
       if (best == null) row.else += 1; else row.themes[best] += 1;
     });
     return rows;
   }
   // Top tag of each quarter of the shown year (for the seasons band).
-  function ovSeasons(index, year, today) {
-    const lk = ovLookups(index);
+  // Polish 24 (Nita, Dec 24): each season is named by its most
+  // DISTINCTIVE group — the highest share of that quarter's notes relative
+  // to its share of the year's — with at least 3 notes in the quarter
+  // (ties: more notes). None qualifies → the quarter label alone.
+  function ovSeasons(index, year, today, lkView) {
+    const lk = lkView || ovLookups(index);
+    const yr = ovAggregate(index, ovRange(ovPeriodFor('year', revisitDates.iso(year, 1, 1)), today, null), lk);
+    const yTotal = yr.notes.length;
     return [1, 4, 7, 10].map((m) => {
       const q = ovPeriodFor('quarter', revisitDates.iso(year, m, 1));
       const label = `Q${(m + 2) / 3}`;
       if (q.start > today) return { ...q, label, future: true, top: null };
-      const agg = ovAggregate(index, ovRange(q, today, null));
-      const top = ovSelectThemes(agg, lk, 1)[0] || null;
+      const agg = ovAggregate(index, ovRange(q, today, null), lk);
+      const qTotal = agg.notes.length;
+      let top = null;
+      agg.total.themes.forEach((c, id) => {
+        if (c < 3 || lk.isUmbrella(id)) return;
+        const name = ovTagName(lk, id);
+        if (!name) return;
+        const score = (c / qTotal) / ((yr.total.themes.get(id) || c) / yTotal);
+        if (!top || score > top.score + 1e-9 || (Math.abs(score - top.score) <= 1e-9 && (c > top.count || (c === top.count && name.localeCompare(top.name) < 0)))) {
+          top = { id, count: c, name, label: lk.label(id), score: Math.round(score * 100) / 100 };
+        }
+      });
       return { ...q, label, future: false, top };
     });
   }
@@ -21104,6 +21360,25 @@
     out = out.trim().replace(/[\s&,·–-]+$/, '');
     return `${out || n.slice(0, max - 1)}…`;
   }
+  // Polish (Nita, Dec 23): a shortened river label must still tell themes
+  // apart — "Spiritual Growth…" beside "Spiritual Warfare", never
+  // "Spiritual…". Tries the whole name, then the phrase before " & ",
+  // then ever-shorter word cuts, keeping the first that is not the start
+  // of any other shown name. Null when none fits: leave the label off.
+  function ovDistinctShort(name, others, max) {
+    const n = (name || '').trim();
+    if (n.length <= max) return n;
+    const low = (x) => x.toLowerCase();
+    const rivals = (others || []).map((o) => low((o || '').replace(/^#/, '').trim())).filter((o) => o && o !== low(n));
+    const unique = (stem) => !rivals.some((o) => o.startsWith(low(stem)));
+    const cands = [];
+    const amp = n.split(/\s+&\s+|\s+and\s+/i)[0];
+    if (amp !== n) cands.push(amp);
+    const words = n.split(/\s+/);
+    for (let k = words.length - 1; k >= 1; k--) cands.push(words.slice(0, k).join(' ').replace(/[\s&,·–-]+$/, ''));
+    const hit = cands.find((c) => c && c.length <= max - 1 && unique(c));
+    return hit ? `${hit}…` : null;
+  }
   function ovCleanTitle(title) { return (title || '').replace(/^\s*[A-Za-z]{2,5}\s*\|\s*/, ''); }
   function ovShortTitle(title, words) {
     const plain = ovCleanTitle(title).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, '').replace(/\s+/g, ' ').trim();
@@ -21138,7 +21413,7 @@
       if (k === 'projectFinish') return `${ovPinName(m.subject.name, 2, 'project')} done`;
       if (k === 'projectStart') return `${ovPinName(m.subject.name, 2, 'project')} starts`;
       if (k === 'collectionCreated') return `${ovPinName(m.subject.name, 2, 'collection')} begins`;
-      if (k === 'themeFirst') { const t = (m.subject.name || '').replace(/^#/, '').trim(); return `${t ? `#${ovShortTagName(t, 18)}` : 'Untitled tag'} begins`; }
+      if (k === 'themeFirst') { const raw = (m.subject.name || '').trim(); const hash = raw.startsWith('#') ? '#' : ''; const t = raw.replace(/^#/, ''); return `${t ? `${hash}${ovDistinctShort(t, (res.themes || []).map((x) => x.name), 18) || ovShortTagName(t, 18)}` : 'Untitled tag'} begins`; }
       return ovPinName(m.subject.name, 3, 'item');
     };
     return res.noticed.moments.slice()
@@ -21204,7 +21479,8 @@
     if (cmpRange.kind === 'month') return `${OV_MONTHS_SHORT[Number(cmpRange.start.slice(5, 7)) - 1]}${yy}`;
     return `wk of ${formatDate(cmpRange.start, { year: 'auto' })}`;
   }
-  function ovHeroThemes(res, isMobile) { return isMobile ? res.themes.slice(0, 3) : res.themes; }
+  // Phone: the top three, plus "{group} (general)" in a Focus view.
+  function ovHeroThemes(res, isMobile) { return isMobile ? [...res.themes.filter((t) => !t.general).slice(0, 3), ...res.themes.filter((t) => t.general)] : res.themes; }
 
   // Builds the SVG for the shown period at the measured width. Returns the
   // markup plus a model the click handler uses to map a tap to a segment.
@@ -21409,11 +21685,12 @@
       if (id === 'else' || id === 'untagged') return;
       const t = themes.find((x) => x.id === id);
       // Whole name where it fits inside the band, else a shortened one.
-      let txt = `#${t.name}`;
+      let txt = ovThemeLabel(t);
       let fit = ovFitBandLabel(xsPx, yt, yb, txt.length * 6.8, 13, xsPx[0], xsPx[S - 1], pinXs);
       if (!fit && t.name.length > 16) {
-        txt = `#${ovShortTagName(t.name, 16)}`;
-        fit = ovFitBandLabel(xsPx, yt, yb, txt.length * 6.8, 13, xsPx[0], xsPx[S - 1], pinXs);
+        const sh = ovDistinctShort(t.name, themes.filter((x) => x.id !== t.id).map((x) => x.name), 18);
+        txt = sh ? `${t.label && !t.label.startsWith('#') ? '' : '#'}${sh}` : null;
+        fit = txt ? ovFitBandLabel(xsPx, yt, yb, txt.length * 6.8, 13, xsPx[0], xsPx[S - 1], pinXs) : null;
       }
       if (!fit) return;
       const bg = colorOf(id);
@@ -21465,7 +21742,9 @@
         else if (name) {
           // Shorten a long theme name to the space the block has.
           const room = Math.floor((x1 - x0 - 16) / 7) - q.label.length - 3;
-          if (room >= 6) { const sh = `${q.label} · ${ovShortTagName(name, room)}`; if (fitsW(sh)) txt = sh; }
+          const others = [...res.themes.map((t) => t.name), ...res.seasons.filter((x) => x.top && x.top.id !== q.top.id).map((x) => x.top.name)];
+          const short = room >= 6 ? ovDistinctShort(name, others, room) : null;
+          if (short) { const sh = `${q.label} · ${short}`; if (fitsW(sh)) txt = sh; }
         }
         const attrs = q.future || !q.top ? ' class="ov-season ov-season--off"' : ` class="ov-season" data-ov-season="${q.start}" role="button" tabindex="0"`;
         parts.push(`<g${attrs}><title>${escapeHtml(full)}${q.future ? '' : ' — tap to zoom'}</title>${!q.future && !color
@@ -21542,18 +21821,18 @@
     const hl = ovState.highlight;
     const chip = (id, label, dot, extra = '') => `<button type="button" class="ov-chip ov-chip--btn${extra}${hl === id ? ' active' : ''}${hl && hl !== id ? ' ov-faded' : ''}" data-ov-chip="${escapeHtml(id)}" aria-pressed="${hl === id}" aria-expanded="${ovState.chipPop === id}"><span class="ov-chip-dot${id === 'untagged' ? ' ov-chip-dot--untagged' : ''}" style="background:${dot}"></span>${escapeHtml(label)}</button>`;
     const hasElse = ovChipNotes(res, 'else', themes).length > 0;
-    const hasUntagged = res.cur.notes.some((n) => !(n.tagIds || []).length);
-    return `<div class="ov-chips">${themes.map((t) => chip(t.id, `#${t.name}`, t.color)).join('')}${hasElse ? chip('else', 'everything else', OV_ELSE_COLOR, ' ov-chip--else') : ''}${hasUntagged ? chip('untagged', 'untagged', OV_UNTAGGED_COLOR, ' ov-chip--else') : ''}</div>${ovRenderChipPop(res, themes)}`;
+    const hasUntagged = res.cur.notes.some((n) => ovLk(res).isUntagged(n));
+    return `<div class="ov-chips">${themes.map((t) => chip(t.id, ovThemeLabel(t), t.color)).join('')}${hasElse ? chip('else', ovElseLabel(res), OV_ELSE_COLOR, ' ov-chip--else') : ''}${hasUntagged ? chip('untagged', 'untagged', OV_UNTAGGED_COLOR, ' ov-chip--else') : ''}</div>${ovRenderChipPop(res, themes)}`;
   }
   // The notes behind a legend chip, for the whole shown period: a tag's
   // notes, "everything else" (tagged, but none of the shown themes), or
   // the untagged notes.
   function ovChipNotes(res, id, themes) {
     const lk = res.cur.lk;
-    if (id === 'untagged') return res.cur.notes.filter((n) => !(n.tagIds || []).length);
+    if (id === 'untagged') return res.cur.notes.filter((n) => lk.isUntagged(n));
     if (id === 'else') {
       const ids = new Set(themes.map((t) => t.id));
-      return res.cur.notes.filter((n) => (n.tagIds || []).length && !lk.noteThemes(n).some((t) => ids.has(t)));
+      return res.cur.notes.filter((n) => !lk.isUntagged(n) && !lk.noteThemes(n).some((t) => ids.has(t)));
     }
     return res.cur.notes.filter((n) => lk.noteThemes(n).includes(id));
   }
@@ -21563,15 +21842,23 @@
     const id = ovState.chipPop;
     if (!id) return '';
     const t = themes.find((x) => x.id === id);
-    const name = t ? `#${t.name}` : id === 'else' ? 'everything else' : 'untagged';
+    const lk = ovLk(res);
+    const name = t ? ovThemeLabel(t) : id === 'else' ? ovElseLabel(res) : 'untagged';
     const dot = t ? t.color : id === 'else' ? OV_ELSE_COLOR : OV_UNTAGGED_COLOR;
     const n = ovChipNotes(res, id, themes).length;
     const target = t ? `theme:${id}` : id;
     const x = Math.round(ovState.chipPopX || 0);
+    // Polish 20/22: "Focus" on a group with tags inside it, on "everything
+    // else" and on "untagged"; "Focus on {umbrella}" for a group under one.
+    const focusBtns = [];
+    if (n && t && !t.general && lk.membersOf(id).length) focusBtns.push(`<button type="button" class="ov-pop-see ov-chip-pop-focus" data-ov-focus="g:${escapeHtml(id)}">Focus</button>`);
+    if (n && !t && !lk.focus) focusBtns.push(`<button type="button" class="ov-pop-see ov-chip-pop-focus" data-ov-focus="${id === 'else' ? 'else' : 'untagged'}">Focus</button>`);
+    const umb = t && !t.general ? ovLookups(ovState.index).umbrellaOf(id) : null;
+    if (umb && !(lk.focus && lk.focus.id === umb)) focusBtns.push(`<button type="button" class="ov-pop-see ov-chip-pop-focus" data-ov-focus="g:${escapeHtml(umb)}">Focus on ${escapeHtml(ovTagName(lk, umb) || 'umbrella')}</button>`);
     return `<div class="ov-chip-pop" data-ov-chip-pop style="left:${x}px">
       <span class="ov-chip-dot" style="background:${dot}"></span><span class="ov-chip-pop-name">${escapeHtml(name)}</span>
       <span class="ov-chip-pop-n">· ${ovPlural(n, 'note')} this ${OV_KIND_NOUN[res.kind]}${res.range.isCurrent ? ' so far' : ''} ·</span>
-      <button type="button" class="ov-pop-see ov-chip-pop-see" data-ov-see="${escapeHtml(target)}"${n ? '' : ' disabled'}>See notes</button>
+      <button type="button" class="ov-pop-see ov-chip-pop-see" data-ov-see="${escapeHtml(target)}"${n ? '' : ' disabled'}>See notes</button>${focusBtns.length ? `<span class="ov-chip-pop-n">·</span>${focusBtns.join('')}` : ''}
     </div>`;
   }
 
@@ -21625,7 +21912,7 @@
     const count = layerId === 'else' ? row.else : layerId === 'untagged' ? row.untagged : (row.themes[layerId] || 0);
     const day = res.kind === 'week' || res.kind === 'month';
     const countAt = (r) => (layerId === 'else' ? r.else : layerId === 'untagged' ? r.untagged : (r.themes[layerId] || 0));
-    const name = theme ? `#${theme.name}` : layerId === 'untagged' ? 'untagged' : 'everything else';
+    const name = theme ? ovThemeLabel(theme) : layerId === 'untagged' ? 'untagged' : ovElseLabel(res);
     const color = theme ? theme.color : layerId === 'untagged' ? OV_UNTAGGED_COLOR : OV_ELSE_COLOR;
     if (res.kind === 'week') {
       const when = formatDate(row.start, { year: 'auto' });
@@ -21681,7 +21968,7 @@
     if (s.kind === 'tag' || s.kind === 'tagDomains') id = s.id;
     if (s.kind === 'pair') id = s.id.split('|')[which || 0];
     if (!id) return OV_NEUTRAL_MARK;
-    const c = ovTagColor(idx, res.themes, id, ovYearOf(res.range));
+    const c = ovTagColor(idx, res.themes, id, ovYearOf(res.range), ovLk(res));
     return c === OV_ELSE_COLOR ? OV_NEUTRAL_MARK : c;
   }
   // A highlighted noun: tap → drill-down. `target` is "f:<finding id>",
@@ -21724,7 +22011,7 @@
   // Finished items, in list order: projects, then quiet collections, then
   // the tasks done (by name).
   function ovFinishedItems(res) {
-    const lk = ovLookups(ovState.index);
+    const lk = ovLk(res);
     const list = res.noticed.byChapter.Finished;
     const items = [];
     list.filter((x) => x.subject.kind === 'project').forEach((x) => items.push({ kind: 'project', name: ovCleanTitle(x.subject.name) }));
@@ -21740,7 +22027,7 @@
   // Enrichment (brief): dominant Type if ≥ 50% of the finding's notes;
   // companion tag if it co-occurs on ≥ 40%. Only with ≥ 3 notes.
   function ovEnrich(res, f) {
-    const lk = ovLookups(ovState.index);
+    const lk = ovLk(res);
     const notes = (f.noteIds || []).map((id) => lk.noteById.get(id)).filter(Boolean);
     if (notes.length < 3) return '';
     const parts = [];
@@ -21844,7 +22131,7 @@
             `New pairing: ${X.a} with ${X.b}, on ${ovPlural(f.c, 'note')} together.`,
           ]);
         }
-        const lk = ovLookups(ovState.index);
+        const lk = ovLk(res);
         if (k === 'person') {
           const projIds = Array.from(new Set(f.noteIds.flatMap((id) => (lk.noteById.get(id) || {}).projectIds || [])));
           const names = projIds.map((pid) => (lk.projectById.get(pid) || {}).title).filter(Boolean).slice(0, 3).map((t) => escapeHtml(ovCleanTitle(t))).join(', ');
@@ -21916,7 +22203,7 @@
   }
   // Per-sub-period counts of the notes (and tasks) behind a finding.
   function ovSeriesFor(agg, noteIds, taskIds) {
-    const lk = ovLookups(ovState.index);
+    const lk = agg.lk || ovLookups(ovState.index);
     const counts = agg.subs.map(() => 0);
     const at = (d) => agg.subs.findIndex((sp) => d >= sp.start && d <= sp.end);
     (noteIds || []).forEach((id) => { const n = lk.noteById.get(id); const i = n ? at(n.dateStr) : -1; if (i >= 0) counts[i] += 1; });
@@ -22018,7 +22305,7 @@
       const k = f.subject.kind;
       if (k === 'tagDomains') {
         // The tag's dot linked to a chip per domain, in domain colors.
-        const lk = ovLookups(ovState.index);
+        const lk = ovLk(res);
         const domColor = new Map();
         f.noteIds.forEach((id) => { const n = lk.noteById.get(id); if (n && n.domain && n.domain.code && !domColor.has(n.domain.code)) domColor.set(n.domain.code, n.domain); });
         (lk.projectById || new Map()).forEach((pr) => { if (pr.domain && pr.domain.code && !domColor.has(pr.domain.code)) domColor.set(pr.domain.code, pr.domain); });
@@ -22041,7 +22328,7 @@
   }
   // The records behind a drill target, newest first, as groups.
   function ovDrillGroups(res, target) {
-    const lk = ovLookups(ovState.index);
+    const lk = ovLk(res);
     const notes = (ids) => (ids || []).map((id) => lk.noteById.get(id)).filter(Boolean).map((r) => ({ r, d: r.dateStr }));
     const tasks = (ids) => (ids || []).map((id) => lk.taskById.get(id)).filter(Boolean).map((r) => ({ r, d: r.completedDate }));
     const sort = (a) => a.sort((x, y) => (x.d < y.d ? 1 : x.d > y.d ? -1 : 0));
@@ -22060,30 +22347,29 @@
     // Themes T2 — a theme and everything nested in it (filters on theme ids).
     if (target.startsWith('theme:')) {
       const id = target.slice(6);
-      const name = ovTagName(lk, id);
       const ns = res.cur.notes.filter((n) => lk.noteThemes(n).includes(id)).map((r) => ({ r, d: r.dateStr }));
-      return { title: `#${name}`, inside: { kind: 'theme', id }, groups: [{ label: `Notes this ${noun} · ${ns.length}`, items: sort(ns) }] };
+      return { title: lk.label(id) || '', inside: { kind: 'theme', id }, groups: [{ label: `Notes this ${noun} · ${ns.length}`, items: sort(ns) }] };
     }
     if (target === 'else') {
       const themes = ovHeroThemes(res, ovState.heroModel && ovState.heroModel.isMobile);
       const ns = ovChipNotes(res, 'else', themes).map((r) => ({ r, d: r.dateStr }));
-      return { title: 'everything else', inside: { kind: 'else' }, groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+      return { title: ovElseLabel(res), inside: { kind: 'else' }, groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     if (target === 'untagged') {
       // A plain list of the period's untagged notes (no "needs tags" framing).
-      const ns = res.cur.notes.filter((n) => !(n.tagIds || []).length).map((r) => ({ r, d: r.dateStr }));
+      const ns = res.cur.notes.filter((n) => lk.isUntagged(n)).map((r) => ({ r, d: r.dateStr }));
       return { title: 'Untagged notes', groups: [{ label: `${res.range.label}${res.range.isCurrent ? ' so far' : ''} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     if (target.startsWith('seg:')) {
       const [, layer, a, b] = target.split('|');
       const themes = ovHeroThemes(res, ovState.heroModel && ovState.heroModel.isMobile);
       const rank = new Map(themes.map((t, i) => [t.id, i]));
-      const primary = (n) => { if (!(n.tagIds || []).length) return 'untagged'; const best = ovPrimaryTheme(lk, n, rank); return best == null ? 'else' : best; };
+      const primary = (n) => { if (lk.isUntagged(n)) return 'untagged'; const best = ovPrimaryTheme(lk, n, rank); return best == null ? 'else' : best; };
       const ns = res.cur.notes.filter((n) => n.dateStr >= a && n.dateStr <= b && primary(n) === layer).map((r) => ({ r, d: r.dateStr }));
       const t = themes.find((x) => x.id === layer);
       const span = a === b ? formatDate(a, { year: 'auto' }) : `${formatDate(a, { year: 'auto' })} – ${formatDate(b, { year: 'auto' })}`;
       const inside = t ? { kind: 'theme', id: t.id } : layer === 'else' ? { kind: 'else' } : null;
-      return { title: t ? `#${t.name}` : layer === 'untagged' ? 'Untagged notes' : 'everything else', inside, groups: [{ label: `${span} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
+      return { title: t ? ovThemeLabel(t) : layer === 'untagged' ? 'Untagged notes' : ovElseLabel(res), inside, groups: [{ label: `${span} · ${ovPlural(ns.length, 'note')}`, items: sort(ns) }] };
     }
     const f = ovFindingById(res, target.slice(2));
     if (!f) return { title: '', groups: [] };
@@ -22153,7 +22439,7 @@
     return `<div class="ov-inside"><div class="ov-inside-label">What's inside</div>${body}<div class="ov-inside-cap">${cap}</div></div>`;
   }
   function ovRenderDrill(res, target, showAll, opts = {}) {
-    const lk = ovLookups(ovState.index);
+    const lk = ovLk(res);
     const drill = ovDrillGroups(res, target);
     const { title, inside } = drill;
     let { groups } = drill;
@@ -22163,7 +22449,7 @@
       if (rows.length) {
         const selRaw = ovState.insideSel && ovState.insideSel.target === target ? ovState.insideSel.key : null;
         const sel = rows.some((r) => r.key === selRaw) ? selRaw : null;
-        const tc = inside.kind === 'theme' ? ovTagColor(ovState.index, res.themes || [], inside.id, ovYearOf(res.range)) : OV_ELSE_COLOR;
+        const tc = inside.kind === 'theme' ? ovTagColor(ovState.index, res.themes || [], inside.id, ovYearOf(res.range), lk) : OV_ELSE_COLOR;
         insideHtml = ovRenderInside(rows, sel, inside, tc === OV_ELSE_COLOR ? '#A9A48F' : tc);
         if (sel) groups = [{ ...groups[0], items: groups[0].items.filter((x) => ovInsideMatch(lk, inside, sel, x.r)) }];
       }
@@ -22444,7 +22730,7 @@
   });
 
   // --- Screen state + render. ------------------------------------------
-  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0, insideSel: null };
+  const ovState = { kind: 'quarter', anchor: null, cmpMode: 'prev', cmpPick: null, menu: null, loading: false, error: null, index: null, result: null, highlight: null, pop: null, pinOpen: null, heroModel: null, card: null, heroDrill: null, chipPop: null, chipPopX: 0, insideSel: null, focus: null };
 
   function ovSyncUrl() {
     const s = ovState;
@@ -22452,6 +22738,7 @@
     params.set('period', s.kind);
     params.set('at', ovPeriodFor(s.kind, s.anchor).start);
     if (s.cmpMode !== 'prev') params.set('compare', s.cmpMode === 'pick' && s.cmpPick ? s.cmpPick : s.cmpMode);
+    if (s.focus) params.set('focus', ovFocusParam(s.focus));
     if (ovDebugOn()) params.set('overviewDebug', '1');
     history.replaceState(null, '', `#/overview?${params.toString()}`);
   }
@@ -22512,13 +22799,16 @@
   function ovRenderBody(res) {
     const nN = (n) => `${n} note${n === 1 ? '' : 's'}`;
     const tN = (n) => `${n} task${n === 1 ? '' : 's'} done`;
-    const totals = res.cmp
+    const totals = res.focus
+      ? `${nN(res.cur.notes.length)}${res.cmp ? ` <span class="ov-totals-vs">${ovCompareSparse(res) ? `vs ${escapeHtml(ovPeriodLabel(res.cmpRange))} (limited data)` : `vs ${res.cmp.notes.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}`}</span>` : ''}`
+      : res.cmp
       ? `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)} <span class="ov-totals-vs">${ovCompareSparse(res) ? `vs ${escapeHtml(ovPeriodLabel(res.cmpRange))} (limited data)` : `vs ${res.cmp.notes.length} · ${res.cmp.tasks.length}${res.cmpRange.clipped ? ' (same number of days)' : ''}`}</span>`
       : `${nN(res.cur.notes.length)} · ${tN(res.cur.tasks.length)}`;
     return `<div class="ov-body">
       <p class="ov-lede">${escapeHtml(res.lede.text)}</p>
       <div class="ov-totals">${totals}</div>
       <div class="ov-hero-wrap">
+        ${ovRenderCrumb(res)}
         <div data-ov-chips></div>
         <div class="ov-hero" data-ov-hero></div>
         <div data-ov-hero-drill></div>
@@ -22528,12 +22818,43 @@
     </div>`;
   }
 
+  // Polish 22 — "All themes > {group}" above a focused hero; a group under
+  // an umbrella shows the umbrella between, as a link.
+  function ovRenderCrumb(res) {
+    const f = res.focus;
+    if (!f) return '';
+    const plain = ovLookups(ovState.index);
+    const umb = f.kind === 'group' ? plain.umbrellaOf(f.id) : null;
+    const mid = umb ? `<span class="ov-crumb-sep">›</span><button type="button" class="ov-crumb-link" data-ov-focus="g:${escapeHtml(umb)}">${escapeHtml(ovTagName(plain, umb) || 'Umbrella')}</button>` : '';
+    return `<nav class="ov-crumb" aria-label="Focus"><button type="button" class="ov-crumb-link" data-ov-focus="">All themes</button>${mid}<span class="ov-crumb-sep">›</span><span class="ov-crumb-here">${escapeHtml(f.name)}</span></nav>`;
+  }
+  // A focus from its URL / button form: "g:<tag id>", "else", "untagged".
+  function ovParseFocus(str) {
+    if (!str) return null;
+    if (str === 'untagged') return { kind: 'untagged' };
+    if (str === 'else') return { kind: 'else', exclude: null };
+    if (str.startsWith('g:') && str.length > 2) return { kind: 'group', id: str.slice(2) };
+    return null;
+  }
+  function ovFocusParam(f) { return !f ? null : f.kind === 'group' ? `g:${f.id}` : f.kind; }
   function ovRecompute() {
     const s = ovState;
     if (!s.index) { s.result = null; return; }
-    const res = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, todayIsoLocal());
-    s.result = { ...res, themes: ovAssignColors(s.index, res.themesTop, ovYearOf(res.range)) };
-    if (ovDebugOn()) ovDebugDump(s.result, ovLookups(s.index));
+    const today = todayIsoLocal();
+    let focus = s.focus;
+    if (focus && focus.kind === 'group' && !ovLookups(s.index).tagById.has(focus.id)) focus = s.focus = null;
+    if (focus && focus.kind === 'else' && !focus.exclude) {
+      // Restored from the URL: "everything else" = outside the hero's themes.
+      const plainRes = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, today, null);
+      const isMobile = window.matchMedia && window.matchMedia('(max-width: 820px)').matches;
+      focus = s.focus = { kind: 'else', exclude: plainRes.themesTop.slice(0, isMobile ? 3 : 5).map((t) => t.id) };
+    }
+    const res = ovCompute(s.index, s.kind, s.anchor, s.cmpMode, s.cmpPick, today, focus);
+    const themes = ovAssignColors(s.index, res.themesTop, ovYearOf(res.range));
+    // "{group} (general)" wears its own muted color, apart from the palette.
+    themes.forEach((t) => { if (t.general) t.color = OV_GENERAL_COLOR; });
+    s.result = { ...res, themes };
+    if (ovDebugOn()) ovDebugDump(s.result, ovLk(s.result));
   }
 
   function paintOverview() {
@@ -22559,6 +22880,10 @@
     else if (cmp && ['prev', 'lastYear', 'off'].includes(cmp)) { s.cmpMode = cmp; s.cmpPick = null; }
     else if (!queryParams || !queryParams.toString()) { /* keep session state */ }
     else { s.cmpMode = 'prev'; s.cmpPick = null; }
+    if (queryParams && queryParams.toString()) {
+      const f = ovParseFocus(q.get('focus'));
+      if (ovFocusParam(f) !== ovFocusParam(s.focus)) s.focus = f;
+    }
   }
 
   async function mountOverview(queryParams) {
@@ -22591,6 +22916,8 @@
     s.card = null;
     s.heroDrill = null;
     s.chipPop = null;
+    // "everything else" is relative to the period's themes: recomputed.
+    if (s.focus && s.focus.kind === 'else') s.focus = { kind: 'else', exclude: null };
     mutator(s);
     ovRecompute();
     // Keep a highlight only while that tag is still one of the themes.
@@ -22623,6 +22950,16 @@
       return;
     }
     if (e.target.closest('[data-ov-reflect]')) return;
+    // Polish 22: Focus (chip popover, breadcrumb). "" = All themes.
+    const focusBtn = e.target.closest('[data-ov-focus]');
+    if (focusBtn) {
+      let f = ovParseFocus(focusBtn.dataset.ovFocus);
+      if (f && f.kind === 'else' && s.result) f.exclude = ovHeroThemes(s.result, s.heroModel && s.heroModel.isMobile).map((t) => t.id);
+      ovUpdate((st) => { st.focus = f; st.highlight = null; st.insideSel = null; });
+      const wrap = dmnMain.querySelector('.ov-hero-wrap');
+      if (wrap && wrap.getBoundingClientRect().top < 0 && wrap.scrollIntoView) wrap.scrollIntoView({ block: 'start' });
+      return;
+    }
     // A chip popover clears on any tap outside it (and its chip).
     if (s.chipPop && !e.target.closest('[data-ov-chip-pop]') && !e.target.closest('[data-ov-chip]')) {
       s.chipPop = null;
