@@ -277,6 +277,19 @@ export function parseEntry(raw, caches, confirmedNew, offset = 0, titleOverride 
   const bodyLines = body.replace(/^\s*\+/, '').split('\n')
     .map((l) => l.replace(/[ \t]+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim())
     .filter(Boolean);
+  // Long-paste fix r2 (Nita, Dec 24) — what Capture's own Save writes: one
+  // paragraph per line; a single blank line only separates paragraphs,
+  // two or more blank lines make one empty paragraph. The collapsed `body`
+  // below stays for the title, the preview and the due-date parse.
+  const bodyParagraphs = [];
+  let blankRun = 0;
+  body.replace(/^\s*\+/, '').replace(/\r\n?/g, '\n').split('\n').forEach((l) => {
+    const line = l.replace(/[ \t]+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
+    if (!line) { blankRun += 1; return; }
+    if (blankRun >= 2 && bodyParagraphs.length) bodyParagraphs.push('');
+    blankRun = 0;
+    bodyParagraphs.push(line);
+  });
   body = body.replace(/^\s*\+/, '').replace(/\s+/g, ' ').replace(/\s+([.,;:!?])/g, '$1').trim();
 
   // B1 (Cycle 3) — an entry whose ENTIRE content is a single relation token
@@ -336,6 +349,7 @@ export function parseEntry(raw, caches, confirmedNew, offset = 0, titleOverride 
     title,
     body,
     bodyLines,
+    bodyParagraphs,
     explicitTitle: prefixedExplicit,
     dueDateISO,
     isBareRelation,

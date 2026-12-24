@@ -66,25 +66,87 @@ export function getDatabase(databaseId) {
   return request(`/v1/databases/${databaseId}`);
 }
 
-export function createPage(databaseId, properties, children) {
+// Long-paste fix (Dec 2026) — Notion refuses a children array over 100
+// blocks and a rich_text piece over 2000 characters. Same rules as the
+// main app's shared helpers (index.html splitTextForNotion /
+// appendBlocksInBatches / createPageWithBody).
+const NOTION_TEXT_MAX = 2000;
+const NOTION_CHILDREN_MAX = 100;
+
+// Pieces of at most 2000 characters, each broken after the last space
+// in its window (hard cut only when there is no space at all). Joining
+// the pieces gives back the original text exactly.
+export function splitTextForNotion(text, max = NOTION_TEXT_MAX) {
+  const s = String(text || '');
+  if (s.length <= max) return [s];
+  const out = [];
+  let i = 0;
+  while (s.length - i > max) {
+    const window = s.slice(i, i + max);
+    const ws = Math.max(window.lastIndexOf(' '), window.lastIndexOf('\n'), window.lastIndexOf('\t'));
+    const cut = ws > 0 ? ws + 1 : max;
+    out.push(s.slice(i, i + cut));
+    i += cut;
+  }
+  if (i < s.length) out.push(s.slice(i));
+  return out;
+}
+
+// A new page with its body: the first 100 blocks go with the create, the
+// rest are appended in batches. If a later batch fails, the new page is
+// archived again (nothing half-saved) and the error is thrown.
+export async function createPage(databaseId, properties, children) {
+  const all = children || [];
   const body = { parent: { database_id: databaseId }, properties };
-  if (children && children.length) body.children = children;
-  return request('/v1/pages', { method: 'POST', body });
+  if (all.length) body.children = all.slice(0, NOTION_CHILDREN_MAX);
+  const page = await request('/v1/pages', { method: 'POST', body });
+  const rest = all.slice(NOTION_CHILDREN_MAX);
+  if (rest.length) {
+    try {
+      await appendBlockChildren(page.id, rest);
+    } catch (err) {
+      try { await request(`/v1/pages/${page.id}`, { method: 'PATCH', body: { archived: true } }); } catch (e2) { console.error('Could not archive half-saved page', e2); }
+      throw err;
+    }
+  }
+  return page;
 }
 
 export function updatePageProperties(pageId, properties) {
   return request(`/v1/pages/${pageId}`, { method: 'PATCH', body: { properties } });
 }
 
-export function appendBlockChildren(pageId, children) {
-  return request(`/v1/blocks/${pageId}/children`, { method: 'PATCH', body: { children } });
+// Appends in batches of up to 100, one after another so they land in
+// order. Returns the created blocks; a failure's error carries .created
+// (what did land) so a caller can take it back off.
+export async function appendBlockChildren(pageId, children) {
+  const created = [];
+  for (let i = 0; i < children.length; i += NOTION_CHILDREN_MAX) {
+    const batch = children.slice(i, i + NOTION_CHILDREN_MAX);
+    let res;
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      res = await request(`/v1/blocks/${pageId}/children`, { method: 'PATCH', body: { children: batch } });
+    } catch (err) {
+      err.created = created;
+      throw err;
+    }
+    created.push(...(res.results || []).slice(-batch.length));
+  }
+  return created;
 }
 
+export function archiveBlock(blockId) {
+  return request(`/v1/blocks/${blockId}`, { method: 'PATCH', body: { archived: true } });
+}
+
+// One paragraph per line; a line over 2000 characters becomes several
+// rich_text pieces (split at a space) in the same paragraph.
 export function paragraphBlocks(text) {
-  return text.split('\n').map((line) => ({
+  return String(text || '').replace(/\r\n?/g, '\n').split('\n').map((line) => ({
     object: 'block',
     type: 'paragraph',
-    paragraph: { rich_text: line ? [{ type: 'text', text: { content: line } }] : [] },
+    paragraph: { rich_text: line ? splitTextForNotion(line).map((piece) => ({ type: 'text', text: { content: piece } })) : [] },
   }));
 }
 
